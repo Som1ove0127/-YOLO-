@@ -24,7 +24,7 @@ from . import charts
 from . import html as H
 from .http import HTTPError, Request, Response, Router
 
-LEVEL_TONES = {"notice": "info", "warning": "warn", "emergency": "danger"}
+LEVEL_TONES = {"notice": "warn", "warning": "warn", "emergency": "danger"}
 MAX_PAGE_SIZE = 50
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -220,7 +220,8 @@ def build_router(site: Site) -> Router:
 
         camera_cards = []
         runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
-        for row in site.storage.list_cameras():
+        camera_rows = site.storage.list_cameras()
+        for row in camera_rows:
             camera = runtime_by_id.get(str(row["id"]))
             if camera is None:
                 # Configured but never started: show the device, never imply safety.
@@ -240,7 +241,7 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             event = active_by_camera.get(str(camera["camera_id"]))
-            camera_cards.append(_camera_card(req, camera, event))
+            camera_cards.append(_camera_card(req, camera, event, status["settings"]))
         if not camera_cards:
             camera_cards.append(
                 H.card(
@@ -261,19 +262,19 @@ def build_router(site: Site) -> Router:
                 ("今日预警", totals["events"], f'<p class="muted">轻提示 {totals["notice"]} · 警示 {totals["warning"]} · 紧急 {totals["emergency"]}</p>'),
                 ("已确认", f'{(totals["ack_rate"] or 0) * 100:.0f}%', f'<p class="muted">确认 {totals["acked"]} / {totals["events"]}</p>'),
                 ("平均持续", H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—", '<p class="muted">从触发到结束</p>'),
-                ("未结束", len(active_rows), '<p class="muted">仍在进行或等待确认</p>'),
+                ("未结束", len(active_rows), '<p class="muted">尚未结束的规则事件</p>'),
             )
         )
 
         body = f"""
 <section class="hero">
-  <div><h1>厨房状态总览</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
-  <div class="hero-actions">{H.link("查看记录", "/events")}{H.link("统计分析", "/stats")}{H.link("使用说明", "/help")}</div>
+  <div><h1>厨房实时监控</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
+  <div class="hero-actions">{H.link("查看预警记录", "/events", "primary")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
 </section>
-<section class="grid grid-4">{summary_cards}</section>
-<section class="grid grid-cameras">{"".join(camera_cards)}</section>
-{H.card("最近记录", _events_table(recent, compact=True), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}
-<section class="card"><h2>现场说明</h2>
+<section class="grid grid-cameras" aria-label="实时摄像头">{"".join(camera_cards)}</section>
+<section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
+<div id="recent-events">{H.card("最近记录", _events_table(recent, compact=True, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}</div>
+<section class="card boundary-note"><h2>现场说明</h2>
 <p class="muted">视觉系统不能证明锅内已干烧，只能提示「有火且作业区无人达到阈值」。合成演示源（synthetic）用于展示流程和答辩演示，不是真实厨房数据，不能用于报告精度。</p></section>
 """
         return render(req, "overview", "总览", body)
@@ -429,49 +430,67 @@ def build_router(site: Site) -> Router:
 """
         return render(req, "models", "模型与数据", body)
 
-    def _camera_card(req: Request, camera: dict[str, Any], event: dict[str, Any] | None) -> str:
+    def _camera_card(
+        req: Request, camera: dict[str, Any], event: dict[str, Any] | None, settings: dict[str, Any]
+    ) -> str:
         camera_id = str(camera.get("camera_id"))
-        state = str(camera.get("state") or "init")
         running = bool(camera.get("running"))
-        level = str(camera.get("level") or "none")
-        preview = (
-            f'<img class="preview" alt="{H.esc(camera.get("name"))} 实时画面" '
-            f'data-live-frame="{H.esc(camera_id)}" src="/api/frame/{H.esc(camera_id)}">'
-            if running
-            else '<div class="preview preview-off">暂无画面</div>'
-        )
-        fault = ""
-        if state == "fault" or camera.get("error"):
-            fault = f'<p class="fault-line">监测不可用：{H.esc(camera.get("fault_detail") or camera.get("error") or "未知原因")}</p>'
+        state = str(camera.get("state") or "init")
+        # A stopped device without an actual fault has no monitoring result.
+        if not running and state != "fault":
+            state = "init"
+        level = str(camera.get("level") or "none") if state != "init" else "none"
+        label = "未启动" if not running and state == "init" else STATE_LABELS.get(state, state)
         detector = camera.get("detector") or {}
-        mode = detector.get("mode") or camera.get("mode") or "unknown"
-        simulated = "· 合成演示" if camera.get("simulated") else ""
+        mode = _mode_label(str(detector.get("mode") or camera.get("mode") or "none")) if running else "尚未推理"
+        simulated = " · 合成演示" if camera.get("simulated") else ""
+        elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
+        threshold = max(1.0, float(settings.get("emergency_seconds") or 240))
+        ratio = min(1.0, elapsed / threshold) if running else 0.0
+        initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running else ""
+        preview_text = "正在接收首帧" if running else "设备未启动 · 暂无监控画面"
+        fault = camera.get("fault_detail") or camera.get("error") or ""
+        healthy = running and state not in {"fault", "init"}
+        flame = ("检测到火焰" if camera.get("flame") else "未检测到火焰") if healthy else "火焰待检测"
+        person = ("作业区有人" if camera.get("person") else "作业区无人") if healthy else "人体待检测"
+        event_id = str(event["id"]) if event else ""
+        acked = bool(event and event.get("acked_at"))
         ack_button = ""
-        if event is not None:
+        if event is not None and not acked:
             ack_button = (
-                f'<form method="post" action="/events/{int(event["id"])}/ack" class="inline-form">'
+                f'<form method="post" action="/events/{int(event["id"])}/ack" class="inline-form ack-form">'
                 f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
                 f'<button class="btn btn-warn" type="submit">已查看并确认</button></form>'
             )
-        event_line = ""
-        if event is not None:
-            event_line = (
-                f'<p class="muted">预警 #{int(event["id"])} 开始于 {H.fmt_time(event["started_at"])}</p>'
-            )
-        return f"""<section class="card camera-card state-{H.esc(state)}">
+        ack_text = "已确认 · 风险是否解除仍以现场和监测为准" if acked else "确认仅记录处置，不代表风险解除"
+        return f"""<section class="card camera-card state-{H.esc(state)}" data-camera="{H.esc(camera_id)}"
+  data-level="{H.esc(level)}" data-running="{str(running).lower()}" data-event="{H.esc(event_id)}" data-acked="{str(acked).lower()}"
+  data-threshold="{threshold:g}">
   <div class="card-head"><div><h2>{H.esc(camera.get("name"))}</h2>
   <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")}</p></div>
-  {H.state_pill(state, STATE_LABELS.get(state, state))}</div>
-  {preview}
-  <div class="camera-meta">
-    <div><span class="muted">预警等级</span>{H.level_pill(level, _level_label(level))}</div>
-    <div><span class="muted">离人时长</span><strong>{H.fmt_seconds(camera.get("elapsed_seconds"))}</strong></div>
-    <div><span class="muted">检测模式</span><span>{H.esc(_mode_label(mode))}{simulated}</span></div>
-    <div><span class="muted">推理帧率</span><span>{H.esc(camera.get("inference_fps") or "—")} fps</span></div>
+  <span data-state-pill>{H.state_pill(state, label)}</span></div>
+  <div class="preview-shell" data-frame-state="{"loading" if running else "off"}">
+    <div class="frame-placeholder"><span class="frame-placeholder-icon">{H.icon()}</span><strong data-frame-message>{preview_text}</strong><span>16∶9 · 画面仅在本机处理</span></div>
+    <img class="preview frame-layer is-current" data-live-frame="{H.esc(camera_id)}" alt="{H.esc(camera.get("name"))} 监控画面" width="1280" height="720"{initial_src}>
+    <img class="preview frame-layer" alt="" aria-hidden="true" width="1280" height="720">
+    <span class="live-label"><i class="live-dot" aria-hidden="true"></i><span data-live-label>等待画面</span></span>
+    <span class="frame-age" data-frame-age>尚无画面</span>
+    <span class="demo-label" {"" if camera.get("simulated") else "hidden"}>合成演示 · 非真实厨房</span>
   </div>
-  {fault}{event_line}
-  <p class="reason">{H.esc(camera.get("reason") or "等待画面…")}</p>
-  {ack_button}
+  <div class="monitor-readout">
+    <div class="threshold-ring" role="img" aria-label="距紧急阈值 {threshold:g} 秒，已离人 {elapsed:g} 秒">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"/><circle class="ring-value" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:{100-ratio*100:.2f}"/></svg>
+      <span data-ring-percent>{ratio*100:.0f}%</span>
+    </div>
+    <div class="away-readout"><span class="muted">离人时长</span><strong data-elapsed>{H.fmt_seconds(elapsed) if running else "—"}</strong>
+      <div class="threshold-track" role="progressbar" aria-label="离人时长占紧急阈值" aria-valuemin="0" aria-valuemax="{threshold:g}" aria-valuenow="{min(elapsed, threshold):g}"><span style="transform:scaleX({ratio:.4f})"></span></div>
+      <span class="hint">紧急阈值 <span data-threshold-label>{threshold:g} 秒</span></span>
+    </div>
+    <div class="monitor-signals"><span data-level-pill>{H.level_pill(level, _level_label(level))}</span><span data-flame>{H.esc(flame)}</span><span data-person>{H.esc(person)}</span></div>
+  </div>
+  <p class="camera-mode muted" data-mode>{H.esc(mode)}{simulated}</p>
+  <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
+  <div class="camera-response"><span class="hint" data-ack-status>{H.esc(ack_text)}</span>{ack_button}</div>
 </section>"""
 
     # ------------------------------------------------------------------- events
@@ -501,7 +520,7 @@ def build_router(site: Site) -> Router:
                 + "</div>"
             )
         search_form = f"""
-<form method="get" action="/events" class="filters">
+<form method="get" action="/events" class="filters" data-partial-form="events-results">
   {H.field("开始日期", "start", req.query.get("start", ""), kind="date")}
   {H.field("结束日期", "end", req.query.get("end", ""), kind="date")}
   {H.field("等级", "level", req.query.get("level", ""), kind="select", options=level_options)}
@@ -513,7 +532,7 @@ def build_router(site: Site) -> Router:
         body = f"""
 <section class="hero"><div><h1>预警记录</h1><p class="muted">按时间、等级、摄像头与确认状态检索；截图只保存在本机 outputs 目录。</p></div></section>
 {H.card("筛选条件", search_form, classes="filters-card")}
-{H.card("记录列表", _events_table(rows) + pager, subtitle=f"共 {total} 条")}
+<div id="events-results">{H.card("记录列表", _events_table(rows, camera_names=dict(camera_options)) + pager, subtitle=f"共 {total} 条")}</div>
 """
         return render(req, "events", "预警记录", body)
 
@@ -527,7 +546,9 @@ def build_router(site: Site) -> Router:
         }
         return filters
 
-    def _events_table(rows: Sequence[dict[str, Any]], compact: bool = False) -> str:
+    def _events_table(
+        rows: Sequence[dict[str, Any]], compact: bool = False, camera_names: dict[str, str] | None = None
+    ) -> str:
         table_rows = []
         for event in rows:
             ended = event.get("ended_at")
@@ -536,18 +557,18 @@ def build_router(site: Site) -> Router:
             table_rows.append(
                 [
                     H.fmt_time(event.get("started_at")),
-                    H.esc(event.get("camera_id")),
+                    H.esc((camera_names or {}).get(str(event.get("camera_id")), "已移除设备")),
                     H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level")))),
                     _duration(event),
                     H.pill(status, ended_tone),
-                    H.pill("已确认" if event.get("acked_at") else "待确认", "ok" if event.get("acked_at") else "danger"),
+                    H.pill("已确认" if event.get("acked_at") else "待确认", "muted" if event.get("acked_at") else "warn"),
                     H.link("详情", f"/events/{int(event['id'])}"),
                 ]
             )
         headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", "操作"]
         if compact:
-            headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", ""]
-        return H.table(headers, table_rows)
+            headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", "操作"]
+        return H.table(headers, table_rows, classes="events-table")
 
     def event_detail(req: Request, event_id: str) -> Response:
         event = site.storage.get_event(int(event_id))
@@ -575,7 +596,7 @@ def build_router(site: Site) -> Router:
         ack_form = ""
         if not event.get("acked_at"):
             ack_form = f"""
-<form method="post" action="/events/{int(event_id)}/ack" class="stack narrow">
+<form method="post" action="/events/{int(event_id)}/ack" class="stack narrow ack-form">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   {H.field("处置说明（可选）", "note", "", hint="例如：已回到灶台、已关火、误报说明")}
   {H.submit("已查看并确认", "warn")}
@@ -589,7 +610,7 @@ def build_router(site: Site) -> Router:
             ["项目", "内容"],
             [
                 ["记录编号", int(event["id"])],
-                ["摄像头", H.esc(event.get("camera_id"))],
+                ["摄像头", f'<span data-camera-name="{H.esc(event.get("camera_id"))}">设备 #{H.esc(event.get("camera_id"))}（名称同步中）</span>'],
                 ["开始时间", H.fmt_time(event.get("started_at"))],
                 ["结束时间", H.fmt_time(event.get("ended_at")) if event.get("ended_at") else "进行中"],
                 ["触发时间", H.fmt_time(event.get("triggered_at")) if event.get("triggered_at") else "—"],
@@ -642,9 +663,9 @@ def build_router(site: Site) -> Router:
         )
         donut = charts.donut_chart(
             [
-                ("轻提示", totals["notice"], charts.PALETTE[3]),
-                ("警示", totals["warning"], charts.PALETTE[4]),
-                ("紧急", totals["emergency"], charts.PALETTE[2]),
+                ("轻提示", totals["notice"], "#986300"),
+                ("警示", totals["warning"], "#ad5008"),
+                ("紧急", totals["emergency"], "#bc303a"),
             ],
             title="等级分布",
         )
@@ -663,7 +684,7 @@ def build_router(site: Site) -> Router:
             for row in failed
         ]
         selector = f"""
-<form method="get" action="/stats" class="filters">
+<form method="get" action="/stats" class="filters" data-partial-form="stats-results">
   {H.field("统计范围", "days", str(days), kind="select", options=[("7", "最近 7 天"), ("30", "最近 30 天"), ("90", "最近 90 天")])}
   {H.field("时间粒度", "bucket", bucket, kind="select", options=[("day", "按天"), ("week", "按周"), ("month", "按月")])}
   <div class="filter-actions">{H.submit("刷新", "primary")}{H.link("导出统计 CSV", f"/api/export/stats.csv?days={days}&bucket={bucket}")}</div>
@@ -671,6 +692,7 @@ def build_router(site: Site) -> Router:
         body = f"""
 <section class="hero"><div><h1>统计分析</h1><p class="muted">统计口径：{H.esc(summary["start"][:10])} 起共 {days} 天，按事件首次触发时间归入时间桶；分母为该范围内的事件数。</p></div></section>
 {H.card("筛选", selector, classes="filters-card")}
+<div id="stats-results">
 <section class="grid grid-4">
 {H.card("事件总数", f'<p class="metric">{totals["events"]}</p>', classes="metric-card")}
 {H.card("确认率", f'<p class="metric">{(totals["ack_rate"] or 0) * 100:.0f}%</p><p class="muted">确认 {totals["acked"]} 条</p>', classes="metric-card")}
@@ -683,6 +705,7 @@ def build_router(site: Site) -> Router:
 </section>
 {H.card("按摄像头", H.table(["摄像头", "事件数", "占比"], per_camera) if per_camera else '<p class="muted">该范围内没有事件。</p>')}
 {H.card("通知失败", H.table(["时间", "通道", "错误"], failed_rows) if failed_rows else '<p class="muted">最近没有投递失败。</p>')}
+</div>
 <p class="muted small">注意：这里统计的是「规则事件」，不是「真实干烧事故」。没有合法标注数据时，系统不报告准确率、召回率等模型指标；功能验证使用合成与回放序列，见 docs/。</p>
 """
         return render(req, "stats", "统计分析", body)
@@ -848,8 +871,13 @@ def build_router(site: Site) -> Router:
     # ----------------------------------------------------------------- settings
     def settings_page(req: Request, error: str = "") -> Response:
         settings = site.service.settings
+        setting_keys = _settings_order()
+        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 8), ("提醒与保留", 8, 12), ("模型与设备", 12, 17), ("版本追踪", 17, 21))
         fields = "".join(
-            _setting_field(key, settings.get(key, "")) for key in _settings_order()
+            f'<fieldset class="settings-group"><legend>{H.esc(label)}</legend><div class="grid grid-3">'
+            + "".join(_setting_field(key, settings.get(key, "")) for key in setting_keys[start:end])
+            + "</div></fieldset>"
+            for label, start, end in groups
         )
         targets = site.storage.list_targets()
         target_rows = []
@@ -885,7 +913,13 @@ def build_router(site: Site) -> Router:
         body = f"""
 {banner}
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
-{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><div class="grid grid-3">{fields}</div>{H.submit("保存设置")}</form>')}
+{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">保存后立即应用到运行设备，请核对阈值顺序</span>{H.submit("保存设置")}</div></form>')}
+{H.card("本机显示偏好", '''
+<div class="display-preferences">
+  <label class="preference"><input type="checkbox" data-pref="motion"><span><strong>减少动效</strong><small>关闭过渡、呼吸与数字滚动，始终遵循系统减少动态效果设置</small></span></label>
+  <label class="preference"><input type="checkbox" data-pref="theme"><span><strong>夜间模式</strong><small>降低监控室环境中的屏幕亮度</small></span></label>
+  <label class="preference"><input type="checkbox" data-pref="wall"><span><strong>电视墙模式</strong><small>突出视频与关键状态，隐藏次要内容；按 Esc 退出</small></span></label>
+</div><p class="hint">仅保存在当前浏览器，不修改监测阈值与服务器配置。</p>''')}
 {H.card("通知对象", H.table(["姓名", "关系", "通道", "联系方式", "最低等级", "优先级", "状态", "操作"], target_rows) + add_target,
         subtitle="对象按等级与优先级选择；同一事件同一等级只通知一次")}
 {H.card("通知测试", f'''
@@ -1021,7 +1055,7 @@ def build_router(site: Site) -> Router:
   <div class="grid grid-3">
     {H.field("用户名", "username", "", required=True, hint="字母、数字、下划线，至少 3 位")}
     {H.field("显示名", "display_name", "")}
-    {H.field("初始密码", "password", "", kind="password", required=True, hint="至少 8 位，需包含字母和数字")}
+    {H.field("初始密码", "password", "", kind="password", required=True, hint="至少 10 位，需包含字母和数字")}
   </div>
   <div class="grid grid-3">
     {H.field("角色", "role", "user", kind="select", options=[("user", "普通用户"), ("admin", "管理员")])}
@@ -1124,7 +1158,7 @@ def build_router(site: Site) -> Router:
 <form method="post" action="/account/password" class="stack">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   {H.field("原密码", "old_password", "", kind="password", required=True)}
-  {H.field("新密码", "new_password", "", kind="password", required=True, hint="至少 8 位，需包含字母与数字")}
+  {H.field("新密码", "new_password", "", kind="password", required=True, hint="至少 10 位，需包含字母与数字")}
   {H.field("再输一次新密码", "confirm", "", kind="password", required=True)}
   {H.submit("修改密码")}
 </form>"""
@@ -1178,7 +1212,6 @@ def build_router(site: Site) -> Router:
 <li>断流、黑屏、冻结、模型异常都显示「监测不可用」，不会被当成安全。</li>
 <li>画面与截图仅保存在本机 outputs 目录，不上传云端。</li>
 </ul>''')}
-</section>
 """
         return render(req, "help", "使用说明", body)
 
@@ -1390,4 +1423,5 @@ def _mode_label(mode: str) -> str:
         "coco": "COCO 人体 + 火焰先验",
         "heuristic": "纯颜色先验",
         "none": "未加载",
-    }.get(mode, mode)
+        "unknown": "未加载",
+    }.get(mode, "未加载")

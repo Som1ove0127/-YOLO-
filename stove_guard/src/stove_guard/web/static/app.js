@@ -1,183 +1,450 @@
-/* 灶台守护控制台：实时画面轮询 + 浏览器提示 + 本地蜂鸣。无外部依赖。 */
+/* StoveGuard · local enhancement for the server-rendered console. No dependencies. */
 (function () {
   "use strict";
+  var body = document.body;
+  var csrf = (document.querySelector('meta[name="csrf"]') || {}).content || "";
+  var baseTitle = document.title;
+  var RANK = { none: 0, notice: 1, warning: 2, emergency: 3 };
+  var LABEL = { none: "无", notice: "轻提示", warning: "警示", emergency: "紧急" };
+  var STATE = { init: "初始化", monitoring: "正常监测", away_timer: "离人计时", risk_alert: "风险提醒", fault: "监测不可用" };
+  var TONE = { init: "muted", monitoring: "ok", away_timer: "warn", risk_alert: "danger", fault: "fault" };
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var controllers = new Set(), frames = new Map(), numbers = new Map(), cameraNames = new Map();
+  var seen = readJSON("sg-seen", sessionStorage), acknowledged = readJSON("sg-acknowledged", sessionStorage);
+  var latestData = null, pollTimer = 0, lastPartialAt = 0, recentSignature = "", partialBusy = false;
+  var hasInitialState = false;
+  var audioCtx = null, lastBeep = 0, stateRequest = false, disposed = false;
 
-  var csrfMeta = document.querySelector('meta[name="csrf"]');
-  var csrf = csrfMeta ? csrfMeta.content : "";
-  var LEVEL_RANK = { none: 0, notice: 1, warning: 2, emergency: 3 };
-  var audioCtx = null;
-  var lastEmergencyBeep = 0;
-  var seen = {};
-  try {
-    seen = JSON.parse(sessionStorage.getItem("sg-seen") || "{}") || {};
-  } catch (err) {
-    seen = {};
+  function readJSON(key, storage) { try { return JSON.parse(storage.getItem(key) || "{}") || {}; } catch (_) { return {}; } }
+  function store(key, value, storage) { try { storage.setItem(key, value); } catch (_) { /* Storage is optional. */ } }
+  function motionOK() { return !reduced.matches && body.dataset.motion !== "off"; }
+  function node(tag, className, value) {
+    var result = document.createElement(tag);
+    if (className) result.className = className;
+    if (value !== undefined) result.textContent = value;
+    return result;
   }
-
-  // ------------------------------------------------------------------ helpers
-  function el(tag, cls, text) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text) node.textContent = text;
-    return node;
-  }
-
-  function toast(level, title, body, eventId) {
-    var host = document.getElementById("sg-toasts");
-    if (!host) {
-      host = el("div", "");
-      host.id = "sg-toasts";
-      document.body.appendChild(host);
+  function text(element, value, animate) {
+    if (!element || element.textContent === String(value)) return;
+    element.textContent = value;
+    if (animate && motionOK()) {
+      element.classList.remove("text-arrived");
+      requestAnimationFrame(function () { element.classList.add("text-arrived"); });
     }
-    var box = el("div", "sg-toast " + level);
-    box.appendChild(el("strong", "", title));
-    if (body) box.appendChild(el("div", "", body));
-    var actions = el("div", "sg-toast-actions");
+  }
+  function announce(value) { text(document.getElementById("status-announcer"), value); }
+  function seconds(value) {
+    var n = Math.max(0, Number(value) || 0);
+    if (n < 60) return Math.round(n) + " 秒";
+    if (n < 3600) return Math.floor(n / 60) + " 分 " + String(Math.floor(n % 60)).padStart(2, "0") + " 秒";
+    return Math.floor(n / 3600) + " 时 " + String(Math.floor(n % 3600 / 60)).padStart(2, "0") + " 分";
+  }
+  // SVG paths are fixed local assets. API text is always assigned via textContent.
+  function icon(tone) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    Object.entries({ viewBox:"0 0 20 20", class:"icon", fill:"none", stroke:"currentColor", "stroke-width":"1.7", "stroke-linecap":"round", "stroke-linejoin":"round", "aria-hidden":"true" }).forEach(function (pair) { svg.setAttribute(pair[0], pair[1]); });
+    var path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", {
+      ok:"m5 10 3 3 7-7", warn:"m10 3 8 14H2ZM10 8v3m0 3h.01",
+      danger:"M6 2h8l4 4v8l-4 4H6l-4-4V6ZM10 6v5m0 3h.01",
+      fault:"m5 3 12 14M3 9a7 7 0 0 0 8 8m6-6a7 7 0 0 0-8-8",
+      muted:"M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16M7 7v6m6-6v6"
+    }[tone] || "M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16M10 9v5m0-8h.01");
+    svg.appendChild(path); return svg;
+  }
+  function pill(host, label, tone) {
+    if (!host) return;
+    var old = host.querySelector(".pill:not(.pill-echo)");
+    if (old && old.textContent === label && old.classList.contains("pill-" + tone)) return;
+    var fresh = node("span", "pill pill-" + tone); fresh.append(icon(tone), node("span", "", label));
+    host.replaceChildren(fresh);
+    if (old && motionOK()) {
+      old.classList.add("pill-echo"); old.setAttribute("aria-hidden", "true"); fresh.appendChild(old);
+      old.addEventListener("animationend", function () { old.remove(); }, { once:true });
+    }
+  }
+  function finishNumbers() {
+    numbers.forEach(function (entry, el) { cancelAnimationFrame(entry.raf); el.textContent = entry.final; }); numbers.clear();
+  }
+  function preferences() {
+    var off = body.dataset.motion === "off", dark = body.dataset.theme === "dark", wall = body.dataset.wall === "on";
+    document.querySelectorAll('[data-pref="motion"]').forEach(function (el) { el.checked = off; });
+    document.querySelectorAll('[data-pref="theme"]').forEach(function (el) { el.checked = dark; });
+    document.querySelectorAll('[data-pref="wall"]').forEach(function (el) { el.checked = wall; });
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (el) { el.setAttribute("aria-pressed", String(dark)); text(el, dark ? "日间模式" : "夜间模式"); });
+    document.querySelectorAll("[data-wall-toggle]").forEach(function (el) { el.setAttribute("aria-pressed", String(wall)); text(el, wall ? "退出电视墙" : "电视墙"); });
+    if (!motionOK()) finishNumbers();
+  }
+  function setPref(key, enabled) {
+    body.dataset[key] = key === "theme" ? (enabled ? "dark" : "light") : key === "motion" ? (enabled ? "off" : "on") : (enabled ? "on" : "off");
+    store("sg-" + key, body.dataset[key], localStorage); preferences();
+    if (key === "wall" && enabled && body.dataset.page !== "overview") announce("电视墙模式已保存，请进入总览查看。");
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-theme-toggle]")) setPref("theme", body.dataset.theme !== "dark");
+    if (e.target.closest("[data-wall-toggle]")) setPref("wall", body.dataset.wall !== "on");
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(function () {});
+  });
+  document.addEventListener("change", function (e) { if (e.target.matches("[data-pref]")) setPref(e.target.dataset.pref, e.target.checked); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && body.dataset.wall === "on") setPref("wall", false); });
+  window.addEventListener("storage", function (e) {
+    if (!["sg-motion", "sg-theme", "sg-wall"].includes(e.key)) return;
+    var key = e.key.slice(3); body.dataset[key] = e.newValue || (key === "theme" ? "light" : key === "motion" ? "on" : "off"); preferences();
+  });
+  reduced.addEventListener("change", preferences);
+  function countUp(el) {
+    if (el.dataset.counted) return;
+    el.dataset.counted = "true";
+    var final = el.textContent.trim(), match = final.match(/^(\d+(?:\.\d+)?)(%)?$/);
+    if (!match || !motionOK()) return;
+    var visual = node("span", "", "0" + (match[2] || "")); visual.setAttribute("aria-hidden", "true");
+    el.replaceChildren(node("span", "sr-only", final), visual);
+    var target = Number(match[1]), decimal = (match[1].split(".")[1] || "").length;
+    var start = performance.now(), entry = { final:final, raf:0 }; numbers.set(visual, entry);
+    function tick(now) {
+      var part = Math.min(1, (now - start) / 500);
+      visual.textContent = (target * (1 - Math.pow(1 - part, 3))).toFixed(decimal) + (match[2] || "");
+      if (part < 1 && motionOK() && !document.hidden) entry.raf = requestAnimationFrame(tick);
+      else { visual.textContent = final; numbers.delete(visual); }
+    }
+    entry.raf = requestAnimationFrame(tick);
+  }
+  function firstDraw() {
+    document.querySelectorAll(".metric-card,.camera-card").forEach(function (el, i) {
+      el.dataset.entered = "true";
+      if (motionOK()) {
+        el.style.setProperty("--stagger", Math.min(i,8) * 40 + "ms"); el.classList.add("enter-once");
+        el.addEventListener("animationend", function (e) { if (e.target === el) el.classList.remove("enter-once"); });
+      }
+    });
+    document.querySelectorAll(".metric").forEach(countUp);
+    document.querySelectorAll(".chart:not(.donut)>rect").forEach(function (bar,i) { bar.style.setProperty("--stagger", Math.min(i,30) * 30 + "ms"); if (motionOK()) bar.classList.add("bar-arrived"); });
+    document.querySelectorAll(".donut circle[stroke-dasharray]").forEach(function (circle) {
+      circle.style.setProperty("--ring-end", circle.getAttribute("stroke-dashoffset") || "0");
+      circle.style.setProperty("--ring-start", 2 * Math.PI * Number(circle.getAttribute("r")));
+      if (motionOK()) circle.classList.add("donut-arrived");
+    });
+  }
+  // Requests have a finite timeout and are canceled when the document is hidden.
+  async function request(url, options) {
+    var controller = new AbortController(); controllers.add(controller);
+    var timeout = setTimeout(function () { controller.abort(); }, 12000);
+    try {
+      var response = await fetch(url, Object.assign({ credentials:"same-origin", cache:"no-store" }, options || {}, { signal:controller.signal }));
+      if (response.redirected && new URL(response.url).pathname === "/login") throw Error("登录已过期，请重新登录");
+      return response;
+    } finally { clearTimeout(timeout); controllers.delete(controller); }
+  }
+  function closeToast(box) {
+    if (box.contains(document.activeElement)) {
+      var back = box._returnFocus;
+      if (!back || !back.isConnected) back = document.querySelector(".hero h1") || document.getElementById("main");
+      if (back) { if (!back.hasAttribute("tabindex")) back.setAttribute("tabindex","-1"); back.focus({ preventScroll:true }); }
+    }
+    box.classList.add("toast-leaving"); setTimeout(function () { box.remove(); }, motionOK() ? 160 : 0);
+  }
+  function toast(level, title, detail, eventId) {
+    var host = document.getElementById("sg-toasts"); if (!host) return;
+    if (host.children.length >= 3) { var old = Array.from(host.children).find(function (x) { return !x.contains(document.activeElement); }); if (old) old.remove(); }
+    var box = node("section","sg-toast " + level); box.setAttribute("role", level === "emergency" ? "alert" : "status"); box._returnFocus = document.activeElement;
+    var heading = node("strong"); heading.append(icon(level === "emergency" ? "danger" : level === "ok" ? "ok" : "warn"), document.createTextNode(" " + title));
+    box.append(heading,node("div","",detail));
+    var actions = node("div","sg-toast-actions");
     if (eventId) {
-      var ack = el("button", "", "已查看并确认");
-      ack.type = "button";
-      ack.addEventListener("click", function () {
-        fetch("/api/ack", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Csrf": csrf },
-          body: JSON.stringify({ event_id: eventId })
-        }).then(function () {
-          box.remove();
-        }).catch(function () {
-          box.remove();
-        });
+      box.dataset.eventId = eventId;
+      var ack = node("button","","已查看并确认"); ack.type = "button";
+      ack.addEventListener("click",async function () {
+        ack.disabled = true; ack.classList.add("is-loading"); ack.setAttribute("aria-busy","true");
+        try {
+          var result = await request("/api/ack", { method:"POST", headers:{ "Content-Type":"application/json", "X-Csrf":csrf }, body:JSON.stringify({ event_id:eventId }) });
+          if (!result.ok) throw Error("确认失败（HTTP " + result.status + "），请重试或打开记录详情");
+          if (!(await result.json()).ok) throw Error("服务器未确认成功，请重试");
+          ackFeedback(String(eventId),level); closeToast(box);
+        } catch (e) {
+          var error = box.querySelector(".error") || node("p","error"); error.setAttribute("role","alert"); error.textContent = e.message || "请求失败，请重试"; box.appendChild(error);
+        } finally { ack.disabled = false; ack.classList.remove("is-loading"); ack.removeAttribute("aria-busy"); }
       });
       actions.appendChild(ack);
     }
-    var close = el("button", "", "关闭");
-    close.type = "button";
-    close.addEventListener("click", function () {
-      box.remove();
-    });
-    actions.appendChild(close);
+    var close = node("button","","关闭提示"); close.type = "button"; close.addEventListener("click",function () { closeToast(box); }); actions.appendChild(close);
     box.appendChild(actions);
-    host.appendChild(box);
-    window.setTimeout(function () {
-      if (box.parentNode) box.remove();
-    }, level === "emergency" ? 30000 : 12000);
-  }
-
-  function beep(level) {
-    try {
-      if (!audioCtx) {
-        var Ctor = window.AudioContext || window.webkitAudioContext;
-        if (!Ctor) return;
-        audioCtx = new Ctor();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      var patterns = {
-        notice: [[880, 0.12]],
-        warning: [[880, 0.14], [660, 0.14], [880, 0.14]],
-        emergency: [[988, 0.18], [740, 0.18], [988, 0.18], [740, 0.18], [988, 0.26]]
-      };
-      var pattern = patterns[level] || patterns.notice;
-      var start = audioCtx.currentTime;
-      var gain = audioCtx.createGain();
-      gain.gain.value = 0.22;
-      gain.connect(audioCtx.destination);
-      pattern.forEach(function (step) {
-        var osc = audioCtx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.value = step[0];
-        osc.connect(gain);
-        osc.start(start);
-        osc.stop(start + step[1]);
-        start += step[1] + 0.06;
+    if (motionOK()) {
+      box.classList.add("toast-enter");
+      box.addEventListener("animationend", function (event) {
+        if (event.animationName === "toast-in") box.classList.remove("toast-enter");
       });
-    } catch (err) {
-      /* 浏览器禁止自动播放时忽略，页面提示仍然可见 */
     }
+    host.appendChild(box);
   }
-
-  // -------------------------------------------------------------- confirm
-  document.addEventListener("submit", function (event) {
+  function ackFeedback(id,level) {
+    acknowledged[id] = level || "warning"; store("sg-acknowledged",acknowledged,sessionStorage);
+    document.querySelectorAll(".camera-card").forEach(function (card) {
+      if (card.dataset.event !== id) return;
+      card.dataset.acked = "true"; text(card.querySelector("[data-ack-status]"),"已确认 · 持续风险仍需现场处理");
+      var form = card.querySelector(".ack-form");
+      if (form) { if (form.contains(document.activeElement)) { card.setAttribute("tabindex","-1"); card.focus({ preventScroll:true }); } form.hidden = true; }
+      // A temporary overlay confirms the action. The true risk pill, timing and border remain.
+      var echo = node("span","ack-feedback","已确认 · 请处理现场风险"); echo.setAttribute("aria-hidden","true"); card.appendChild(echo);
+      setTimeout(function () { echo.remove(); },motionOK() ? 960 : 0);
+    });
+    announce("已记录确认，持续风险仍需现场处理，紧急提醒按原规则继续。");
+    if (latestData) updateBanner(latestData); lastPartialAt = 0;
+  }
+  function loading(form,enabled,submitter) {
+    form.dataset.submitting = enabled ? "true" : "false";
+    form.querySelectorAll('button[type="submit"],input[type="submit"]').forEach(function (button) {
+      if (enabled) {
+        button.dataset.wasDisabled = String(button.disabled); button.setAttribute("aria-disabled","true");
+        if (button === submitter) { button.classList.add("is-loading"); button.setAttribute("aria-busy","true"); }
+      } else {
+        button.removeAttribute("aria-disabled"); button.classList.remove("is-loading"); button.removeAttribute("aria-busy"); button.disabled = button.dataset.wasDisabled === "true";
+      }
+    });
+  }
+  document.addEventListener("submit",async function (event) {
     var form = event.target;
-    if (form && form.dataset && form.dataset.confirm) {
-      if (!window.confirm(form.dataset.confirm)) {
-        event.preventDefault();
-      }
+    if (event.defaultPrevented) return;
+    if (form.dataset.submitting === "true") { event.preventDefault(); return; }
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
+    var submitter = event.submitter || form.querySelector('[type="submit"]');
+    if (form.matches(".ack-form") || form.dataset.partialForm) {
+      event.preventDefault(); loading(form,true,submitter);
+      try {
+        if (form.matches(".ack-form")) {
+          // Same original endpoint, field names, csrf and URL-encoded POST body.
+          var response = await request(form.action, { method:"POST", body:new URLSearchParams(new FormData(form)), headers:{ Accept:"text/html" } });
+          if (!response.ok) throw Error("确认失败（HTTP " + response.status + "），请重试");
+          var result = new DOMParser().parseFromString(await response.text(),"text/html");
+          if (!result.querySelector(".toast-ok")) throw Error("尚未收到确认成功反馈，请到记录详情核对");
+          var id = new URL(form.action).pathname.split("/")[2], card = form.closest(".camera-card"); ackFeedback(id,card ? card.dataset.level : "warning");
+          if (!card) {
+            var confirmation = node("p","toast toast-ok","已确认 · 风险是否解除仍以现场和监测为准"); confirmation.setAttribute("role","status"); confirmation.tabIndex = -1; form.replaceWith(confirmation); confirmation.focus();
+          }
+        } else {
+          var url = new URL(form.action); url.search = new URLSearchParams(new FormData(form)).toString(); await partial(url.href,[form.dataset.partialForm],true);
+        }
+      } catch (e) { toast("warning","操作未完成",e.message || "请求失败，请重试"); }
+      finally { loading(form,false,submitter); }
+      return;
     }
+    loading(form,true,submitter);
+    // Native POST navigations preserve serialization and browser behavior.
+    setTimeout(function () { if (form.isConnected) loading(form,false,submitter); },15000);
   });
-
-  // ------------------------------------------------------------- refresh
-  async function refresh() {
-    var response = await fetch("/api/state", { headers: { Accept: "application/json" } });
-    if (!response.ok) return;
-    var data = await response.json();
-    var cameras = data.cameras || [];
-
-    cameras.forEach(function (camera) {
-      var img = document.querySelector('img[data-live-frame="' + camera.camera_id + '"]');
-      if (img && camera.running) {
-        img.src = "/api/frame/" + encodeURIComponent(camera.camera_id) + "?t=" + Date.now();
-      }
+  window.addEventListener("pageshow",function () { document.querySelectorAll('form[data-submitting="true"]').forEach(function (form) { loading(form,false); }); });
+  function markRows(root) {
+    root.querySelectorAll(".events-table tbody tr").forEach(function (row) {
+      var link = row.querySelector('a[href^="/events/"]'); if (link) row.dataset.eventId = link.getAttribute("href").split("/")[2];
     });
-
-    var active = data.active_events || [];
-    var urgent = active.filter(function (event) {
-      return LEVEL_RANK[event.peak_level] >= LEVEL_RANK.warning;
-    });
-    var hottest = urgent.sort(function (a, b) {
-      return LEVEL_RANK[b.peak_level] - LEVEL_RANK[a.peak_level];
-    })[0];
-    if (hottest) {
-      document.title = "【" + (hottest.peak_level === "emergency" ? "紧急" : "警示") + "】灶台守护";
-    } else {
-      document.title = "灶台守护";
-    }
-
-    active.forEach(function (event) {
-      var key = String(event.id);
-      var level = event.peak_level;
-      if (seen[key] === level) return;
-      if (LEVEL_RANK[level] >= LEVEL_RANK.warning) {
-        var label = level === "emergency" ? "紧急" : "警示";
-        toast(
-          level,
-          label + "：灶台可能处于离人状态",
-          "摄像头 " + event.camera_id + " 的离人计时已超过阈值，请立即查看。点击「已查看并确认」可暂停非紧急提醒。",
-          event.id
-        );
-        beep(level);
-      }
-      seen[key] = level;
-    });
-
-    var emergency = active.some(function (event) {
-      return event.peak_level === "emergency";
-    });
-    var now = Date.now();
-    if (emergency && now - lastEmergencyBeep > 10000) {
-      lastEmergencyBeep = now;
-      beep("emergency");
-    }
-
-    try {
-      sessionStorage.setItem("sg-seen", JSON.stringify(seen));
-    } catch (err) {
-      /* 隐私模式下忽略 */
-    }
   }
-
-  window.setInterval(function () {
-    refresh().catch(function () {
-      /* 网络抖动时下一轮再试 */
+  async function partial(url,ids,push) {
+    if (partialBusy) throw Error("正在刷新，请稍后重试");
+    partialBusy = true;
+    var targets = ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    targets.forEach(function (target) { target.setAttribute("aria-busy","true"); });
+    try {
+      var response = await request(url,{ headers:{ Accept:"text/html" } });
+      if (!response.ok) throw Error("刷新失败（HTTP " + response.status + "）");
+      var parsed = new DOMParser().parseFromString(await response.text(),"text/html");
+      targets.forEach(function (target) {
+        var fresh = parsed.getElementById(target.id); if (!fresh) throw Error("响应缺少页面内容，请刷新页面");
+        if (!push && target.contains(document.activeElement)) return;
+        markRows(target); markRows(fresh);
+        var known = new Set(Array.from(target.querySelectorAll("[data-event-id]")).map(function (row) { return row.dataset.eventId; }));
+        if (target.id === "recent-events") target.style.minHeight = target.getBoundingClientRect().height + "px";
+        target.replaceChildren.apply(target,Array.from(fresh.childNodes));
+        target.querySelectorAll("[data-event-id]").forEach(function (row) { if (!known.has(row.dataset.eventId)) row.classList.add("row-arrived"); });
+        target.classList.remove("partial-arrived"); requestAnimationFrame(function () { target.classList.add("partial-arrived"); });
+      });
+      if (push) { history.pushState(null,"",url); announce("筛选结果已更新"); }
+      lastPartialAt = Date.now();
+    } finally { partialBusy = false; targets.forEach(function (target) { target.removeAttribute("aria-busy"); }); }
+  }
+  document.addEventListener("click",async function (e) {
+    var link = e.target.closest("#events-results .pager a");
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    try {
+      await partial(link.href,["events-results"],true);
+      var head = document.querySelector("#events-results h2"); if (head) { head.tabIndex = -1; head.focus({ preventScroll:true }); }
+    } catch (error) { toast("warning","刷新未完成",error.message); }
+  });
+  window.addEventListener("popstate",function () { window.location.reload(); });
+  function initFrame(card) {
+    var shell = card.querySelector(".preview-shell"), images = Array.from(shell.querySelectorAll(".frame-layer"));
+    var frame = { card:card,shell:shell,images:images,index:0,version:null,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false };
+    frames.set(card.dataset.camera,frame);
+    images[0].addEventListener("load",function () {
+      if (!frame.version && frame.running && !document.hidden) {
+        shell.dataset.frameState = "ready"; frame.stamp = Date.now(); frame.healthy = true;
+        text(shell.querySelector("[data-live-label]"),"LIVE · 本机画面");
+      }
     });
-  }, 2500);
-
-  refresh().catch(function () {});
-
-  // 首次交互后再允许发声（浏览器自动播放策略）。
-  document.addEventListener(
-    "click",
-    function () {
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-    },
-    { once: true }
-  );
+    images[0].addEventListener("error",function () { if (!frame.version) frameUnavailable(frame,"error","首帧尚未到达，正在重试"); });
+    if (images[0].complete && images[0].naturalWidth) images[0].dispatchEvent(new Event("load"));
+    return frame;
+  }
+  function frameUnavailable(frame,state,message) {
+    frame.shell.dataset.frameState = state;
+    text(frame.shell.querySelector("[data-live-label]"),state === "off" ? "未启动" : state === "paused" ? "已暂停预览" : "画面未更新");
+    text(frame.shell.querySelector("[data-frame-message]"),message); frame.healthy = false;
+  }
+  async function loadFrame(frame,camera,serverTime) {
+    frame.running = !!camera.running;
+    if (!camera.running) { frameUnavailable(frame,"off","设备未启动 · 暂无监控画面"); frame.version = null; return; }
+    // preview_ts and frames are the existing server's content-version hints. No cache-busting URL.
+    var version = String(camera.preview_ts || camera.frames || ""), ts = Number(camera.preview_ts) * 1000;
+    if (ts && serverTime) frame.stamp = Date.now() - Math.max(0,serverTime - ts);
+    if (camera.state === "fault") { frameUnavailable(frame,"stale","监测不可用，画面仅供参考"); return; }
+    if (frame.busy || !version || version === frame.version) return;
+    frame.busy = true; var generation = frame.generation;
+    try {
+      var headers = { Accept:"image/jpeg" }; if (frame.etag) headers["If-None-Match"] = frame.etag; if (frame.modified) headers["If-Modified-Since"] = frame.modified;
+      var response = await request("/api/frame/" + encodeURIComponent(camera.camera_id),{ headers:headers });
+      if (response.status === 304) { frame.version = version; return; }
+      if (!response.ok || !(response.headers.get("Content-Type") || "").includes("image/")) throw Error("画面暂不可用");
+      var url = URL.createObjectURL(await response.blob()), next = 1 - frame.index, image = frame.images[next], previous = frame.urls[next];
+      image.src = url;
+      try { await image.decode(); } catch (error) { URL.revokeObjectURL(url); image.removeAttribute("src"); throw error; }
+      if (generation !== frame.generation || document.hidden || !frame.running) { URL.revokeObjectURL(url); image.removeAttribute("src"); return; }
+      if (previous) URL.revokeObjectURL(previous); frame.urls[next] = url;
+      frame.etag = response.headers.get("ETag"); frame.modified = response.headers.get("Last-Modified");
+      requestAnimationFrame(function () {
+        if (generation !== frame.generation || document.hidden) return;
+        frame.images[frame.index].classList.remove("is-current"); image.classList.add("is-current"); frame.index = next; frame.shell.dataset.frameState = "ready";
+      });
+      frame.version = version; frame.healthy = true; if (!ts) frame.stamp = Date.now();
+      text(frame.shell.querySelector("[data-live-label]"),"LIVE · 本机画面");
+    } catch (_) { if (!document.hidden) frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); }
+    finally { frame.busy = false; }
+  }
+  function age(frame) {
+    var label = frame.shell.querySelector("[data-frame-age]");
+    if (!frame.running) { text(label,"尚无画面"); return; }
+    if (!frame.stamp) { text(label,"等待首帧"); return; }
+    var elapsed = Math.max(0,Math.floor((Date.now() - frame.stamp) / 1000));
+    text(label,elapsed < 1 ? "刚刚更新" : elapsed + " 秒前",true);
+    if (elapsed > 6 && frame.shell.dataset.frameState === "ready") frameUnavailable(frame,"stale","画面已过期，请核对视频源");
+  }
+  function applyCamera(camera,serverTime) {
+    var frame = frames.get(String(camera.camera_id)); if (!frame) return;
+    var card = frame.card, state = camera.state || "init";
+    if (!camera.running && state !== "fault") state = "init";
+    var level = state === "init" ? "none" : camera.level || "none";
+    var oldColor = getComputedStyle(card).getPropertyValue("--state-color"), changed = card.dataset.state && (card.dataset.state !== state || card.dataset.level !== level);
+    Array.from(card.classList).filter(function (name) { return name.startsWith("state-"); }).forEach(function (name) { card.classList.remove(name); });
+    card.classList.add("state-" + state); card.dataset.state = state; card.dataset.level = level; card.dataset.running = String(!!camera.running);
+    if (changed && motionOK()) {
+      var edge = node("span","state-edge"); edge.style.borderColor = oldColor; edge.setAttribute("aria-hidden","true"); card.appendChild(edge);
+      edge.addEventListener("animationend",function () { edge.remove(); },{ once:true });
+    }
+    var id = camera.event_id ? String(camera.event_id) : "";
+    if (id !== card.dataset.event) { card.dataset.event = id; card.dataset.acked = "false"; var old = card.querySelector(".ack-form"); if (old) old.remove(); }
+    var ackLevel = acknowledged[id], isAcked = !!ackLevel && (RANK[ackLevel] || 0) >= (RANK[level] || 0);
+    if (id && !card.querySelector(".ack-form") && !isAcked) {
+      var form = node("form","inline-form ack-form"); form.method = "post"; form.action = "/events/" + encodeURIComponent(id) + "/ack";
+      var token = node("input"); token.type = "hidden"; token.name = "csrf"; token.value = csrf;
+      var button = node("button","btn btn-warn","已查看并确认"); button.type = "submit"; form.append(token,button); card.querySelector(".camera-response").appendChild(form);
+    }
+    var ack = card.querySelector(".ack-form"); if (ack) ack.hidden = isAcked || !id;
+    card.dataset.acked = String(isAcked); text(card.querySelector("[data-ack-status]"),isAcked ? "已确认 · 持续风险仍需现场处理" : "确认仅记录处置，不代表风险解除");
+    pill(card.querySelector("[data-state-pill]"),!camera.running && state === "init" ? "未启动" : STATE[state] || "状态待核对",TONE[state] || "muted");
+    pill(card.querySelector("[data-level-pill]"),LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
+    var elapsed = camera.running ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
+    text(card.querySelector("[data-elapsed]"),camera.running ? seconds(elapsed) : "—");
+    var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
+    progress.firstElementChild.style.transform = "scaleX(" + ratio + ")";
+    card.querySelector(".ring-value").style.strokeDashoffset = String(100 - ratio * 100); text(card.querySelector("[data-ring-percent]"),Math.round(ratio * 100) + "%");
+    card.querySelector(".threshold-ring").setAttribute("aria-label","距紧急阈值 " + seconds(threshold) + "，已离人 " + seconds(elapsed));
+    var healthy = camera.running && state !== "fault" && state !== "init";
+    text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");
+    text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
+    var mode = (camera.detector || {}).mode || camera.mode || "none";
+    text(card.querySelector("[data-mode]"),(camera.running ? ({ custom:"自定义权重",coco:"COCO 人体 + 火焰先验",heuristic:"纯颜色先验" }[mode] || "未加载") : "尚未推理") + (camera.simulated ? " · 合成演示" : ""));
+    card.querySelector(".demo-label").hidden = !camera.simulated;
+    var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
+    loadFrame(frame,camera,serverTime); age(frame);
+  }
+  function updateBanner(data) {
+    var cameras = data.cameras || [], events = data.active_events || [], running = cameras.filter(function (c) { return c.running; }).length, faults = cameras.filter(function (c) { return c.state === "fault"; }).length;
+    var urgent = events.filter(function (e) { return (RANK[e.current_level] || RANK[e.peak_level] || 0) >= 2; }).sort(function (a,b) { return (RANK[b.current_level] || RANK[b.peak_level]) - (RANK[a.current_level] || RANK[a.peak_level]); });
+    var banner = document.getElementById("alert-banner"); if (!banner) return;
+    var level = urgent.length ? (urgent[0].current_level || urgent[0].peak_level) : faults ? "fault" : running ? "ok" : "none";
+    var title = urgent.length ? (LABEL[level] || "警示") + " · 请查看现场" : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
+    var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "未获取有效监测结果，请检查设备与服务";
+    if (urgent.length && acknowledged[String(urgent[0].id)]) detail += " · 已记录确认，风险仍需处理";
+    var changed = banner.dataset.level !== level || banner.querySelector("strong").textContent !== title;
+    banner.dataset.level = level; text(document.getElementById("alert-title"),title); text(document.getElementById("alert-detail"),detail);
+    var tone = level === "emergency" ? "danger" : level === "fault" ? "fault" : level === "ok" ? "ok" : level === "none" ? "muted" : "warn";
+    banner.querySelector(".banner-icon").replaceChildren(icon(tone));
+    if (changed) { banner.classList.remove("banner-arrived"); requestAnimationFrame(function () { if (RANK[level] >= 2 && motionOK()) banner.classList.add("banner-arrived"); }); announce(title + "，" + detail); }
+    document.getElementById("connection-state").replaceChildren(icon("ok"),node("span","","本机服务已连接"));
+    text(document.getElementById("global-counts"),running + " / " + cameras.length + " 台运行 · " + faults + " 台故障");
+    document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
+  }
+  function beep(level) {
+    if (!navigator.userActivation || !navigator.userActivation.hasBeenActive) return;
+    try {
+      if (!audioCtx) { var Ctor = window.AudioContext || window.webkitAudioContext; if (!Ctor) return; audioCtx = new Ctor(); }
+      if (audioCtx.state !== "running") return;
+      var gain = audioCtx.createGain(); gain.gain.value = .15; gain.connect(audioCtx.destination); var start = audioCtx.currentTime;
+      (level === "emergency" ? [988,740,988] : [880,660]).forEach(function (hz,i) { var osc = audioCtx.createOscillator(); osc.frequency.value = hz; osc.connect(gain); osc.start(start + i * .22); osc.stop(start + i * .22 + .14); });
+      setTimeout(function () { gain.disconnect(); },1200);
+    } catch (_) { /* Visual and text alerts stay available. */ }
+  }
+  async function refresh() {
+    if (stateRequest || document.hidden || disposed || body.dataset.authenticated !== "true") return;
+    stateRequest = true;
+    try {
+      var response = await request("/api/state",{ headers:{ Accept:"application/json" } }); if (!response.ok) throw Error("状态请求失败");
+      var data = await response.json(); latestData = data;
+      (data.cameras || []).forEach(function (c) { cameraNames.set(String(c.camera_id),c.name || "未命名设备"); });
+      // Seed only real acknowledgement evidence from server-rendered recent records.
+      (data.recent_events || []).forEach(function (e) { if (e.acked_at) acknowledged[String(e.id)] = e.peak_level; });
+      (data.cameras || []).forEach(function (c) { applyCamera(c,Date.parse(data.server_time)); });
+      document.querySelectorAll("[data-camera-name]").forEach(function (el) { text(el,cameraNames.get(el.dataset.cameraName) || "已移除设备"); });
+      updateBanner(data);
+      (data.active_events || []).forEach(function (event) {
+        var id = String(event.id), level = event.current_level || event.peak_level;
+        if ((RANK[level] || 0) < 2 || seen[id] === level) return;
+        seen[id] = level; if ((RANK[acknowledged[id]] || 0) >= RANK[level]) return;
+        toast(level,LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + " 的离人计时已达阈值，请核对画面并到现场处置。",event.id); beep(level);
+      });
+      if ((data.active_events || []).some(function (e) { return e.current_level === "emergency" || e.peak_level === "emergency"; }) && Date.now() - lastBeep > 10000) { lastBeep = Date.now(); beep("emergency"); }
+      store("sg-seen",seen,sessionStorage); store("sg-acknowledged",acknowledged,sessionStorage);
+      var signature = JSON.stringify([data.recent_events,data.active_events]);
+      if (!hasInitialState) {
+        // This first response describes the markup already rendered by the server.
+        // Do not replace it during first paint or the count-up animation.
+        recentSignature = signature; hasInitialState = true; lastPartialAt = Date.now();
+      } else if (document.getElementById("recent-events") && !partialBusy && signature !== recentSignature) {
+        recentSignature = signature; partial(window.location.href,["recent-events","overview-metrics"],false).catch(function () { recentSignature = ""; });
+      }
+    } catch (e) {
+      if (!document.hidden) {
+        var connection = document.getElementById("connection-state"); if (connection) connection.replaceChildren(icon("warn"),node("span","","连接中断 · 正在重试"));
+        var banner = document.getElementById("alert-banner"); if (banner) { banner.dataset.level = "warning"; text(document.getElementById("alert-title"),"状态尚未同步"); text(document.getElementById("alert-detail"),"当前为最后一次状态，请检查服务或登录状态"); }
+        frames.forEach(function (frame) { frameUnavailable(frame,"stale","连接中断，最后画面仅供参考"); }); announce(e.message || "连接中断，当前画面与状态可能已过期");
+      }
+    } finally { stateRequest = false; schedule(body.dataset.page === "overview" ? 1000 : 2500); }
+  }
+  function schedule(delay) { clearTimeout(pollTimer); if (!document.hidden && !disposed && body.dataset.authenticated === "true") pollTimer = setTimeout(refresh,delay); }
+  document.addEventListener("visibilitychange",function () {
+    clearTimeout(pollTimer);
+    if (document.hidden) {
+      controllers.forEach(function (controller) { controller.abort(); }); finishNumbers();
+      frames.forEach(function (frame) { frame.generation++; frameUnavailable(frame,"paused","页面已隐藏，预览已暂停"); });
+      if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(function () {});
+    } else schedule(0);
+  });
+  window.addEventListener("pagehide",function () {
+    disposed = true; clearTimeout(pollTimer); controllers.forEach(function (controller) { controller.abort(); });
+    frames.forEach(function (frame) { frame.urls.forEach(function (url) { if (url) URL.revokeObjectURL(url); }); });
+  });
+  window.addEventListener("pageshow",function () { disposed = false; schedule(0); });
+  document.querySelectorAll(".camera-card").forEach(function (card) {
+    if (card.dataset.acked === "true" && card.dataset.event) acknowledged[card.dataset.event] = card.dataset.level;
+    initFrame(card);
+  });
+  preferences(); firstDraw(); markRows(document); schedule(0);
 })();

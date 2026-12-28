@@ -16,6 +16,9 @@ stove_guard/data/processed/
 stove_guard/models/pretrained/
 stove_guard/models/runs/
 
+# The teacher-provided template archive is 332 MiB, above GitHub's 100 MiB per-file limit.
+河南师范大学本科毕业设计模板使用教程.zip
+
 # Generated outputs and logs
 stove_guard/outputs/
 stove_guard/.pytest-tmp/

@@ -1,0 +1,42 @@
+\documentclass[type=design]{htuthesis}
+
+\htusetup{
+  title       = {基于YOLO的灶台离人干烧预警系统设计},
+  title-en    = {Design of a YOLO-Based Unattended Stove Risk Warning System},
+  student-id  = {2428124170},
+  school      = {河南师范大学软件学院},
+  major       = {软件工程（Python方向）},
+  grade       = {年级待确认，一班},
+  author      = {石博宇},
+  supervisor  = {梁霄},
+  date        = {待确认},
+  keywords    = {目标检测, 灶台监测, 离人预警, 状态机, Web系统},
+  keywords-en = {object detection, stove monitoring, unattended warning, state machine, web system},
+}
+
+\begin{document}
+\makecover
+\makedeclaration
+\frontmatter
+\begin{abstract}
+针对家庭烹饪过程中使用者短时离开、灶台仍持续有火而传统烟雾或温度报警无法直接覆盖该风险过程的问题，本文设计并实现一套本地运行的灶台离人风险预警原型。系统以视频帧为输入，结合灶台区域与作业区域标定、人体目标检测、火焰候选判断、时间投票和分级状态机，在持续用火且作业区无人达到配置时长时生成事件并发出本机提示。系统还提供用户与摄像头管理、事件查询、统计和参数配置等功能。
+
+本文完成了系统需求分析、模块设计、SQLite 数据结构设计和本地 Web 原型实现，并通过自动化测试、模拟流程及本地运行检查验证软件链路。当前项目没有经过许可审查并冻结的灶台图像数据集，也没有经项目数据微调的火焰模型。因此，本文不报告火焰检测精度、真实场景误报率或长时间运行指标。火焰启发式仅用于原型流程验证，系统输出表示“持续可见火焰且作业区无人”的风险提示，不能证明锅内已经干烧，也不能替代人工监护或控制燃气设备。
+\end{abstract}
+\begin{abstract*}
+This thesis presents a locally running prototype for warning about unattended stove-use risks in household cooking. The system processes video frames, configured stove and work zones, person detections, flame candidates, temporal voting, and a staged state machine. When visible flame persists while no person is present in the work zone beyond configured thresholds, the system records an event and issues local warnings. A local web console provides user and camera management, event search, statistics, and configuration.
+
+The work implements a software prototype and validates its software paths with automated tests, simulated sequences, and local runtime checks. No licensed and frozen stove-image dataset or project-finetuned flame model is currently available. Therefore, this thesis reports no flame-detection accuracy, real-scene false-alarm rate, or long-duration stability result. The heuristic flame candidate is used only to exercise the prototype workflow. The system warns about persistent visible flame with an unattended work zone and does not establish that cookware has boiled dry, replace human supervision, or control a gas appliance.
+\end{abstract*}
+\tableofcontents
+\mainmatter
+\input{chapters/ch1}
+\input{chapters/ch2}
+\input{chapters/ch3}
+\input{chapters/ch4}
+\input{chapters/ch5}
+\input{chapters/ch6}
+\input{chapters/ch7}
+\bibliography{refs}
+\input{chapters/ack}
+\end{document}

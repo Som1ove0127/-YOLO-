@@ -23,7 +23,7 @@ STATE_TONES = {
     "risk_alert": "danger",
     "fault": "fault",
 }
-LEVEL_TONES = {"none": "muted", "notice": "info", "warning": "warn", "emergency": "danger"}
+LEVEL_TONES = {"none": "muted", "notice": "warn", "warning": "warn", "emergency": "danger"}
 
 
 def esc(value: Any) -> str:
@@ -57,8 +57,20 @@ def fmt_seconds(value: Any) -> str:
     return f"{hours} 时 {minutes:02d} 分"
 
 
+def icon(tone: str = "muted") -> str:
+    paths = {
+        "ok": '<path d="m5 10 3 3 7-7"/>',
+        "warn": '<path d="m10 3 8 14H2Z"/><path d="M10 8v3m0 3h.01"/>',
+        "danger": '<path d="M6 2h8l4 4v8l-4 4H6l-4-4V6Z"/><path d="M10 6v5m0 3h.01"/>',
+        "fault": '<path d="m5 3 12 14M3 9a7 7 0 0 0 8 8m6-6a7 7 0 0 0-8-8"/>',
+        "info": '<circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8h.01"/>',
+        "muted": '<circle cx="10" cy="10" r="8"/><path d="M7 7v6m6-6v6"/>',
+    }
+    return '<svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths.get(tone, paths["muted"]) + '</svg>'
+
+
 def pill(text: Any, tone: str = "muted") -> str:
-    return f'<span class="pill pill-{esc(tone)}">{esc(text)}</span>'
+    return f'<span class="pill pill-{esc(tone)}">{icon(tone)}<span>{esc(text)}</span></span>'
 
 
 def state_pill(state: str, label: str | None = None) -> str:
@@ -76,14 +88,14 @@ def card(title: str, body: str, subtitle: str = "", actions: str = "", classes: 
         head = (
             '<div class="card-head">'
             f'<div><h2>{esc(title)}</h2>{f"<p class=sub>{esc(subtitle)}</p>" if subtitle else ""}</div>'
-            f'<div class="card-actions">{actions}</div>'
-            "</div>"
+            + (f'<div class="card-actions">{actions}</div>' if actions else "")
+            + "</div>"
         )
     return f'<section class="card {esc(classes)}">{head}{body}</section>'
 
 
 def table(headers: Sequence[str], rows: Iterable[Sequence[Any]], classes: str = "") -> str:
-    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    head = "".join(f'<th scope="col">{esc(h or "操作")}</th>' for h in headers)
     body_rows = []
     for row in rows:
         cells = "".join(f"<td>{cell if _is_html(cell) else esc(cell)}</td>" for cell in row)
@@ -109,7 +121,8 @@ def field(
     options: Sequence[tuple[str, str]] | None = None,
     required: bool = False,
 ) -> str:
-    attrs = [f'name="{esc(name)}"', f'id="f-{esc(name)}"']
+    # A wrapping label associates the control without duplicate IDs across forms.
+    attrs = [f'name="{esc(name)}"']
     if required:
         attrs.append("required")
     if kind == "select" and options:
@@ -131,7 +144,7 @@ def field(
         attrs.append(f'value="{esc(value)}"')
         control = f'<input type="{esc(kind)}" {" ".join(attrs)}>'
     hint_html = f'<p class="hint">{esc(hint)}</p>' if hint else ""
-    return f'<label class="field" for="f-{esc(name)}"><span>{esc(label)}</span>{control}{hint_html}</label>'
+    return f'<label class="field"><span>{esc(label)}</span>{control}{hint_html}</label>'
 
 
 def submit(text: str = "保存", tone: str = "primary") -> str:
@@ -159,7 +172,8 @@ def page(
         if key == "users" and not (user and user.get("role") == "admin"):
             continue
         cls = "nav-item active" if key == active else "nav-item"
-        nav.append(f'<a class="{cls}" href="{esc(href)}">{esc(label)}</a>')
+        current = ' aria-current="page"' if key == active else ""
+        nav.append(f'<a class="{cls}" href="{esc(href)}"{current}>{esc(label)}</a>')
     user_block = ""
     if user:
         account = '<a class="link" href="/account">账号</a>'
@@ -179,6 +193,16 @@ def page(
         flash_html += f'<div class="toast toast-error" role="alert">{esc(error)}</div>'
     refresh_meta = f'<meta http-equiv="refresh" content="{int(refresh)}">' if refresh else ""
     csrf_meta = f'<meta name="csrf" content="{esc(csrf)}">' if csrf else ""
+    monitor_bar = ""
+    if user:
+        monitor_bar = f'''<div class="status-rack">
+<div class="global-status" aria-label="监控服务状态">
+  <span id="connection-state">{icon()}<span>状态待同步</span></span>
+  <span id="global-counts">请以设备状态和现场为准</span>
+  <div class="view-actions"><button type="button" class="link" data-theme-toggle aria-pressed="false">夜间模式</button><button type="button" class="link" data-wall-toggle aria-pressed="false">电视墙</button></div>
+</div>
+<div class="alert-slot"><div id="alert-banner" class="alert-banner" data-level="none" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icon">{icon("info")}</span><strong id="alert-title">等待监控状态</strong><span id="alert-detail">正在连接本机服务</span><a class="link" href="/events">查看记录</a></div></div>
+</div>'''
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -190,17 +214,31 @@ def page(
 <link rel="stylesheet" href="/static/app.css">
 {extra_head}
 </head>
-<body>
+<body data-page="{esc(active)}" data-authenticated="{"true" if user else "false"}">
+<script>
+/* Apply local display choices before the first visible element is parsed. */
+document.documentElement.classList.add("js");
+try {{
+  document.body.dataset.motion = localStorage.getItem("sg-motion") === "off" ? "off" : "on";
+  document.body.dataset.theme = localStorage.getItem("sg-theme") === "dark" ? "dark" : "light";
+  document.body.dataset.wall = localStorage.getItem("sg-wall") === "on" ? "on" : "off";
+}} catch (e) {{ /* Browser storage is optional. */ }}
+</script>
+<a class="skip-link" href="#main">跳到主要内容</a>
 <header class="topbar">
   <a class="brand" href="/"><span class="brand-mark">灶</span><span class="brand-text">灶台守护<small>StoveGuard</small></span></a>
-  <nav class="nav">{"".join(nav)}</nav>
+  <nav class="nav" aria-label="主导航">{"".join(nav) if user else ""}</nav>
   {user_block}
 </header>
-<main class="main">
+{monitor_bar}
+<main class="main" id="main" tabindex="-1">
 {flash_html}
 {body}
 </main>
 <footer class="foot">本地单机部署 · 画面与截图仅保存在本机 · 视觉系统不能证明锅内已干烧</footer>
+<p id="status-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+<div id="sg-toasts" aria-label="操作反馈与预警通知"></div>
+<noscript><p class="noscript">JavaScript 已关闭，实时画面与状态不会更新。表单仍可提交，请刷新页面获取最新状态。</p></noscript>
 <script src="/static/app.js"></script>
 </body>
 </html>"""
