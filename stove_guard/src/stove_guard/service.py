@@ -33,6 +33,7 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "recovery_healthy_seconds": 3.0,
     "flame_confidence": 0.45,
     "person_confidence": 0.40,
+    "cookware_confidence": 0.35,
     "sound_volume": 60,
     "repeat_seconds": 300.0,
     "quiet_minutes": 10.0,
@@ -40,6 +41,7 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "inference_fps": 5.0,
     "preview_fps": 5.0,
     "weights_path": "",
+    "cookware_weights_path": "",
     "coco_model": "models/pretrained/yolo11n.pt",
     "device": "cpu",
     "imgsz": 640,
@@ -56,6 +58,7 @@ SETTING_LABELS = {
     "recovery_healthy_seconds": "故障恢复确认时长（秒）",
     "flame_confidence": "火焰置信度阈值",
     "person_confidence": "人体置信度阈值",
+    "cookware_confidence": "锅具置信度阈值",
     "sound_volume": "提示音音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默时长（分钟）",
@@ -63,6 +66,7 @@ SETTING_LABELS = {
     "inference_fps": "推理帧率",
     "preview_fps": "预览帧率",
     "weights_path": "自定义权重路径（可选）",
+    "cookware_weights_path": "锅具模型路径（留空自动发现本地训练权重）",
     "coco_model": "COCO 人体模型路径",
     "device": "推理设备（cpu/0）",
     "imgsz": "推理分辨率",
@@ -156,6 +160,8 @@ class MonitorService:
                     runtime.machine.thresholds = self.thresholds()
                 if runtime.detector is not None:
                     runtime.detector.config = self._detector_config(runtime.row)
+        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz"}.intersection(validated):
+            self.reload_cameras(force=True)
         return self.settings
 
     # ---------------------------------------------------------------- lifecycle
@@ -172,7 +178,7 @@ class MonitorService:
             self._stop_runtime(runtime)
         self.notifier.close()
 
-    def reload_cameras(self) -> None:
+    def reload_cameras(self, *, force: bool = False) -> None:
         """Start/stop workers so the running set matches the enabled camera rows."""
         rows = [row for row in self.storage.list_cameras() if row.get("enabled")]
         wanted = {str(row["id"]): row for row in rows}
@@ -183,7 +189,7 @@ class MonitorService:
                     self._runtimes.pop(camera_id, None)
             for camera_id, row in wanted.items():
                 runtime = self._runtimes.get(camera_id)
-                if runtime is not None and runtime.is_running() and _same_source(runtime.row, row):
+                if runtime is not None and runtime.is_running() and _same_source(runtime.row, row) and not force:
                     runtime.row = row
                     continue
                 if runtime is not None:
@@ -438,13 +444,29 @@ class MonitorService:
     # ---------------------------------------------------------------- detectors
     def _detector_config(self, row: dict[str, Any]) -> DetectorConfig:
         s = self._settings
-        weights = str(row.get("weights") or s.get("weights_path") or "").strip()
+        project_root = Path(__file__).resolve().parents[2]
+
+        def resolved_model_path(raw: Any) -> str:
+            value = str(raw or "").strip()
+            if not value:
+                return ""
+            model_path = Path(value).expanduser()
+            return str(model_path if model_path.is_absolute() else project_root / model_path)
+
+        weights = resolved_model_path(row.get("weights") or s.get("weights_path"))
+        cookware_weights = resolved_model_path(s.get("cookware_weights_path"))
+        if not cookware_weights:
+            default_cookware = project_root / "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt"
+            if default_cookware.is_file():
+                cookware_weights = str(default_cookware)
         return DetectorConfig(
             weights=weights or None,
-            coco_model=str(self.root / str(s["coco_model"])) if not Path(str(s["coco_model"])).is_absolute() else str(s["coco_model"]),
+            coco_model=resolved_model_path(s["coco_model"]),
             conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
             flame_conf=float(s["flame_confidence"]),
             person_conf=float(s["person_confidence"]),
+            cookware_conf=float(s["cookware_confidence"]),
+            cookware_weights=cookware_weights or None,
             imgsz=int(s["imgsz"]),
             device=str(s["device"]),
             use_flame_heuristic=bool(s["flame_heuristic"]),
@@ -559,6 +581,7 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
         "recovery_healthy_seconds": (0.0, 600.0),
         "flame_confidence": (0.0, 1.0),
         "person_confidence": (0.0, 1.0),
+        "cookware_confidence": (0.0, 1.0),
         "repeat_seconds": (30.0, 86400.0),
         "quiet_minutes": (0.0, 1440.0),
         "inference_fps": (0.5, 30.0),
@@ -583,7 +606,7 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
             if value < low or value > high:
                 raise ValueError(f"{SETTING_LABELS.get(key, key)} 超出范围 {low}–{high}")
             out[key] = value
-    for key in ("weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
+    for key in ("weights_path", "cookware_weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
         if key in changes:
             out[key] = str(changes[key]).strip()
     if "flame_heuristic" in changes:

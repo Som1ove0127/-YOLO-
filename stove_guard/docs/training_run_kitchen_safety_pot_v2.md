@@ -4,7 +4,7 @@
 
 使用 Kitchen Safety System v9 训练单类 `cookware` 检测器。`closed_pan`、`closed_pot`、`closed_pot_boiling`、`open_pot`、`open_pot_boiling` 和 `pan` 映射为同一类。沸腾类只贡献锅具框，不作为液位或干烧状态真值。
 
-火焰检测继续由 `gc_kitchen_annotation` v6 的独立基线负责。两份来源类别覆盖范围不同，当前不合并为一个训练头。新锅具权重尚未接入实时监控链路。
+火焰检测继续由 `gc_kitchen_annotation` v6 的独立基线负责。两份来源类别覆盖范围不同，当前不合并为一个训练头。训练记录生成时锅具权重尚未接入实时监控链路。2026-12-28 已完成独立后端接入，集成现状见 `docs/数据与模型.md` 和 `docs/测试报告.md`。
 
 ## 数据
 
@@ -62,7 +62,7 @@ Seed: 42
 .\.venv\Scripts\python.exe scripts\evaluate_holdout.py --data data\processed\kitchen_safety_pot_v2_grouped\data.yaml --weights models\runs\kitchen_safety_pot_v2_grouped_30ep_noamp\weights\best.pt --imgsz 640 --device 0 --report outputs\kitchen_safety_pot_v2_grouped_holdout.json
 ```
 
-同一权重导出的 ONNX 文件已用 ONNX Runtime 1.32.0 CPU provider 对一张 640×360 留出图完成单次功能检查，检查器报告约 24.6 ms/帧，输出 0 个框，命令退出成功。该测试图在 prepared test 中没有对应标签文件，属于无锅具标注的背景样本，因此 0 个框与该样本标签一致。它只是单张功能冒烟，不是速度基准，也不能单独证明检测质量。权重已导出，尚未接入 Web 实时监控链路。
+同一权重导出的 ONNX 文件已用 ONNX Runtime 1.32.0 CPU provider 对一张 640×360 留出图完成单次功能检查，检查器报告约 24.6 ms/帧，输出 0 个框，命令退出成功。该测试图在 prepared test 中没有对应标签文件，属于无锅具标注的背景样本，因此 0 个框与该样本标签一致。它只是单张功能冒烟，不是速度基准，也不能单独证明检测质量。权重后来已接入独立 Web 实时检测后端，集成状态与现场验证边界见当前测试报告。
 
 本次 `test` 是按公开数据源组重建的留出集合。它不是家庭厨房现场测试，也不能证明干烧识别能力。
 

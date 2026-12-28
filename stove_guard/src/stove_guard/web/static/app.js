@@ -359,6 +359,14 @@
     var healthy = camera.running && state !== "fault" && state !== "init";
     text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");
     text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
+    var detectorStatus = camera.detector || {}, cookwareText;
+    if (!camera.running) cookwareText = "锅具待检测";
+    else if (camera.pot === true) cookwareText = "检测到锅具";
+    else if (camera.pot === false) cookwareText = "未检测到锅具";
+    else if (detectorStatus.cookware_error) cookwareText = "锅具模型故障";
+    else if (detectorStatus.cookware_weights) cookwareText = "锅具模型加载中";
+    else cookwareText = "锅具模型未配置";
+    text(card.querySelector("[data-pot]"),cookwareText);
     var mode = (camera.detector || {}).mode || camera.mode || "none";
     text(card.querySelector("[data-mode]"),(camera.running ? ({ custom:"自定义权重",coco:"COCO 人体 + 火焰先验",heuristic:"纯颜色先验" }[mode] || "未加载") : "尚未推理") + (camera.simulated ? " · 合成演示" : ""));
     card.querySelector(".demo-label").hidden = !camera.simulated;

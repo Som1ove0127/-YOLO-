@@ -1,4 +1,4 @@
-"""Flame and person detection for one camera frame.
+"""Independent flame, person, and cookware detectors for one camera frame.
 
 Two backends share one interface:
 
@@ -187,11 +187,13 @@ class DetectorConfig:
     conf: float = 0.35
     flame_conf: float = 0.45
     person_conf: float = 0.40
+    cookware_conf: float = 0.35
     imgsz: int = 640
     device: str = "cpu"
     flame_class_ids: tuple[int, ...] = (1,)
     person_class_ids: tuple[int, ...] = (0,)
     pot_class_ids: tuple[int, ...] = (2,)
+    cookware_weights: str | None = None
     use_flame_heuristic: bool = True
     heuristic_saturation: int = 110
     heuristic_value: int = 150
@@ -205,11 +207,13 @@ class DetectorConfig:
             "conf": self.conf,
             "flame_conf": self.flame_conf,
             "person_conf": self.person_conf,
+            "cookware_conf": self.cookware_conf,
             "imgsz": self.imgsz,
             "device": self.device,
             "flame_class_ids": self.flame_class_ids,
             "person_class_ids": self.person_class_ids,
             "pot_class_ids": self.pot_class_ids,
+            "cookware_weights": self.cookware_weights,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -287,12 +291,15 @@ class StoveDetector:
         work_zone: Zone | None = None,
         backend: Any | None = None,
         person_backend: Any | None = None,
+        pot_backend: Any | None = None,
     ) -> None:
         self.config = config or DetectorConfig()
         self.stove_zone = stove_zone
         self.work_zone = work_zone
         self._backend = backend
         self._person_backend = person_backend
+        self._pot_backend = pot_backend
+        self._pot_error = ""
         self._lock = Lock()
         self._loaded = backend is not None
         self._load_error = ""
@@ -306,6 +313,18 @@ class StoveDetector:
             if self._loaded:
                 return True
             self._loaded = True
+            cookware_weights = str(self.config.cookware_weights or "").strip()
+            if cookware_weights:
+                try:
+                    candidate = _YoloBackend(cookware_weights, self.config.imgsz, self.config.device)
+                    names = self._class_names(candidate)
+                    if any(name.casefold() == "cookware" for name in names.values()):
+                        self._pot_backend = candidate
+                        self._pot_error = ""
+                    else:
+                        self._pot_error = "cookware_model_missing_class"
+                except Exception as exc:  # noqa: BLE001 - cookware is optional to the flame/person pipeline
+                    self._pot_error = f"{type(exc).__name__}: {exc}"
             weights = self.config.weights
             if weights:
                 try:
@@ -349,6 +368,10 @@ class StoveDetector:
             "weights": self.config.weights,
             "coco_model": self.config.coco_model,
             "person_backend_loaded": self._person_backend is not None,
+            "cookware_weights": self.config.cookware_weights,
+            "cookware_backend_loaded": self._pot_backend is not None,
+            "cookware_class_names": list(self._class_names(self._pot_backend).values()) if self._pot_backend is not None else [],
+            "cookware_error": self._pot_error,
             "class_names": list(self._class_names(self._backend).values()) if self._backend is not None else [],
             "frames": self._call_count,
             "flame_hits": self._flame_hits,
@@ -372,7 +395,7 @@ class StoveDetector:
         flame_conf = 0.0
         persons = 0
         person_conf = 0.0
-        pot_present: bool | None = None
+        pot_present: bool | None = False if self._valid_cookware_backend(self._pot_backend) else None
         pot_conf = 0.0
         boxes: list[Box] = []
         error = ""
@@ -394,11 +417,14 @@ class StoveDetector:
                 flame_ids = set(self.config.flame_class_ids) if self._mode == "custom" else set()
             pot_ids = set(self.config.pot_class_ids) if self._mode == "custom" else set()
             if pot_ids and self._backend_has_pot_class(backend, pot_ids):
-                pot_present = False
+                if pot_present is None:
+                    pot_present = False
             else:
-                # The configured id alone does not prove that a model contains
-                # a pot class. In particular COCO class id 2 is a bird.
+                # A class index alone does not prove cookware capability. COCO
+                # class id 2 is a bird, so unsupported backends remain unknown.
                 pot_ids = set()
+                if self._pot_backend is None:
+                    pot_present = None
             for cls_id, score, (x1, y1, x2, y2) in rows:
                 box = Box(x1, y1, x2, y2, score, name_by_id.get(cls_id, str(cls_id)))
                 boxes.append(box)
@@ -410,7 +436,7 @@ class StoveDetector:
                     if self._flame_in_stove_zone(box, width, height):
                         flame_present = True
                         flame_conf = max(flame_conf, score)
-                if cls_id in pot_ids and score >= self.config.flame_conf:
+                if cls_id in pot_ids and score >= self.config.cookware_conf:
                     if self._flame_in_stove_zone(box, width, height):
                         pot_present = True
                         pot_conf = max(pot_conf, score)
@@ -434,6 +460,26 @@ class StoveDetector:
                         persons += 1
                         person_conf = max(person_conf, score)
 
+        if self._valid_cookware_backend(self._pot_backend):
+            try:
+                pot_rows = self._pot_backend.predict(frame, self.config.cookware_conf)
+                pot_present = False
+                names = self._class_names(self._pot_backend)
+                name_by_id = {int(key): value for key, value in names.items()}
+                cookware_ids = {class_id for class_id, name in name_by_id.items() if name.casefold() == "cookware"}
+                for cls_id, score, (x1, y1, x2, y2) in pot_rows:
+                    if cls_id not in cookware_ids or score < self.config.cookware_conf:
+                        continue
+                    box = Box(x1, y1, x2, y2, score, "cookware")
+                    boxes.append(box)
+                    if self._flame_in_stove_zone(box, width, height):
+                        pot_present = True
+                        pot_conf = max(pot_conf, score)
+                self._pot_error = ""
+            except Exception as exc:  # noqa: BLE001 - a cookware fault must remain visible and unknown
+                pot_present = None
+                pot_conf = 0.0
+                self._pot_error = f"{type(exc).__name__}: {exc}"
         if not flame_present and self.config.use_flame_heuristic and self._mode != "custom":
             ratio, conf = self._heuristic_flame(frame, width, height)
             if ratio >= self.config.heuristic_min_ratio:
@@ -482,6 +528,13 @@ class StoveDetector:
             if any(alias in label for alias in aliases):
                 return True
         return False
+
+    @classmethod
+    def _valid_cookware_backend(cls, backend: Any | None) -> bool:
+        if backend is None:
+            return False
+        names = cls._class_names(backend)
+        return any(name.casefold() == "cookware" for name in names.values())
 
     # ----------------------------------------------------------------- helpers
     def _person_in_work_zone(self, box: Box, width: int, height: int) -> bool:

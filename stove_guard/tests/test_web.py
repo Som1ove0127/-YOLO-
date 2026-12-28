@@ -298,9 +298,54 @@ def test_models_page_reports_missing_local_dataset_without_claiming_model_metric
 
     assert page.status == 200
     assert "模型与数据" in page.text
+    assert "锅具数据集" in page.text
+    assert "各检测系统运行状态" in page.text
     assert "尚未在 data/raw 中发现" in page.text
     assert "尚未发现可用的专用火焰权重" in page.text
     assert "独立场景泛化结果" in page.text
+
+
+def test_models_page_and_overview_show_independent_detector_states(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    detector = {
+        "mode": "custom",
+        "loaded": True,
+        "weights": "flame.pt",
+        "class_names": ["flame"],
+        "person_backend_loaded": True,
+        "cookware_weights": "cookware.pt",
+        "cookware_backend_loaded": True,
+        "cookware_class_names": ["cookware"],
+        "cookware_error": "",
+    }
+    camera = {
+        "camera_id": "1",
+        "name": "厨房 1",
+        "running": True,
+        "state": "monitoring",
+        "state_label": "监测中",
+        "level": "none",
+        "elapsed_seconds": 0.0,
+        "flame": True,
+        "person": False,
+        "pot": True,
+        "detector": detector,
+        "simulated": False,
+    }
+    site["service"].status = lambda: {"cameras": [camera], "settings": site["service"].settings, "server_time": "2026-12-28T00:00:00Z"}
+
+    models = client.get("/models")
+    overview = client.get("/")
+
+    assert models.status == 200
+    assert "火焰权重已加载" in models.text
+    assert "人体" in models.text and "锅具" in models.text
+    assert "独立 cookware 后端" in models.text
+    assert "cookware.pt" in models.text
+    assert overview.status == 200
+    assert 'data-pot' in overview.text
+    assert "检测到锅具" in overview.text
 
 
 def test_models_page_reads_local_dataset_metadata_and_split_counts(site):
@@ -360,6 +405,10 @@ def test_settings_page_validates_threshold_chain(site):
     client = site["client"]
     client.login("admin", "Admin12345")
     service = site["service"]
+    settings_page = client.get("/settings")
+    assert settings_page.status == 200
+    assert 'name="cookware_weights_path"' in settings_page.text
+    assert 'name="cookware_confidence"' in settings_page.text
 
     form = {
         "csrf": client.csrf,

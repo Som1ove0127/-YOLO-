@@ -318,23 +318,6 @@ def build_router(site: Site) -> Router:
                 dataset_ready = False
 
         runtime = site.service.status()
-        camera_rows = []
-        for camera in runtime.get("cameras", []):
-            detector = camera.get("detector") or {}
-            mode = str(detector.get("mode") or camera.get("mode") or "unknown")
-            loaded = bool(detector.get("loaded"))
-            mode_text = _mode_label(mode)
-            camera_rows.append(
-                [
-                    H.esc(camera.get("name") or camera.get("camera_id")),
-                    H.pill(mode_text, "ok" if mode == "custom" and loaded else "warn" if mode in {"coco", "heuristic"} else "muted"),
-                    "已加载" if loaded else "未加载",
-                    H.esc(detector.get("weights") or "未配置专用火焰权重"),
-                ]
-            )
-        if not camera_rows:
-            camera_rows = [["当前无运行摄像头", H.pill("未运行", "muted"), "—", "—"]]
-
         class_rows = [[str(index), H.esc(name)] for index, name in enumerate(class_names)]
         split_table = H.table(["数据划分", "图像数", "状态"], split_rows) if dataset_ready else H.empty_state("尚未在 data/raw 中发现已审计的 gc_kitchen_annotation v6 数据集。")
         classes_table = H.table(["类别编号", "原始类别"], class_rows) if class_rows else H.empty_state("没有可读取的类别定义。")
@@ -409,6 +392,70 @@ def build_router(site: Site) -> Router:
                 else "自定义模型当前未显示可用的 person 类检测后端，人体在位不能判为已验证。"
             )
 
+        cookware_data_root = code_root / "data/processed/kitchen_safety_pot_v2_grouped"
+        cookware_split_rows = []
+        cookware_data_ready = (cookware_data_root / "data.yaml").is_file()
+        if cookware_data_ready:
+            for split_name in ("train", "val", "test"):
+                image_dir = cookware_data_root / "images" / split_name
+                image_count = sum(1 for path in image_dir.iterdir() if path.is_file() and path.suffix.lower() in image_suffixes) if image_dir.is_dir() else 0
+                cookware_split_rows.append([split_name, str(image_count), "已找到" if image_dir.is_dir() else "目录缺失"])
+        configured_cookware = str(settings.get("cookware_weights_path") or "").strip()
+        cookware_path = Path(configured_cookware).expanduser() if configured_cookware else (
+            code_root / "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt"
+        )
+        if not cookware_path.is_absolute():
+            cookware_path = code_root / cookware_path
+        cookware_exists = cookware_path.is_file()
+        cookware_detectors = [item.get("detector") or {} for item in runtime.get("cameras", [])]
+        cookware_loaded = any(bool(item.get("cookware_backend_loaded")) for item in cookware_detectors)
+        cookware_errors = [str(item.get("cookware_error")) for item in cookware_detectors if item.get("cookware_error")]
+        if cookware_loaded:
+            cookware_model_status = f'<p>{H.pill("后端已加载", "ok")} 单类 cookware 检测</p>'
+        elif cookware_errors:
+            cookware_model_status = f'<p>{H.pill("加载异常", "danger")} {H.esc(cookware_errors[0])}</p>'
+        elif cookware_exists:
+            cookware_model_status = f'<p>{H.pill("权重已找到", "ok")} 等待监测服务加载</p>'
+        else:
+            cookware_model_status = f'<p>{H.pill("未配置", "muted")} 请在设置中指定权重文件。</p>'
+        cookware_model_status += f'<p class="muted"><code>{H.esc(str(cookware_path))}</code></p>'
+        cookware_model_status += '<p class="muted">锅具检测只表示画面中是否检测到可见锅具，不判断锅内液位或干烧。</p>'
+        cookware_dataset_status = (
+            f'<p>{H.pill("数据已就位", "ok")} 单类 cookware，train / val / test 按来源组拆分</p>'
+            if cookware_data_ready
+            else '<p>本机未找到已准备的 Kitchen Safety v9 分组数据集。</p>'
+        )
+        cookware_dataset_status += (
+            H.table(["划分", "图像数", "状态"], cookware_split_rows)
+            if cookware_split_rows
+            else ""
+        )
+
+        detector_rows = []
+        for camera in runtime.get("cameras", []):
+            detector = camera.get("detector") or {}
+            names = {str(name).casefold() for name in detector.get("class_names", [])}
+            mode = str(detector.get("mode") or "unknown")
+            flame_state = "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式"
+            person_state = "已加载" if detector.get("person_backend_loaded") or "person" in names else "未确认"
+            if detector.get("cookware_backend_loaded"):
+                pot_state = "已加载"
+            elif detector.get("cookware_error"):
+                pot_state = "加载异常"
+            elif detector.get("cookware_weights"):
+                pot_state = "等待加载"
+            else:
+                pot_state = "未配置"
+            detector_rows.append([
+                H.esc(camera.get("name") or camera.get("camera_id")),
+                H.esc(flame_state),
+                H.esc(person_state),
+                H.esc(pot_state),
+                H.esc(detector.get("cookware_weights") or "—"),
+            ])
+        if not detector_rows:
+            detector_rows = [["当前无运行摄像头", "—", "—", "—", H.esc(str(cookware_path) if cookware_exists else "—")]]
+
         body = f"""
 <section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把演示结果当作模型指标。</p></div></section>
 <section class="grid grid-2">
@@ -417,7 +464,11 @@ def build_router(site: Site) -> Router:
 </section>
 <section class="grid grid-2">{H.card("训练准备集", prepared_status, subtitle="火焰 / 反光 / 无火状态 pilot")}</section>
 <section class="grid grid-2">
-  {H.card("摄像头检测后端", H.table(["设备", "模式", "状态", "火焰权重"], camera_rows), subtitle="按当前运行状态读取")}
+  {H.card("锅具数据集", cookware_dataset_status, subtitle="Kitchen Safety System v9 · 单类映射")}
+  {H.card("锅具模型", cookware_model_status, subtitle="独立 cookware 后端")}
+</section>
+<section class="grid grid-2">
+  {H.card("各检测系统运行状态", H.table(["设备", "火焰", "人体", "锅具", "锅具权重路径"], detector_rows), subtitle="各后端独立加载和显示")}
   {H.card("人员在位能力", f'<p>{person_status}</p><p class="muted">公开 v6 数据没有 person 类。当前视觉逻辑也不能判断锅内是否无水、温度是否过高或真实干烧。</p>')}
 </section>
 <section class="grid grid-2">
@@ -453,6 +504,18 @@ def build_router(site: Site) -> Router:
         healthy = running and state not in {"fault", "init"}
         flame = ("检测到火焰" if camera.get("flame") else "未检测到火焰") if healthy else "火焰待检测"
         person = ("作业区有人" if camera.get("person") else "作业区无人") if healthy else "人体待检测"
+        if not running:
+            cookware = "锅具待检测"
+        elif camera.get("pot") is True:
+            cookware = "检测到锅具"
+        elif camera.get("pot") is False:
+            cookware = "未检测到锅具"
+        elif detector.get("cookware_error"):
+            cookware = "锅具模型故障"
+        elif detector.get("cookware_weights"):
+            cookware = "锅具模型加载中"
+        else:
+            cookware = "锅具模型未配置"
         event_id = str(event["id"]) if event else ""
         acked = bool(event and event.get("acked_at"))
         ack_button = ""
@@ -486,7 +549,7 @@ def build_router(site: Site) -> Router:
       <div class="threshold-track" role="progressbar" aria-label="离人时长占紧急阈值" aria-valuemin="0" aria-valuemax="{threshold:g}" aria-valuenow="{min(elapsed, threshold):g}"><span style="transform:scaleX({ratio:.4f})"></span></div>
       <span class="hint">紧急阈值 <span data-threshold-label>{threshold:g} 秒</span></span>
     </div>
-    <div class="monitor-signals"><span data-level-pill>{H.level_pill(level, _level_label(level))}</span><span data-flame>{H.esc(flame)}</span><span data-person>{H.esc(person)}</span></div>
+    <div class="monitor-signals"><span data-level-pill>{H.level_pill(level, _level_label(level))}</span><span data-flame>{H.esc(flame)}</span><span data-person>{H.esc(person)}</span><span data-pot>{H.esc(cookware)}</span></div>
   </div>
   <p class="camera-mode muted" data-mode>{H.esc(mode)}{simulated}</p>
   <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
@@ -872,7 +935,7 @@ def build_router(site: Site) -> Router:
     def settings_page(req: Request, error: str = "") -> Response:
         settings = site.service.settings
         setting_keys = _settings_order()
-        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 8), ("提醒与保留", 8, 12), ("模型与设备", 12, 17), ("版本追踪", 17, 21))
+        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 9), ("提醒与保留", 9, 13), ("模型与设备", 13, 18), ("版本追踪", 18, 22))
         fields = "".join(
             f'<fieldset class="settings-group"><legend>{H.esc(label)}</legend><div class="grid grid-3">'
             + "".join(_setting_field(key, settings.get(key, "")) for key in setting_keys[start:end])
@@ -940,13 +1003,13 @@ def build_router(site: Site) -> Router:
         label = _SETTING_LABELS.get(key, key)
         if key == "flame_heuristic":
             return f'<label class="field checkbox"><span>{H.esc(label)}</span><input type="checkbox" name="{key}" {"checked" if value else ""}></label>'
-        if key in {"device", "weights_path", "coco_model", "rule_version", "model_version", "zone_version"}:
+        if key in {"device", "weights_path", "cookware_weights_path", "coco_model", "rule_version", "model_version", "zone_version"}:
             return H.field(label, key, value)
         if key in {"imgsz"}:
             return H.field(label, key, value, kind="number", minimum="320", maximum="1280")
         if key in {"notice_seconds", "warning_seconds", "emergency_seconds", "repeat_seconds", "recovery_healthy_seconds"}:
             return H.field(label, key, value, kind="number", step="1", minimum="1")
-        if key in {"flame_confidence", "person_confidence"}:
+        if key in {"flame_confidence", "person_confidence", "cookware_confidence"}:
             return H.field(label, key, value, kind="number", step="0.01", minimum="0.05", maximum="0.99")
         if key in {"inference_fps", "preview_fps"}:
             return H.field(label, key, value, kind="number", step="0.5", minimum="0.5", maximum="30")
@@ -1375,6 +1438,7 @@ _SETTING_LABELS = {
     "recovery_healthy_seconds": "故障恢复确认时长（秒）",
     "flame_confidence": "火焰置信度阈值",
     "person_confidence": "人体置信度阈值",
+    "cookware_confidence": "锅具置信度阈值",
     "sound_volume": "提示音音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默（分钟）",
@@ -1382,6 +1446,7 @@ _SETTING_LABELS = {
     "inference_fps": "推理帧率",
     "preview_fps": "预览帧率",
     "weights_path": "自定义权重路径",
+    "cookware_weights_path": "锅具模型路径（留空自动发现本机训练权重）",
     "coco_model": "人体模型路径",
     "device": "推理设备（cpu 或 0）",
     "imgsz": "推理分辨率",
@@ -1400,6 +1465,7 @@ def _settings_order() -> tuple[str, ...]:
         "recovery_healthy_seconds",
         "flame_confidence",
         "person_confidence",
+        "cookware_confidence",
         "inference_fps",
         "preview_fps",
         "sound_volume",
@@ -1407,6 +1473,7 @@ def _settings_order() -> tuple[str, ...]:
         "quiet_minutes",
         "retention_days",
         "weights_path",
+        "cookware_weights_path",
         "coco_model",
         "device",
         "imgsz",

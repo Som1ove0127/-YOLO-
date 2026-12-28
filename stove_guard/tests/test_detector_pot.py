@@ -76,3 +76,52 @@ def test_named_flame_model_uses_its_class_names_and_separate_person_backend():
     assert result.person_present is True
     assert result.person_confidence == 0.88
     assert {box.label for box in result.boxes} == {"flame", "flame-reflection", "person"}
+
+
+def test_separate_cookware_model_runs_alongside_flame_model():
+    flame = _NamedBackend({0: "flame"}, [(0, 0.91, (20.0, 20.0, 50.0, 50.0))])
+    cookware = _NamedBackend({0: "cookware"}, [(0, 0.86, (15.0, 15.0, 60.0, 60.0))])
+    detector = StoveDetector(
+        DetectorConfig(use_flame_heuristic=False, cookware_weights="local-cookware.pt"),
+        backend=flame,
+        pot_backend=cookware,
+    )
+    detector._mode = "custom"
+
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+
+    assert result.flame_present is True
+    assert result.pot_present is True
+    assert result.pot_confidence == 0.86
+    assert {box.label for box in result.boxes} == {"flame", "cookware"}
+    status = detector.status()
+    assert status["cookware_backend_loaded"] is True
+    assert status["cookware_class_names"] == ["cookware"]
+
+
+def test_separate_cookware_model_reports_absence_when_it_has_no_detection():
+    cookware = _NamedBackend({0: "cookware"})
+    detector = StoveDetector(
+        DetectorConfig(use_flame_heuristic=False),
+        backend=_NamedBackend({0: "flame"}),
+        pot_backend=cookware,
+    )
+    detector._mode = "custom"
+
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+
+    assert result.pot_present is False
+    assert result.pot_confidence == 0.0
+
+
+def test_separate_model_without_cookware_class_keeps_pot_unknown():
+    detector = StoveDetector(
+        DetectorConfig(use_flame_heuristic=False),
+        backend=_NamedBackend({0: "flame"}),
+        pot_backend=_NamedBackend({0: "person"}, [(0, 0.99, (1.0, 1.0, 20.0, 20.0))]),
+    )
+    detector._mode = "custom"
+
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+
+    assert result.pot_present is None

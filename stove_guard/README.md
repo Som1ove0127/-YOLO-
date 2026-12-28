@@ -36,12 +36,12 @@ pytest 若报 `WinError 5`，先把 `TEMP`/`TMP` 指到可写目录（本机 `%T
 
 - `data/raw/gc_kitchen_annotation_v6_yolov8/` 是原始 v6 数据。项目映射副本由 `scripts\prepare_gc_kitchen.py` 生成到 `data/processed/gc_kitchen_stove_state_v2/`，类别为 `flame`、`flame-reflection`、`no-flame`，映射记录在本地 `preparation_manifest.json`。
 - 转换后数据完整性审计已通过，按原来源划分有 5,010 张训练图、223 张验证图、113 张测试图。来源测试集存在近似图像跨划分风险，因此仅供探索性诊断，不能作为独立场景泛化结果。
-- 已完成关闭 AMP 的 10 轮火焰初始基线。Kitchen Safety v9 单类锅具模型已完成 30 轮训练和公开分组留出集评估，详见 `docs/training_run_kitchen_safety_pot_v2.md`。锅具权重尚未接入 Web 实时链路，公开数据指标不代表真实厨房效果。
+- 已完成关闭 AMP 的 10 轮火焰初始基线。Kitchen Safety v9 单类锅具模型已完成 30 轮训练和公开分组留出集评估，详见 `docs/training_run_kitchen_safety_pot_v2.md`，并已接入独立实时检测后端。总览展示锅具检测状态，模型与数据页分别列出火焰、人体、锅具后端状态，设置页可调整锅具置信度和权重路径。公开数据指标不代表真实厨房效果，现场验证仍未完成。
 - 数据集审计：`scripts\audit_dataset.py --data data\processed\gc_kitchen_stove_state_v2\data.yaml`。
 - 当前火焰基线命令：`python scripts\train_model.py --data data\processed\gc_kitchen_stove_state_v2\data.yaml --base-model models\pretrained\yolo11n.pt --epochs 10 --imgsz 640 --batch 4 --device 0 --no-amp --name gc_kitchen_v6_baseline_10ep_noamp`。正式论文结论前仍需复核标注语义并准备按场次独立采集的测试集。
 - 数据许可、manifest、训练与评测口径见 `docs/数据与模型.md`。
 
-Web 控制台新增“模型与数据”页，展示本地数据集类别与实际划分图像数、训练准备集、摄像头后端及当前权重状态。该页刻意不把冒烟结果写成可用模型指标。
+Web 控制台“模型与数据”页展示本地数据集类别与实际划分图像数、训练准备集，以及各摄像头火焰、人体、锅具后端状态与权重路径。总览逐摄像头展示火焰、人体、锅具当前检测信息。锅具只表示可见锅具，不推断锅内液位或真实干烧。页面刻意不把公开数据或冒烟结果写成现场性能指标。
 
 桌面端列为后续阶段，实施顺序和复用边界见 `docs/desktop_app_plan.md`。目前没有安装 PySide6，也没有桌面客户端可执行文件。
 

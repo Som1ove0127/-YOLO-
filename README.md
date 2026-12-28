@@ -9,9 +9,9 @@
 - **本地 Web 控制台已可用**：总览（实时画面 + 状态机 + 今日统计）、预警记录（筛选/分页/详情/截图/处置时间线/确认）、统计分析（日周月分桶、等级分布、确认率、按摄像头、通知失败、CSV 导出）、摄像头管理、阈值与通知设置、模型与数据状态、用户管理（admin/user）、账号、帮助。
 - **判定链路已打通**：USB / 视频文件 / MJPEG / 合成演示四种源 → 画面健康（空帧、黑屏、冻结、过期、分辨率异常）→ 火焰与人体检测（含区域多边形）→ 双窗口投票去抖 → 五态机（`INIT` / `MONITORING` / `AWAY_TIMER` / `RISK_ALERT` / `FAULT`）→ 三级阈值 60/120/240 秒（可改）→ 事件、截图与通知。
 - **通知**：页面弹卡 + 浏览器标题 + WebAudio + 本机蜂鸣已实现；webhook 与邮件通道代码已实现但**未做真实联调**。确认后 10 分钟静默，紧急级别仍会响。
-- **数据与模型**：已生成可审计的三类准备集（`flame`、`flame-reflection`、`no-flame`），训练/验证/公开测试分别为 5,010/223/113 张图。公开划分存在近似图像跨集合风险，公开 test 不作为独立场景证据。人员检测仍由独立 COCO 模型承担。
+- **数据与模型**：火焰三类准备集（`flame`、`flame-reflection`、`no-flame`）已审计，人员检测由独立 COCO 模型承担。Kitchen Safety v9 单类锅具模型已训练 30 轮并完成公开分组留出评估，现已接入独立实时检测后端。页面分别展示火焰、人体、锅具后端状态及锅具检测状态。公开数据表现不能代表家庭厨房泛化或干烧识别。
 - **训练**：GPU 训练与 ONNX 导出链路已跑通。30 轮混合精度任务在第 2 轮发生 CUDA illegal instruction 后中止，随后关闭 AMP 的 10 轮基线完成。验证记录和权重哈希见 `stove_guard/docs/training_run_gc_kitchen_v6_baseline.md`。来源 train/valid 近似图像泄漏风险仍在，验证数字只作项目内初始基线，不能声称识别真实干烧或泛化到家用环境。
-- **测试**：当前 90 项 pytest 通过，`compileall` 通过。真实火焰检测效果仍需独立采集数据验证。
+- **测试**：99 项 pytest 通过（需用项目内 `--basetemp` 避开本机 `%TEMP%` 权限问题），`compileall` 与 `git diff --check` 通过。真实灶台场景效果仍需独立采集数据验证。
 - 历史兼容：早期 `outputs/events.csv` 事件日志与 `scripts/run_monitor.py` 窗口入口仍保留，但新功能以 SQLite + Web 为准。
 
 ## 目录
@@ -26,7 +26,7 @@ stove_guard/
 │   ├── service.py 取帧、检测、判定、事件、通知的主循环
 │   ├── storage.py SQLite 全部读写（10 张表）
 │   └── ...        state_machine / temporal / detector / sources / notifier 等
-├── tests/         90 项 pytest
+├── tests/         99 项 pytest
 ├── data/          本地数据目录，不提交原始数据
 ├── models/        本地权重目录，不提交模型文件
 └── outputs/       本地运行输出（数据库、截图、日志），不提交生成物
@@ -102,7 +102,7 @@ git diff --check
 | [架构与图](stove_guard/docs/架构与图.md) | 架构图、五态图、10 表 ER 图、事件时序图（Mermaid + `docs/diagrams/*.png`） |
 | [安装与运行](stove_guard/docs/安装与运行.md) | 环境、命令、页面操作、排错、重置 |
 | [演示脚本](stove_guard/docs/演示脚本.md) | 3–5 分钟答辩流程、兜底方案（含 `demo_backup.py`）、答辩红线 |
-| [测试报告](stove_guard/docs/测试报告.md) | 90 项测试清单与场景断言、原始输出 |
+| [测试报告](stove_guard/docs/测试报告.md) | 99 项测试清单与场景断言、原始输出 |
 | [数据与模型](stove_guard/docs/数据与模型.md) | 数据现状、许可、manifest、训练与评测口径 |
 | [阶段报告](stove_guard/docs/阶段报告.md) | A–F 六阶段目标、证据、阻塞分类 |
 | [论文修订对照](stove_guard/docs/论文修订对照.md) | 论文 34 条问题的删除/改写/保留建议 |
