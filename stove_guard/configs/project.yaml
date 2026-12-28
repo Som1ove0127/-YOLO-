@@ -1,6 +1,6 @@
 project:
   name: stove_guard
-  title: 面向燃气灶干烧预防的离人用火风险预警系统
+  title: 面向燃气灶干烧风险的视觉监测与离人预警系统设计与实现
   mode: local
 
 camera:
