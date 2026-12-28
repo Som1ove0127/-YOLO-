@@ -8,6 +8,8 @@ import cv2
 import numpy as np
 import yaml
 
+from stove_guard.camera import open_video_capture
+
 
 def _camera_source(value: object) -> int | str:
     if isinstance(value, int):
@@ -29,8 +31,8 @@ def main() -> int:
     config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     camera_config = config.get("camera", {})
     source = _camera_source(args.camera if args.camera is not None else camera_config.get("source", 0))
-    capture = cv2.VideoCapture(source, cv2.CAP_DSHOW if isinstance(source, int) else cv2.CAP_ANY)
-    if not capture.isOpened():
+    capture = open_video_capture(source)
+    if capture is None:
         print(f"Cannot open camera source: {source}", file=sys.stderr)
         return 2
 

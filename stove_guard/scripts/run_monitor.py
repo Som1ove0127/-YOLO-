@@ -10,6 +10,7 @@ import numpy as np
 import yaml
 from ultralytics import YOLO
 
+from stove_guard.camera import open_video_capture
 from stove_guard.inference import detections_from_result, names_by_id, resolve_class_ids
 from stove_guard.risk import RiskState, UnattendedFlameMonitor
 from stove_guard.scene import SceneAnalyzer, SceneObservation, StoveZone
@@ -56,8 +57,8 @@ def main() -> int:
 
     camera = config.get("camera", {})
     source = _camera_source(args.camera if args.camera is not None else camera.get("source", 0))
-    capture = cv2.VideoCapture(source, cv2.CAP_DSHOW if isinstance(source, int) else cv2.CAP_ANY)
-    if not capture.isOpened():
+    capture = open_video_capture(source)
+    if capture is None:
         print(f"Cannot open camera source: {source}", file=sys.stderr)
         return 2
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, int(camera.get("width", 1280)))
@@ -82,6 +83,7 @@ def main() -> int:
                 return 2
             height, width = frame.shape[:2]
             now = time.monotonic()
+            frame_detections = []
             try:
                 prediction = model.predict(
                     frame,
@@ -90,8 +92,9 @@ def main() -> int:
                     classes=class_filter,
                     verbose=False,
                 )[0]
+                frame_detections = detections_from_result(prediction, model_name_map)
                 observations = analyzer.analyze(
-                    detections_from_result(prediction, model_name_map),
+                    frame_detections,
                     frame_size=(width, height),
                 )
             except Exception as exc:
@@ -111,6 +114,12 @@ def main() -> int:
                 dtype=np.int32,
             )
             cv2.polylines(frame, [polygon], True, (0, 220, 0), 2)
+            for detection_item in frame_detections:
+                x1, y1, x2, y2 = (int(value) for value in detection_item.xyxy)
+                box_color = (0, 140, 255) if detection_item.class_name == "flame" else (0, 200, 0)
+                cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, 2)
+                label = f"{detection_item.class_name} {detection_item.confidence:.2f}"
+                cv2.putText(frame, label, (x1, max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, box_color, 2)
             if result.state is RiskState.ALERT or (result.state is RiskState.UNKNOWN and result.alert_active):
                 color = (0, 0, 255)
                 message = (

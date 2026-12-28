@@ -9,6 +9,7 @@
 - 已建立 Python 项目骨架、基础配置和环境检查脚本。
 - 已实现检测框到灶台区域的场景判定，以及“持续见火且区域内无人”的独立时序预警逻辑。
 - 已加入灶台区域标定工具和本地实时监测原型入口。实时监测需要标定区域，并要求权重包含 `flame`、`person` 两类。
+- 已加入 YOLO 数据集结构/标注审计和训练、留出测试、ONNX 导出的脚本。训练入口还没有在真实数据上运行，因为项目数据集尚未准备。
 - 当前配置目标类别为 `flame` 和 `person`。现有 COCO 预训练权重不含 `flame`，项目专用数据与微调仍待完成。
 - 摄像头实时管线、预警界面、事件存储和系统级评测仍在开发中。
 - 数据集候选来源、标注边界和安全采集原则见 `stove_guard/docs/dataset_plan.md`。
@@ -54,6 +55,12 @@ After preparing `data\processed\data.yaml` and its image/label folders, run the 
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\audit_dataset.py --data data\processed\data.yaml
+```
+
+审计通过且包含独立 `test` 划分后，再运行训练流程。模型结果会写入本地忽略目录，不会自动加入 Git。
+
+```powershell
+.\.venv\Scripts\python.exe scripts\train_model.py --data data\processed\data.yaml --base-model models\pretrained\yolo11n.pt --epochs 100 --imgsz 640 --batch 8 --device 0
 ```
 
 模型检查需要本地存在配置所指向的权重文件。可通过 `--image` 检查静态图片，或通过 `--camera` 检查摄像头：
