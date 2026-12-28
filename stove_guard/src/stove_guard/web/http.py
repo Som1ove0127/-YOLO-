@@ -1,0 +1,331 @@
+"""Minimal WSGI plumbing: request parsing, cookies, routing, static files, server.
+
+No third-party framework is used so the whole system stays installable from the
+requirements file and auditable in the thesis appendix.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from email.utils import formatdate
+from http.cookies import SimpleCookie
+import hashlib
+import json
+import mimetypes
+from pathlib import Path
+import re
+import threading
+from typing import Any, Callable, Iterable, Mapping
+from urllib.parse import parse_qs, unquote, urlparse
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+from socketserver import ThreadingMixIn
+
+SESSION_COOKIE = "sg_session"
+
+
+class HTTPError(Exception):
+    def __init__(self, status: int, message: str = "") -> None:
+        super().__init__(message or str(status))
+        self.status = status
+        self.message = message
+
+
+@dataclass
+class Response:
+    status: int = 200
+    body: bytes = b""
+    content_type: str = "text/html; charset=utf-8"
+    headers: list[tuple[str, str]] = field(default_factory=list)
+
+    @classmethod
+    def html(cls, body: str, status: int = 200) -> "Response":
+        return cls(status=status, body=body.encode("utf-8"))
+
+    @classmethod
+    def text(cls, body: str, status: int = 200) -> "Response":
+        return cls(status=status, body=body.encode("utf-8"), content_type="text/plain; charset=utf-8")
+
+    @classmethod
+    def json(cls, data: Any, status: int = 200) -> "Response":
+        return cls(
+            status=status,
+            body=json.dumps(data, ensure_ascii=False, default=str).encode("utf-8"),
+            content_type="application/json; charset=utf-8",
+        )
+
+    @classmethod
+    def redirect(cls, location: str, status: int = 303) -> "Response":
+        return cls(status=status, body=b"", headers=[("Location", location)])
+
+    @classmethod
+    def file(cls, data: bytes, content_type: str, filename: str = "", status: int = 200) -> "Response":
+        response = cls(status=status, body=data, content_type=content_type)
+        if filename:
+            response.headers.append(("Content-Disposition", f'inline; filename="{filename}"'))
+        return response
+
+    def with_cookie(self, name: str, value: str, max_age: int = 0, http_only: bool = True) -> "Response":
+        parts = [f"{name}={value}", "Path=/", "SameSite=Lax"]
+        if max_age:
+            parts.append(f"Max-Age={max_age}")
+        if max_age == 0 and not value:
+            parts.append("Max-Age=0")
+        if http_only:
+            parts.append("HttpOnly")
+        self.headers.append(("Set-Cookie", "; ".join(parts)))
+        return self
+
+
+@dataclass
+class Request:
+    method: str
+    path: str
+    query: dict[str, str]
+    form: dict[str, Any]
+    headers: Mapping[str, str]
+    cookies: dict[str, str]
+    client: str
+    scheme: str = "http"
+    host: str = ""
+    user: dict[str, Any] | None = None
+    session_token: str = ""
+    body: bytes = b""
+
+    def param(self, *names: str, default: str = "") -> str:
+        for name in names:
+            if name in self.form and self.form[name] not in ("", None):
+                return str(self.form[name])
+            if name in self.query and self.query[name] != "":
+                return str(self.query[name])
+        return default
+
+    def int_param(self, name: str, default: int = 0) -> int:
+        try:
+            return int(self.param(name, default=str(default)))
+        except (TypeError, ValueError):
+            return default
+
+    @property
+    def csrf_token(self) -> str:
+        if not self.session_token:
+            return ""
+        return hashlib.sha256(self.session_token.encode("utf-8")).hexdigest()[:24]
+
+    @property
+    def is_admin(self) -> bool:
+        return bool(self.user and self.user.get("role") == "admin")
+
+    @property
+    def base_url(self) -> str:
+        return f"{self.scheme}://{self.host}"
+
+
+Handler = Callable[..., Response]
+
+
+@dataclass
+class Route:
+    method: str
+    pattern: re.Pattern[str]
+    handler: Handler
+    public: bool = False
+    admin: bool = False
+
+
+class Router:
+    def __init__(self) -> None:
+        self.routes: list[Route] = []
+
+    def add(self, method: str, pattern: str, handler: Handler, public: bool = False, admin: bool = False) -> None:
+        self.routes.append(Route(method.upper(), re.compile(f"^{pattern}$"), handler, public, admin))
+
+    def match(self, method: str, path: str) -> tuple[Route, re.Match[str]] | None:
+        allowed = False
+        for route in self.routes:
+            match = route.pattern.match(path)
+            if not match:
+                continue
+            if route.method == method:
+                return route, match
+            if route.method == "GET" and method == "HEAD":
+                return route, match
+            allowed = True
+        if allowed:
+            raise HTTPError(405, "方法不允许")
+        return None
+
+
+class App:
+    """Callable WSGI application with session loading and error pages."""
+
+    def __init__(self, router: Router, static_dir: Path, load_user: Callable[[str], dict[str, Any] | None]) -> None:
+        self.router = router
+        self.static_dir = Path(static_dir)
+        self.load_user = load_user
+
+    def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
+        try:
+            request = self._build_request(environ)
+            response = self._dispatch(request)
+        except HTTPError as exc:
+            response = self._error_response(exc.status, exc.message)
+        except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
+            response = self._error_response(500, f"服务器内部错误：{type(exc).__name__}: {exc}")
+        payload = response.body
+        start_response(
+            f"{response.status} {_reason(response.status)}",
+            [("Content-Type", response.content_type), ("Content-Length", str(len(payload)))]
+            + [("Cache-Control", "no-store")]
+            + response.headers,
+        )
+        if environ.get("REQUEST_METHOD") == "HEAD":
+            return [b""]
+        return [payload]
+
+    # ------------------------------------------------------------------ parsing
+    def _build_request(self, environ: dict[str, Any]) -> Request:
+        try:
+            length = int(environ.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            length = 0
+        body = environ["wsgi.input"].read(length) if length > 0 else b""
+        method = str(environ.get("REQUEST_METHOD", "GET")).upper()
+        raw_path = str(environ.get("PATH_INFO") or "/")
+        path = unquote(raw_path) or "/"
+        query = {key: values[0] for key, values in parse_qs(str(environ.get("QUERY_STRING") or ""), keep_blank_values=True).items()}
+        form: dict[str, Any] = {}
+        content_type = str(environ.get("CONTENT_TYPE") or "")
+        if body:
+            if content_type.startswith("application/json"):
+                try:
+                    parsed = json.loads(body.decode("utf-8"))
+                    if isinstance(parsed, dict):
+                        form = parsed
+                except (ValueError, UnicodeDecodeError):
+                    form = {}
+            else:
+                form = {key: values[0] for key, values in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
+        cookie = SimpleCookie()
+        try:
+            cookie.load(str(environ.get("HTTP_COOKIE") or ""))
+        except Exception:  # noqa: BLE001 - malformed cookie header
+            cookie = SimpleCookie()
+        cookies = {key: morsel.value for key, morsel in cookie.items()}
+        headers = {key[5:].replace("_", "-").title(): value for key, value in environ.items() if key.startswith("HTTP_")}
+        scheme = str(environ.get("wsgi.url_scheme") or "http")
+        host = str(environ.get("HTTP_HOST") or "127.0.0.1")
+        request = Request(
+            method=method,
+            path=path,
+            query=query,
+            form=form,
+            headers=headers,
+            cookies=cookies,
+            client=str(environ.get("REMOTE_ADDR") or ""),
+            scheme=scheme,
+            host=host,
+            body=body,
+        )
+        token = cookies.get(SESSION_COOKIE, "")
+        if token:
+            request.session_token = token
+            request.user = self.load_user(token)
+        return request
+
+    # ----------------------------------------------------------------- dispatch
+    def _dispatch(self, request: Request) -> Response:
+        if request.path.startswith("/static/"):
+            return self._static(request)
+        if request.path == "/healthz":
+            return Response.text("ok")
+        match = self.router.match(request.method, request.path)
+        if match is None:
+            raise HTTPError(404, "页面不存在")
+        route, groups = match
+        if not route.public:
+            if request.user is None:
+                target = "/login?next=" + request.path
+                return Response.redirect(target)
+            if route.admin and not request.is_admin:
+                raise HTTPError(403, "需要管理员权限")
+        if request.method in {"POST", "PUT", "DELETE"} and not route.public:
+            token = str(request.form.get("csrf") or request.headers.get("X-Csrf") or "")
+            if token != request.csrf_token:
+                raise HTTPError(403, "表单校验失败，请刷新页面后重试")
+        result = route.handler(request, **groups.groupdict())
+        return result if isinstance(result, Response) else Response.json(result)
+
+    def _static(self, request: Request) -> Response:
+        relative = request.path[len("/static/") :]
+        candidate = (self.static_dir / relative).resolve()
+        try:
+            candidate.relative_to(self.static_dir.resolve())
+        except ValueError:
+            raise HTTPError(404, "资源不存在")
+        if not candidate.is_file():
+            raise HTTPError(404, "资源不存在")
+        content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+        response = Response.file(candidate.read_bytes(), content_type)
+        response.headers.append(("Cache-Control", "public, max-age=300"))
+        return response
+
+    def _error_response(self, status: int, message: str) -> Response:
+        from .html import page
+
+        body = page(
+            f"错误 {status}",
+            f'<section class="card"><h1>{status}</h1><p>{_escape(message)}</p>'
+            f'<p><a class="btn" href="/">返回首页</a></p></section>',
+            user=None,
+            active="",
+        )
+        return Response.html(body, status=status)
+
+
+def _escape(value: str) -> str:
+    return (
+        str(value)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
+_REASONS = {
+    200: "OK",
+    303: "See Other",
+    400: "Bad Request",
+    401: "Unauthorized",
+    403: "Forbidden",
+    404: "Not Found",
+    405: "Method Not Allowed",
+    409: "Conflict",
+    500: "Internal Server Error",
+}
+
+
+def _reason(status: int) -> str:
+    return _REASONS.get(status, "OK")
+
+
+class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+class QuietHandler(WSGIRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - signature from base class
+        return
+
+
+def serve(app: App, host: str = "127.0.0.1", port: int = 8080) -> ThreadingWSGIServer:
+    server = make_server(host, port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler)
+    return server
+
+
+def run_server(app: App, host: str = "127.0.0.1", port: int = 8080) -> None:
+    server = serve(app, host, port)
+    thread = threading.Thread(target=server.serve_forever, name="web", daemon=True)
+    thread.start()
+    return server

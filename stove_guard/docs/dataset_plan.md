@@ -8,13 +8,29 @@ Each annotated image uses YOLO detection labels. For temporal evaluation, each c
 
 ## Public source candidates
 
-### Kitchen-scene flame annotations
+### Previously inspected candidate: Kitchen Safety System
 
-Two Roboflow Universe projects are closer to the target domain than general fire footage. `gc_kitchen_annotation` lists `gas-stove-flame`, `flame-under-pot`, `flame-reflection`, and `no-flame` classes and reports CC BY 4.0. `Kitchen Safety` lists flame, smoke, spill, burner, and safe classes and also reports CC BY 4.0. Their public index snapshots disagree on image and version counts, and both pages have little dataset documentation. Treat them as candidates only until a specific version has been downloaded through an authorized route and its image/label pairs, duplicate rate, class definitions, and license attribution have been manually audited.
+The selected first candidate is Roboflow Universe's `diploma-2023/kitchen-safety-system`, version 9. The public project page reports CC BY 4.0, 15 classes, and a v9 export containing 7,732 images at 640×360 with stretch resizing. The listed labels include `fire`, `human`, `Smoke`, `Steam`, `gas`, `open_pot`, `closed_pot`, and boiling-pot variants. This makes it a useful pilot source for testing kitchen-scene annotation and a possible `fire`/`human` subset. It is not yet an accepted training dataset: the project description is absent, `fire` is not confirmed to mean a gas-cooktop flame, and the public page's label set does not establish the target camera domain or dry-boil ground truth. Roboflow also displays metrics for a hosted model, but those are not measurements from this project's downloaded data, code, or evaluation protocol and must not be reported as project results.
+
+Before training, export v9 from the official Roboflow page in YOLO format through the normal download flow. Keep the downloaded archive in `data/incoming/`, record the exact export date and attribution, and audit image/label pairs, label frequencies, duplicates, split leakage, and representative examples. Do not silently merge `fire`, `Smoke`, `Steam`, or pot-state classes. The current system's first target remains visible flame/fire candidate plus person, with any label mapping documented and manually reviewed. If the export flow requires an account/API key, the user should download it from the provider and place the archive locally; credentials must not be shared in chat or Git.
+
+Public source: https://universe.roboflow.com/diploma-2023/kitchen-safety-system
+
+### Current kitchen-scene flame candidate: gc_kitchen_annotation v6
+
+The user downloaded `gc_kitchen_annotation` v6 as a YOLOv8 ZIP. It is extracted at `data/raw/gc_kitchen_annotation_v6_yolov8/`. The export has 5,346 images, 5,346 paired labels, and four classes: `flame-reflection`, `flame-under-pot`, `gas-stove-flame`, and `no-flame`. Its public project/export metadata identifies CC BY 4.0. See `docs/dataset_audit_gc_kitchen_v6.md` for counts, integrity checks, representative sample review, and the split-leakage findings.
+
+The dataset is now the preferred public pilot source for visible gas-cooktop flame detection. A pHash audit found many near-neighbor images across the published train/valid/test splits. Therefore the supplied test split must not be presented as independent scene-level generalization evidence. Use it for a pilot and diagnostic evaluation only. Prefer an independently recorded, safely collected project test set grouped by date/session for headline evaluation. If such data are unavailable, label generalization and unattended-risk evaluation as unverified.
+
+The pilot mapping is explicit in `scripts/prepare_gc_kitchen.py`. `gas-stove-flame` and `flame-under-pot` map to visible `flame`. `flame-reflection` and `no-flame` remain distinct classes so the model can learn the principal visual confusion and unlit-burner state. All source boxes are preserved in the transformation, and a local manifest records each image and its mapping. Review the mapped boxes against source images before treating model results as final. The export contains no person class, pot dryness, temperature, or unattended-duration ground truth.
+
+Prepare the local pilot with `python scripts/prepare_gc_kitchen.py`. The resulting dataset has `flame`, `flame-reflection`, and `no-flame` classes, preserves the published source split membership, and is audited before training. Because the original split has near-duplicate cross-split risk, the default training run reports validation results only. The published test split can be evaluated with `--evaluate-published-test` for exploratory diagnostics, never as independent scene-level evidence. The resulting flame model has no person class. The runtime combines it with the local COCO person model when custom flame weights are selected.
+
+`Kitchen Safety` lists flame, smoke, spill, burner, and safe classes and also reports CC BY 4.0. It is a secondary candidate, but the current project does not need it before reviewing and piloting the downloaded v6 dataset.
 
 Sources: <https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation> and <https://universe.roboflow.com/kitchensafety/kitchen-safety-w3pai>
 
-For `gc_kitchen_annotation`, the likely target mapping is `gas-stove-flame` to `flame`. `flame-reflection` is valuable as a hard-negative category and must not be merged into `flame`. `no-flame` is a scene-level negative and should not become a YOLO object class. `flame-under-pot` needs visual inspection to decide whether its box geometry and intended meaning match this project.
+For `gc_kitchen_annotation`, class frequencies and file integrity have been audited, and representative samples show commercial kitchen stove scenes. The exact label semantics and deployment-camera domain still need careful validation. Keep the four-class source labels intact until any documented conversion is made.
 
 ### D-Fire
 

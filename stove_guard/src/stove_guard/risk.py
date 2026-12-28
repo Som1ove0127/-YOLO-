@@ -1,4 +1,10 @@
-"""Conservative temporal logic for unattended-flame warning decisions."""
+"""Legacy single-zone monitor kept for the CSV logger and older callers.
+
+The canonical implementation is :mod:`stove_guard.state_machine`.  This module
+adapts ``SceneObservation`` to a ``Tick`` and renames the five states back to the
+historical names (SAFE/ATTENDED/UNATTENDED/ALERT/UNKNOWN) so existing scripts and
+the CSV event log keep working unchanged.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +13,9 @@ from enum import Enum
 import math
 
 from .scene import SceneObservation
+from .state_machine import RiskResult as MachineResult
+from .state_machine import RiskState as MachineState
+from .state_machine import RiskStateMachine, Thresholds, Tick
 
 
 class RiskState(str, Enum):
@@ -26,52 +35,66 @@ class RiskResult:
     alert_cleared: bool = False
 
 
-class UnattendedFlameMonitor:
-    """Warn after flame remains visible in-zone while no person is nearby.
+def _legacy_state(result: MachineResult, observation: SceneObservation) -> RiskState:
+    if result.state is MachineState.FAULT:
+        return RiskState.UNKNOWN
+    if result.state is MachineState.RISK_ALERT:
+        return RiskState.ALERT
+    if result.state is MachineState.AWAY_TIMER:
+        return RiskState.UNATTENDED
+    if not observation.valid:
+        return RiskState.UNKNOWN
+    if observation.flame_present and observation.person_present:
+        return RiskState.ATTENDED
+    if observation.person_present and not observation.flame_present:
+        return RiskState.SAFE
+    return RiskState.SAFE
 
-    This monitor does not infer that a pot is dry. A camera failure is reported
-    as unknown and never creates a new alert. An already active alert stays
-    latched through camera failures until a valid frame shows the flame absent
-    or a person present.
-    """
+
+class UnattendedFlameMonitor:
+    """Deprecated: use :class:`stove_guard.state_machine.RiskStateMachine`."""
 
     def __init__(self, unattended_seconds: float) -> None:
-        if not math.isfinite(unattended_seconds) or unattended_seconds <= 0:
-            raise ValueError("unattended_seconds must be greater than zero")
+        self._validate(unattended_seconds)
         self.unattended_seconds = float(unattended_seconds)
-        self._candidate_since: float | None = None
-        self._last_time: float | None = None
-        self._alert_active = False
+        self._machine = RiskStateMachine(
+            Thresholds(
+                notice_seconds=self.unattended_seconds,
+                warning_seconds=max(self.unattended_seconds, self.unattended_seconds * 2),
+                emergency_seconds=max(self.unattended_seconds, self.unattended_seconds * 4),
+                recovery_healthy_seconds=0.0,
+            )
+        )
+        self._last: RiskResult | None = None
+
+    @staticmethod
+    def _validate(seconds: object) -> None:
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+            raise ValueError("提醒时限必须是数字")
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("提醒时限必须是大于 0 的有限秒数")
 
     def update(self, observation: SceneObservation, now: float) -> RiskResult:
-        if not math.isfinite(now) or now < 0:
-            raise ValueError("now must be non-negative")
-        if self._last_time is not None and now < self._last_time:
-            raise ValueError("now must be monotonic")
-        self._last_time = now
+        tick = Tick(
+            ts=now,
+            flame=bool(observation.valid and observation.flame_present),
+            person=bool(observation.valid and observation.person_present),
+            healthy=bool(observation.valid),
+            fault_kind="" if observation.valid else "no_frame",
+            fault_detail="" if observation.valid else "无法获得有效画面",
+        )
+        machine_result = self._machine.update(tick)
+        state = _legacy_state(machine_result, observation)
+        result = RiskResult(
+            state=state,
+            elapsed_seconds=machine_result.elapsed_seconds,
+            alert_active=machine_result.alert_active,
+            alert_triggered=machine_result.alert_triggered,
+            alert_cleared=machine_result.alert_cleared,
+        )
+        self._last = result
+        return result
 
-        if not observation.valid:
-            self._candidate_since = None
-            return RiskResult(RiskState.UNKNOWN, 0.0, self._alert_active)
-
-        if not observation.flame_present:
-            return self._clear(RiskState.SAFE)
-
-        if observation.person_present:
-            return self._clear(RiskState.ATTENDED)
-
-        if self._candidate_since is None:
-            self._candidate_since = now
-        elapsed = max(0.0, now - self._candidate_since)
-        if elapsed >= self.unattended_seconds:
-            triggered = not self._alert_active
-            self._alert_active = True
-            return RiskResult(RiskState.ALERT, elapsed, True, alert_triggered=triggered)
-
-        return RiskResult(RiskState.UNATTENDED, elapsed, self._alert_active)
-
-    def _clear(self, state: RiskState) -> RiskResult:
-        cleared = self._alert_active
-        self._candidate_since = None
-        self._alert_active = False
-        return RiskResult(state, 0.0, False, alert_cleared=cleared)
+    def machine_state(self) -> dict[str, object]:
+        """Latest machine-level snapshot (state/level/latch) for dashboards."""
+        return self._machine.snapshot()

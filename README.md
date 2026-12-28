@@ -1,87 +1,113 @@
 # 面向燃气灶干烧风险的视觉监测与离人预警系统设计与实现
 
-本仓库用于毕业设计项目的代码、配置、测试和技术文档管理。项目目标是构建一个在本地运行的视觉监测与风险提示原型，通过摄像头画面识别火焰和人员状态，并对持续离人且存在用火迹象的场景发出提示。
+本仓库是毕业设计项目的代码、配置、测试与技术文档。系统目标是：在本机摄像头上判断**灶台作业区是否仍有可见火焰**、**区内是否有人**，并在"火还在、人已离开"持续超时时按等级提醒。所有画面、事件与账号数据只留在本机。
 
-项目属于毕业设计验证原型，不是燃气安全认证产品。视觉结果不能直接证明锅内已经干烧，系统也不控制燃气阀或灭火设备。实际数据、评测结果和功能状态以仓库后续提交及实验记录为准。
+项目是毕业设计验证原型，不是燃气安全认证产品。视觉结果不能直接证明锅内已经干烧，系统也不控制燃气阀或灭火设备。真实精度、真实摄像头长时间稳定性尚未验证，论文与答辩不得使用未测得的数字。
 
 ## 当前状态
 
-- 已建立 Python 项目骨架、基础配置和环境检查脚本。
-- 已实现检测框到灶台区域的场景判定，以及“持续见火且区域内无人”的独立时序预警逻辑。
-- 已加入灶台区域标定工具和本地实时监测原型入口。实时监测需要标定区域，并要求权重包含 `flame`、`person` 两类。
-- 已加入 YOLO 数据集结构/标注审计和训练、留出测试、ONNX 导出的脚本。训练入口还没有在真实数据上运行，因为项目数据集尚未准备。
-- 当前配置目标类别为 `flame` 和 `person`。现有 COCO 预训练权重不含 `flame`，项目专用数据与微调仍待完成。
-- 摄像头实时管线、预警界面、事件存储和系统级评测仍在开发中。
-- 数据集候选来源、标注边界和安全采集原则见 `stove_guard/docs/dataset_plan.md`。
+- **本地 Web 控制台已可用**：总览（实时画面 + 状态机 + 今日统计）、预警记录（筛选/分页/详情/截图/处置时间线/确认）、统计分析（日周月分桶、等级分布、确认率、按摄像头、通知失败、CSV 导出）、摄像头管理、阈值与通知设置、模型与数据状态、用户管理（admin/user）、账号、帮助。
+- **判定链路已打通**：USB / 视频文件 / MJPEG / 合成演示四种源 → 画面健康（空帧、黑屏、冻结、过期、分辨率异常）→ 火焰与人体检测（含区域多边形）→ 双窗口投票去抖 → 五态机（`INIT` / `MONITORING` / `AWAY_TIMER` / `RISK_ALERT` / `FAULT`）→ 三级阈值 60/120/240 秒（可改）→ 事件、截图与通知。
+- **通知**：页面弹卡 + 浏览器标题 + WebAudio + 本机蜂鸣已实现；webhook 与邮件通道代码已实现但**未做真实联调**。确认后 10 分钟静默，紧急级别仍会响。
+- **数据与模型**：已生成可审计的三类准备集（`flame`、`flame-reflection`、`no-flame`），训练/验证/公开测试分别为 5,010/223/113 张图。公开划分存在近似图像跨集合风险，公开 test 不作为独立场景证据。人员检测仍由独立 COCO 模型承担。
+- **训练**：GPU 训练与 ONNX 导出链路已跑通。30 轮混合精度任务在第 2 轮发生 CUDA illegal instruction 后中止，随后关闭 AMP 的 10 轮基线完成。验证记录和权重哈希见 `stove_guard/docs/training_run_gc_kitchen_v6_baseline.md`。来源 train/valid 近似图像泄漏风险仍在，验证数字只作项目内初始基线，不能声称识别真实干烧或泛化到家用环境。
+- **测试**：当前 90 项 pytest 通过，`compileall` 通过。真实火焰检测效果仍需独立采集数据验证。
+- 历史兼容：早期 `outputs/events.csv` 事件日志与 `scripts/run_monitor.py` 窗口入口仍保留，但新功能以 SQLite + Web 为准。
 
 ## 目录
 
 ```text
 stove_guard/
-├── configs/       项目配置
-├── scripts/       环境与模型检查脚本
-├── src/           项目源码
-├── tests/         自动化测试
+├── configs/       旧版项目配置（运行期设置以数据库为准）
+├── docs/          交付清单、需求矩阵、架构图（含 PNG）、阶段报告、安装运行、演示脚本、论文对照
+├── scripts/       环境/模型/数据检查、标定、训练、旧版监测入口、图渲染、答辩演示备份
+├── src/stove_guard/
+│   ├── web/       HTTP 服务器、路由、模板、静态资源
+│   ├── service.py 取帧、检测、判定、事件、通知的主循环
+│   ├── storage.py SQLite 全部读写（10 张表）
+│   └── ...        state_machine / temporal / detector / sources / notifier 等
+├── tests/         90 项 pytest
 ├── data/          本地数据目录，不提交原始数据
 ├── models/        本地权重目录，不提交模型文件
-└── outputs/       本地运行输出，不提交生成物
+└── outputs/       本地运行输出（数据库、截图、日志），不提交生成物
 ```
 
-## 环境与运行
+## 快速开始
 
-建议使用 Windows x64 和 Python 3.13。以下命令在 PowerShell 中从 `stove_guard` 目录执行。若已有 `.venv`，请继续使用现有环境，不必重建。
+Windows x64，Python ≥ 3.10（当前 `.venv` 为 3.13.2，**不要重建**）。从 `stove_guard` 目录执行：
 
 ```powershell
 cd stove_guard
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-```
-
-先按 PyTorch 官方安装说明，为本机选择匹配的 PyTorch 和 CUDA wheel，然后安装其余依赖：
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install -e . --no-deps --no-build-isolation
+
+# 自检（应输出 SELFTEST PASS：8/8 项通过）
+.\.venv\Scripts\python.exe -m stove_guard selftest
+
+# 5 分钟演示：合成摄像头 + 压缩阈值 + 自动开浏览器
+.\.venv\Scripts\python.exe -m stove_guard demo --port 8080
 ```
 
-基础检查和测试：
+`demo` 会打印随机初始管理员口令（口令每次首次初始化时生成，并在控制台打印），登录后即可看到"有人用火 → 离开 → 计时 → 三级预警 → 确认 → 恢复"的完整流程。详细步骤见 `stove_guard/docs/演示脚本.md`。
+
+接入真实摄像头：
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\check_environment.py
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\probe_camera.py          # 确认索引可读
+.\.venv\Scripts\python.exe scripts\calibrate_zone.py        # 现场点选灶台/作业区
+.\.venv\Scripts\python.exe -m stove_guard serve             # 打开 http://127.0.0.1:8080
 ```
 
-After preparing `data\processed\data.yaml` and its image/label folders, run the dataset audit. It exits with an error until that local dataset exists.
+也可用 `stove-guard.exe`（`pyproject.toml` 已注册 console script）。
+
+## 数据准备与训练
+
+原始数据审计、类别语义与切分风险见 `stove_guard/docs/dataset_audit_gc_kitchen_v6.md`。数据转换脚本会生成可复核映射和逐图 manifest，`flame-reflection` 与 `no-flame` 保持单独类别。运行实际训练前要再次审阅映射框，并为论文主结论准备按采集场次独立的数据。
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\audit_dataset.py --data data\processed\data.yaml
+.\.venv\Scripts\python.exe scripts\train_model.py --data data\processed\gc_kitchen_stove_state_v2\data.yaml --base-model models\pretrained\yolo11n.pt --epochs 10 --imgsz 640 --batch 4 --device 0 --no-amp --name gc_kitchen_v6_baseline_10ep_noamp
 ```
 
-审计通过且包含独立 `test` 划分后，再运行训练流程。模型结果会写入本地忽略目录，不会自动加入 Git。
+训练默认在 `val` 上做训练过程验证并导出 ONNX，不会自动用来源 `test` 生成独立测试结论。只有加 `--evaluate-published-test` 才会运行来源 test，并在报告里明确标记为探索性诊断。论文主结果应来自独立场次测试集。
+
+## 测试与验收
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\train_model.py --data data\processed\data.yaml --base-model models\pretrained\yolo11n.pt --epochs 100 --imgsz 640 --batch 8 --device 0
+New-Item -ItemType Directory -Force -Path .pytest-tmp\local-check\basetemp | Out-Null
+.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp .pytest-tmp\local-check\basetemp
+.\.venv\Scripts\python.exe -m compileall -q src scripts tests
+.\.venv\Scripts\python.exe -m stove_guard --help
+git diff --check
 ```
 
-模型检查需要本地存在配置所指向的权重文件。可通过 `--image` 检查静态图片，或通过 `--camera` 检查摄像头：
+若 pytest 报 `PermissionError`/`WinError 5`，是本机 `%TEMP%\pytest-of-shiboyu` 目录 ACL 问题，先把 `TEMP`/`TMP` 指到可写目录再跑。
 
-```powershell
-.\.venv\Scripts\python.exe scripts\check_model.py --image path\to\image.jpg
-.\.venv\Scripts\python.exe scripts\check_model.py --camera 0
-```
+## 能做什么、不能做什么
 
-固定好摄像头后，可先标定灶台和附近操作区域。完成自建模型训练后，再启动本地监测窗口。当前 COCO 权重不含 `flame`，监测入口会拒绝使用它作为最终模型。
+| 能做 | 不能做 |
+| --- | --- |
+| 判断作业区是否有可见火焰、区内是否有人 | 判断锅内液位、锅温或"已经干烧" |
+| 按 60/120/240 秒三级提醒，页面+声音 | 代替人看火、自动关火、控制燃气阀 |
+| 记录事件、截图、处置时间线与统计 | 提供经真实数据验证的准确率 |
+| 本地多用户、多摄像头、权限分离 | 手机 App、云端同步、远程控制 |
+| 断流/黑屏/冻结时明确报"监测不可用" | 在画面不可用时保证安全 |
 
-```powershell
-.\.venv\Scripts\python.exe scripts\calibrate_zone.py
-.\.venv\Scripts\python.exe scripts\run_monitor.py
-```
+## 文档索引
 
-桌面 Qt 界面依赖为可选项，当前项目尚未实现完整界面：
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-ui.txt
-```
+| 文档 | 用途 |
+| --- | --- |
+| [交付清单](stove_guard/docs/交付清单.md) | 交付物对照、十项需求状态、未交付与阻塞、验收命令 |
+| [需求追踪矩阵](stove_guard/docs/需求追踪矩阵.md) | 每条需求 → 代码证据 → 测试 → 缺口 → 是否需导师确认 |
+| [架构与图](stove_guard/docs/架构与图.md) | 架构图、五态图、10 表 ER 图、事件时序图（Mermaid + `docs/diagrams/*.png`） |
+| [安装与运行](stove_guard/docs/安装与运行.md) | 环境、命令、页面操作、排错、重置 |
+| [演示脚本](stove_guard/docs/演示脚本.md) | 3–5 分钟答辩流程、兜底方案（含 `demo_backup.py`）、答辩红线 |
+| [测试报告](stove_guard/docs/测试报告.md) | 90 项测试清单与场景断言、原始输出 |
+| [数据与模型](stove_guard/docs/数据与模型.md) | 数据现状、许可、manifest、训练与评测口径 |
+| [阶段报告](stove_guard/docs/阶段报告.md) | A–F 六阶段目标、证据、阻塞分类 |
+| [论文修订对照](stove_guard/docs/论文修订对照.md) | 论文 34 条问题的删除/改写/保留建议 |
+| [数据集计划](stove_guard/docs/dataset_plan.md) | 采集、标注、划分与安全边界 |
+| [v6 数据审计](stove_guard/docs/dataset_audit_gc_kitchen_v6.md) | 文件完整性、类别统计、近似图像跨划分风险和使用决定 |
 
 ## 数据与隐私
 
@@ -90,9 +116,9 @@ After preparing `data\processed\data.yaml` and its image/label folders, run the 
 ## 开发原则
 
 1. 将目标检测与持续时间判定分开实现和测试。
-2. 把预警阈值放在配置中，实验确定前不把它们描述为已验证的安全阈值。
-3. 以可复现实验记录支持论文中的精度、延迟和误报等结论。
-4. 对摄像头失效、模型未加载和检测不确定等情况提供明确状态提示。
+2. 把预警阈值放在设置/配置中，实验确定前不把它们描述为已验证的安全阈值。
+3. 以可复现实验记录支持论文中的精度、延迟和误报等结论；没有记录就不写数字。
+4. 对摄像头失效、模型未加载和检测不确定等情况提供明确状态提示，绝不把"看不见"当作"安全"。
 
 ## 许可与数据说明
 

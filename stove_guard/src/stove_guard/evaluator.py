@@ -1,0 +1,227 @@
+"""Turn the risk stream into database events (one event per unattended episode).
+
+The recorder owns the event lifecycle: create on the first graded alert, escalate
+and repeat while it persists, close when a valid observation clears it, and never
+close on a fault.  Notifications are delegated to a callback so this module stays
+testable without sound or network.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+import threading
+import time
+from typing import Any, Callable
+
+from .notifier import AlertPayload
+from .state_machine import RiskResult, RiskState, WarningLevel
+from .storage import Storage
+from .temporal import Observation
+
+LEVEL_BY_WARNING = {
+    WarningLevel.NOTICE: "notice",
+    WarningLevel.WARNING: "warning",
+    WarningLevel.EMERGENCY: "emergency",
+    WarningLevel.NONE: "none",
+}
+
+
+@dataclass(frozen=True)
+class EpisodePolicy:
+    repeat_seconds: float = 300.0
+    snapshot_dir: Path | None = None
+    rule_version: str = "v1"
+    model_version: str = "unversioned"
+    zone_version: str = "v1"
+
+    def with_snapshot_dir(self, path: Path) -> "EpisodePolicy":
+        return EpisodePolicy(
+            repeat_seconds=self.repeat_seconds,
+            snapshot_dir=Path(path),
+            rule_version=self.rule_version,
+            model_version=self.model_version,
+            zone_version=self.zone_version,
+        )
+
+
+def _wall_iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds")
+
+
+class EpisodeRecorder:
+    """One recorder per camera; not thread-safe by itself (owned by the worker)."""
+
+    def __init__(
+        self,
+        storage: Storage,
+        camera_id: str,
+        camera_name: str,
+        policy: EpisodePolicy | None = None,
+        on_alert: Callable[[AlertPayload], None] | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.storage = storage
+        self.camera_id = camera_id
+        self.camera_name = camera_name
+        self.policy = policy or EpisodePolicy()
+        self.on_alert = on_alert
+        self.clock = clock
+        self.event_id: int | None = None
+        self.current_level = "none"
+        self._last_notify = 0.0
+        self._last_fault = ""
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------------ lifecycle
+    def recover(self) -> int:
+        """Close events left open by a crash/restart; returns how many were closed."""
+        return self.storage.close_orphan_events(reason="restart")
+
+    def apply(
+        self,
+        result: RiskResult,
+        observation: Observation,
+        frame_jpeg: bytes | None = None,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        now = self.clock() if now is None else now
+        with self._lock:
+            return self._apply(result, observation, frame_jpeg, now)
+
+    def _apply(self, result: RiskResult, observation: Observation, frame_jpeg: bytes | None, now: float) -> dict[str, Any]:
+        effects: dict[str, Any] = {"event_id": self.event_id, "action": "none"}
+        level = LEVEL_BY_WARNING.get(result.level, "none")
+
+        if result.alert_triggered and self.event_id is None:
+            snapshot = self._save_snapshot(frame_jpeg, now) if frame_jpeg else ""
+            started = now - result.elapsed_seconds
+            event_id = self.storage.open_event(
+                camera_id=self.camera_id,
+                started_at=_wall_iso(started),
+                rule_version=self.policy.rule_version,
+                model_version=self.policy.model_version,
+                zone_version=self.policy.zone_version,
+                snapshot_path=snapshot,
+            )
+            self.storage.mark_event_triggered(
+                event_id,
+                triggered_at=_wall_iso(now),
+                level=level,
+                confidence=result.flame_confidence or 0.0,
+            )
+            self.event_id = event_id
+            self.current_level = level
+            self._last_notify = now
+            effects.update({"event_id": event_id, "action": "opened", "level": level})
+            self._notify(result, now, repeat=0)
+            return effects
+
+        if self.event_id is None:
+            if result.state is RiskState.FAULT and result.fault_kind != self._last_fault:
+                self._last_fault = result.fault_kind
+                effects["action"] = "fault"
+            return effects
+
+        if result.state is RiskState.FAULT:
+            # The event stays open (an unusable stream cannot clear an alert), but
+            # the outage itself is appended to the handling timeline.
+            if result.fault_kind != self._last_fault:
+                self._last_fault = result.fault_kind
+                self.storage.add_event_action(
+                    self.event_id,
+                    action="fault",
+                    detail=f"{result.fault_kind}: {result.fault_detail}",
+                )
+                effects["action"] = "fault"
+            return effects
+
+        if result.alert_cleared:
+            self.storage.close_event(self.event_id, ended_at=_wall_iso(now), end_reason=f"cleared: {result.reason}")
+            effects.update({"event_id": self.event_id, "action": "cleared", "level": self.current_level})
+            self.event_id = None
+            self.current_level = "none"
+            return effects
+
+        if result.state is RiskState.RISK_ALERT and result.level is not WarningLevel.NONE:
+            if level != self.current_level:
+                event = self.storage.get_event(self.event_id)
+                if event and not event.get("acked_at"):
+                    self.storage.escalate_event(self.event_id, level=level, confidence=result.flame_confidence or 0.0)
+                self.current_level = level
+                self._last_notify = now
+                effects.update({"action": "escalated", "level": level})
+                self._notify(result, now, repeat=int(effects.get("repeat", 0)) + 1)
+                return effects
+            if now - self._last_notify >= self.policy.repeat_seconds:
+                event = self.storage.get_event(self.event_id)
+                if event and not self._is_quiet(event):
+                    self.storage.bump_repeat(self.event_id)
+                    self._last_notify = now
+                    repeat = int(event.get("repeat_count") or 0) + 1
+                    effects.update({"action": "repeated", "level": level, "repeat": repeat})
+                    self._notify(result, now, repeat=repeat)
+                    return effects
+        return effects
+
+    def _is_quiet(self, event: dict[str, Any]) -> bool:
+        quiet = event.get("quiet_until")
+        if not quiet:
+            return False
+        try:
+            return datetime.fromisoformat(str(quiet)) > datetime.now(timezone.utc)
+        except ValueError:
+            return False
+
+    def _notify(self, result: RiskResult, now: float, repeat: int) -> None:
+        if self.on_alert is None:
+            return
+        payload = AlertPayload(
+            event_id=int(self.event_id or 0),
+            camera_id=self.camera_id,
+            camera_name=self.camera_name,
+            level=LEVEL_BY_WARNING.get(result.level, "notice"),
+            state=result.state.value,
+            elapsed_seconds=result.elapsed_seconds,
+            reason=result.reason,
+            triggered_at=_wall_iso(now),
+            repeat=repeat,
+        )
+        try:
+            self.on_alert(payload)
+        except Exception:  # noqa: BLE001 - a notification failure must not stop monitoring
+            pass
+
+    def _save_snapshot(self, jpeg: bytes, now: float) -> str:
+        base = self.policy.snapshot_dir
+        if base is None:
+            return ""
+        stamp = datetime.fromtimestamp(now)
+        folder = base / f"{stamp:%Y}" / f"{stamp:%m}" / f"{stamp:%d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{self.camera_id}_{int(now * 1000)}.jpg"
+        path = folder / name
+        try:
+            path.write_bytes(jpeg)
+        except OSError:
+            return ""
+        return path.relative_to(base).as_posix()
+
+    # ------------------------------------------------------------------- acking
+    def acknowledge(self, event_id: int, user: str, note: str = "", quiet_minutes: float = 0.0) -> dict[str, Any] | None:
+        event = self.storage.ack_event(event_id, user=user, note=note, quiet_seconds=int(quiet_minutes * 60))
+        if event and event_id == self.event_id:
+            self._last_notify = 0.0
+        return event
+
+
+def snapshot_path(storage_root: Path, relative: str) -> Path | None:
+    if not relative:
+        return None
+    candidate = (storage_root / relative).resolve()
+    try:
+        candidate.relative_to(storage_root.resolve())
+    except ValueError:
+        return None
+    return candidate

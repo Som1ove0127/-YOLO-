@@ -1,0 +1,1393 @@
+"""HTTP routes for the local console: pages plus a small JSON API.
+
+Every page is rendered on the server; the browser only polls ``/api/state`` and
+``/api/frame/<id>`` for live updates, which keeps the UI usable on a LAN machine
+without internet access.
+"""
+
+from __future__ import annotations
+
+import csv
+from datetime import datetime, timedelta, timezone
+import io
+import json
+from pathlib import Path
+import time
+from typing import Any, Sequence
+from urllib.parse import quote
+
+from ..detector import Zone, default_zones
+from ..notifier import AlertPayload
+from ..state_machine import LEVEL_LABELS, STATE_LABELS
+from ..storage import StorageError
+from . import charts
+from . import html as H
+from .http import HTTPError, Request, Response, Router
+
+LEVEL_TONES = {"notice": "info", "warning": "warn", "emergency": "danger"}
+MAX_PAGE_SIZE = 50
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Site:
+    """Bundle of long-lived objects shared by all request handlers."""
+
+    def __init__(self, storage: Any, service: Any, notifier: Any, auth: Any, root: Path | str) -> None:
+        self.storage = storage
+        self.service = service
+        self.notifier = notifier
+        self.auth = auth
+        self.root = Path(root).resolve()
+
+
+# --------------------------------------------------------------------- helpers
+def _local_midnight(days_ago: int = 0) -> str:
+    local_now = datetime.now().astimezone()
+    midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days_ago)
+    return midnight.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _parse_day(value: str, end_of_day: bool = False) -> str | None:
+    if not value:
+        return None
+    try:
+        parsed = datetime.strptime(value.strip(), "%Y-%m-%d")
+    except ValueError:
+        return None
+    local_tz = datetime.now().astimezone().tzinfo
+    moment = parsed.replace(tzinfo=local_tz)
+    if end_of_day:
+        moment = moment + timedelta(days=1) - timedelta(seconds=1)
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _bool_param(value: str) -> bool | None:
+    text = (value or "").strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off"}:
+        return False
+    return None
+
+
+def _duration(event: dict[str, Any]) -> str:
+    start = event.get("started_at")
+    end = event.get("ended_at")
+    if not start:
+        return "—"
+    try:
+        begun = datetime.fromisoformat(str(start))
+        finish = datetime.fromisoformat(str(end)) if end else datetime.now(timezone.utc)
+        seconds = max(0.0, (finish - begun).total_seconds())
+    except ValueError:
+        return "—"
+    return H.fmt_seconds(seconds)
+
+
+def _csv_response(header: Sequence[str], rows: Sequence[Sequence[Any]], filename: str) -> Response:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(header)
+    for row in rows:
+        writer.writerow(row)
+    data = ("\ufeff" + buffer.getvalue()).encode("utf-8")
+    response = Response(status=200, body=data, content_type="text/csv; charset=utf-8")
+    response.headers.append(("Content-Disposition", f'attachment; filename="{filename}"'))
+    return response
+
+
+def _safe_next(value: str) -> str:
+    value = (value or "").strip()
+    if not value.startswith("/") or value.startswith("//"):
+        return "/"
+    return value
+
+
+def _zone_text(raw: Any) -> str:
+    try:
+        points = json.loads(raw) if isinstance(raw, str) else raw
+    except (ValueError, TypeError):
+        points = []
+    if not points:
+        return ""
+    return json.dumps(points, ensure_ascii=False)
+
+
+def _parse_zone(text: str, name: str) -> list[list[float]] | None:
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        points = json.loads(text)
+    except ValueError as exc:
+        raise ValueError(f"{name} 不是合法 JSON：{exc}") from exc
+    if not isinstance(points, list) or not points:
+        raise ValueError(f"{name} 至少需要 3 个点")
+    zone = Zone.from_dict(points, name)
+    if not zone.is_valid:
+        raise ValueError(f"{name} 的点坐标必须在 0–1 之间且不少于 3 个")
+    return zone.points
+
+
+def _level_label(level: str) -> str:
+    return LEVEL_LABELS.get(level, level)
+
+
+# ---------------------------------------------------------------------- router
+def build_router(site: Site) -> Router:
+    router = Router()
+
+    def render(
+        req: Request,
+        active: str,
+        title: str,
+        body: str,
+        *,
+        status: int = 200,
+        error: str = "",
+        flash: str = "",
+        refresh: int = 0,
+    ) -> Response:
+        return Response.html(
+            H.page(
+                title,
+                body,
+                user=req.user,
+                active=active,
+                flash=flash or req.query.get("flash", ""),
+                error=error or req.query.get("err", ""),
+                csrf=req.csrf_token,
+                refresh=refresh,
+            ),
+            status=status,
+        )
+
+    # ------------------------------------------------------------------ session
+    def login_page(req: Request) -> Response:
+        if req.user:
+            return Response.redirect(_safe_next(req.query.get("next", "/")))
+        next_url = _safe_next(req.query.get("next", "/"))
+        body = f"""
+<div class="login-shell">
+  <div class="login-card">
+    <div class="login-brand"><span class="brand-mark">灶</span>
+      <div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
+    <form method="post" action="/login" class="stack" autocomplete="on">
+      <input type="hidden" name="next" value="{H.esc(next_url)}">
+      {H.field("用户名", "username", "", required=True)}
+      {H.field("密码", "password", "", kind="password", required=True)}
+      {H.submit("登录", "primary")}
+    </form>
+    <p class="hint">首次启动时，初始管理员密码会打印在运行程序的控制台里；登录后请立即修改。</p>
+  </div>
+</div>"""
+        return Response.html(H.page("登录", body, user=None, active=""))
+
+    def login_submit(req: Request) -> Response:
+        next_url = _safe_next(req.param("next", default="/"))
+        try:
+            user, token = site.auth.login(req.param("username"), req.param("password"))
+        except Exception as exc:  # noqa: BLE001 - AuthError and friends
+            body = f"""
+<div class="login-shell"><div class="login-card">
+<div class="login-brand"><span class="brand-mark">灶</span><div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
+<div class="toast toast-error">{H.esc(str(exc))}</div>
+<form method="post" action="/login" class="stack">
+  <input type="hidden" name="next" value="{H.esc(next_url)}">
+  {H.field("用户名", "username", req.param("username"), required=True)}
+  {H.field("密码", "password", "", kind="password", required=True)}
+  {H.submit("登录", "primary")}
+</form></div></div>"""
+            return Response.html(H.page("登录", body, user=None, active=""), status=401)
+        response = Response.redirect(next_url)
+        response.with_cookie("sg_session", token, max_age=int(site.auth.session_ttl_seconds))
+        site.storage.log("login", f"用户 {user['username']} 登录", level="info")
+        return response
+
+    def logout(req: Request) -> Response:
+        site.auth.logout(req.session_token)
+        response = Response.redirect("/login?flash=" + quote("已退出登录"))
+        response.with_cookie("sg_session", "", max_age=0)
+        return response
+
+    # ----------------------------------------------------------------- overview
+    def overview(req: Request) -> Response:
+        status = site.service.status()
+        active_rows = site.storage.query("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC")
+        active_by_camera = {str(row["camera_id"]): row for row in active_rows}
+        today = site.storage.summarize_events(start=_local_midnight(0))
+        recent = site.storage.list_events(limit=8)
+
+        camera_cards = []
+        runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
+        for row in site.storage.list_cameras():
+            camera = runtime_by_id.get(str(row["id"]))
+            if camera is None:
+                # Configured but never started: show the device, never imply safety.
+                camera = {
+                    "camera_id": str(row["id"]),
+                    "name": row.get("name"),
+                    "kitchen": row.get("kitchen"),
+                    "location": row.get("location"),
+                    "source": row.get("source"),
+                    "inference_fps": row.get("inference_fps"),
+                    "running": False,
+                    "state": "init",
+                    "state_label": "未启动",
+                    "level": "none",
+                    "elapsed_seconds": 0.0,
+                    "simulated": False,
+                    "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
+                }
+            event = active_by_camera.get(str(camera["camera_id"]))
+            camera_cards.append(_camera_card(req, camera, event))
+        if not camera_cards:
+            camera_cards.append(
+                H.card(
+                    "还没有摄像头",
+                    f'<p class="muted">请先到{H.link("设备管理", "/cameras")}添加一个视频源，'
+                    "或直接使用合成演示源 <code>synthetic</code> 体验完整流程。</p>",
+                )
+            )
+
+        totals = today["totals"]
+        summary_cards = "".join(
+            H.card(
+                label,
+                f'<p class="metric">{value}</p>{sub}',
+                classes="metric-card",
+            )
+            for label, value, sub in (
+                ("今日预警", totals["events"], f'<p class="muted">轻提示 {totals["notice"]} · 警示 {totals["warning"]} · 紧急 {totals["emergency"]}</p>'),
+                ("已确认", f'{(totals["ack_rate"] or 0) * 100:.0f}%', f'<p class="muted">确认 {totals["acked"]} / {totals["events"]}</p>'),
+                ("平均持续", H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—", '<p class="muted">从触发到结束</p>'),
+                ("未结束", len(active_rows), '<p class="muted">仍在进行或等待确认</p>'),
+            )
+        )
+
+        body = f"""
+<section class="hero">
+  <div><h1>厨房状态总览</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
+  <div class="hero-actions">{H.link("查看记录", "/events")}{H.link("统计分析", "/stats")}{H.link("使用说明", "/help")}</div>
+</section>
+<section class="grid grid-4">{summary_cards}</section>
+<section class="grid grid-cameras">{"".join(camera_cards)}</section>
+{H.card("最近记录", _events_table(recent, compact=True), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}
+<section class="card"><h2>现场说明</h2>
+<p class="muted">视觉系统不能证明锅内已干烧，只能提示「有火且作业区无人达到阈值」。合成演示源（synthetic）用于展示流程和答辩演示，不是真实厨房数据，不能用于报告精度。</p></section>
+"""
+        return render(req, "overview", "总览", body)
+
+    # ---------------------------------------------------------- models / data
+    def models_page(req: Request) -> Response:
+        code_root = PROJECT_ROOT
+        dataset_root = site.root / "data" / "raw" / "gc_kitchen_annotation_v6_yolov8"
+        dataset_yaml = dataset_root / "data.yaml"
+        if not dataset_yaml.is_file():
+            packaged_dataset = code_root / "data" / "raw" / "gc_kitchen_annotation_v6_yolov8"
+            if (packaged_dataset / "data.yaml").is_file():
+                dataset_root = packaged_dataset
+                dataset_yaml = dataset_root / "data.yaml"
+        image_suffixes = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+        split_rows: list[list[str]] = []
+        class_names: list[str] = []
+        license_name = "—"
+        source_url = "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6"
+        dataset_ready = dataset_yaml.is_file()
+        parse_error = ""
+        if dataset_ready:
+            try:
+                import yaml
+
+                metadata = yaml.safe_load(dataset_yaml.read_text(encoding="utf-8")) or {}
+                raw_names = metadata.get("names", [])
+                if isinstance(raw_names, dict):
+                    class_names = [str(raw_names[key]) for key in sorted(raw_names, key=lambda value: int(value))]
+                elif isinstance(raw_names, list):
+                    class_names = [str(value) for value in raw_names]
+                roboflow = metadata.get("roboflow", {}) or {}
+                license_name = str(roboflow.get("license") or "未在 data.yaml 中声明")
+                source_url = str(roboflow.get("url") or source_url)
+                for split in ("train", "valid", "test"):
+                    image_dir = dataset_root / split / "images"
+                    count = sum(1 for path in image_dir.iterdir() if path.is_file() and path.suffix.lower() in image_suffixes) if image_dir.is_dir() else 0
+                    split_rows.append([split, str(count), "已找到" if image_dir.is_dir() else "目录缺失"])
+            except Exception as exc:  # noqa: BLE001 - status page should remain available
+                parse_error = f"{type(exc).__name__}: {exc}"
+                dataset_ready = False
+
+        runtime = site.service.status()
+        camera_rows = []
+        for camera in runtime.get("cameras", []):
+            detector = camera.get("detector") or {}
+            mode = str(detector.get("mode") or camera.get("mode") or "unknown")
+            loaded = bool(detector.get("loaded"))
+            mode_text = _mode_label(mode)
+            camera_rows.append(
+                [
+                    H.esc(camera.get("name") or camera.get("camera_id")),
+                    H.pill(mode_text, "ok" if mode == "custom" and loaded else "warn" if mode in {"coco", "heuristic"} else "muted"),
+                    "已加载" if loaded else "未加载",
+                    H.esc(detector.get("weights") or "未配置专用火焰权重"),
+                ]
+            )
+        if not camera_rows:
+            camera_rows = [["当前无运行摄像头", H.pill("未运行", "muted"), "—", "—"]]
+
+        class_rows = [[str(index), H.esc(name)] for index, name in enumerate(class_names)]
+        split_table = H.table(["数据划分", "图像数", "状态"], split_rows) if dataset_ready else H.empty_state("尚未在 data/raw 中发现已审计的 gc_kitchen_annotation v6 数据集。")
+        classes_table = H.table(["类别编号", "原始类别"], class_rows) if class_rows else H.empty_state("没有可读取的类别定义。")
+        dataset_status = H.pill("本地数据已就位", "ok") if dataset_ready else H.pill("未就绪", "warn")
+        dataset_detail = f"Roboflow Universe · v6 · {H.esc(license_name)} · {dataset_status}"
+        if parse_error:
+            dataset_detail += f'<p class="fault-line">读取数据集元信息失败：{H.esc(parse_error)}</p>'
+        dataset_detail += f'<p><a href="{H.esc(source_url)}" target="_blank" rel="noopener">查看数据来源与许可</a></p>'
+
+        prepared_root = site.root / "data" / "processed" / "gc_kitchen_stove_state_v2"
+        if not (prepared_root / "data.yaml").is_file():
+            packaged_prepared = code_root / "data" / "processed" / "gc_kitchen_stove_state_v2"
+            if (packaged_prepared / "data.yaml").is_file():
+                prepared_root = packaged_prepared
+        prepared_manifest = prepared_root / "preparation_manifest.json"
+        if (prepared_root / "data.yaml").is_file() and prepared_manifest.is_file():
+            try:
+                prepared_data = json.loads(prepared_manifest.read_text(encoding="utf-8"))
+                split_counts = []
+                for split_name in ("train", "val", "test"):
+                    split_report = prepared_data.get("splits", {}).get(split_name, {})
+                    kept = int(split_report.get("images", {}).get("images_included", 0))
+                    split_counts.append(f"{split_name} {kept}")
+                prepared_status = (
+                    f'<p>{H.pill("已生成", "ok")} 三类灶火状态数据准备集</p>'
+                    f'<p class="muted">保留样本：{H.esc(" · ".join(split_counts))}</p>'
+                    '<p class="muted">公开 test 只可用于探索性诊断，不能作为独立场景泛化结果。</p>'
+                )
+            except (OSError, ValueError, TypeError) as exc:
+                prepared_status = f'<p class="fault-line">准备清单读取失败：{H.esc(exc)}</p>'
+        else:
+            prepared_status = '<p>尚未生成灶火状态训练准备集。</p><p class="muted">可运行 <code>python scripts/prepare_gc_kitchen.py</code> 生成带逐图映射清单的数据副本。</p>'
+
+        settings = site.service.settings
+        configured_weights = str(settings.get("weights_path") or "").strip()
+        weights_path = Path(configured_weights).expanduser() if configured_weights else None
+        if weights_path and not weights_path.is_absolute():
+            primary_weights_path = site.root / weights_path
+            fallback_weights_path = code_root / weights_path
+            weights_path = primary_weights_path if primary_weights_path.is_file() or not fallback_weights_path.is_file() else fallback_weights_path
+        weights_exists = bool(weights_path and weights_path.is_file())
+        flame_status = (
+            f"已配置专用权重：{H.esc(configured_weights)}"
+            if weights_exists
+            else "尚未发现可用的专用火焰权重。当前演示或 COCO 路径不代表已训练灶火模型。"
+        )
+        configured_coco = str(settings.get("coco_model") or "").strip()
+        coco_path = Path(configured_coco).expanduser() if configured_coco else None
+        if coco_path and not coco_path.is_absolute():
+            primary_coco_path = site.root / coco_path
+            fallback_coco_path = code_root / coco_path
+            coco_path = primary_coco_path if primary_coco_path.is_file() or not fallback_coco_path.is_file() else fallback_coco_path
+        person_status = (
+            "本机已找到配置的 COCO 权重，可作为 person 类基线；仍需在本机灶台视角验证。"
+            if coco_path and coco_path.is_file()
+            else "本机未找到配置的 COCO 权重文件。当前不能确认 person 检测已可运行。"
+        )
+        custom_detectors = [
+            item.get("detector") or {}
+            for item in runtime.get("cameras", [])
+            if str((item.get("detector") or {}).get("mode")) == "custom"
+        ]
+        if custom_detectors:
+            person_available = all(
+                bool(detector.get("person_backend_loaded"))
+                or any(str(name).casefold() == "person" for name in detector.get("class_names", []))
+                for detector in custom_detectors
+            )
+            person_status = (
+                "自定义火焰模型与 person 检测模型均已加载；仍需用目标灶台视角验证人员区域判定。"
+                if person_available
+                else "自定义模型当前未显示可用的 person 类检测后端，人体在位不能判为已验证。"
+            )
+
+        body = f"""
+<section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把演示结果当作模型指标。</p></div></section>
+<section class="grid grid-2">
+  {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
+  {H.card("专用火焰权重", flame_status, subtitle="部署状态")}
+</section>
+<section class="grid grid-2">{H.card("训练准备集", prepared_status, subtitle="火焰 / 反光 / 无火状态 pilot")}</section>
+<section class="grid grid-2">
+  {H.card("摄像头检测后端", H.table(["设备", "模式", "状态", "火焰权重"], camera_rows), subtitle="按当前运行状态读取")}
+  {H.card("人员在位能力", f'<p>{person_status}</p><p class="muted">公开 v6 数据没有 person 类。当前视觉逻辑也不能判断锅内是否无水、温度是否过高或真实干烧。</p>')}
+</section>
+<section class="grid grid-2">
+  {H.card("原始类别", classes_table, subtitle="数据源标签保持原样")}
+  {H.card("数据划分", split_table, subtitle="按本地文件实际计数")}
+</section>
+<section class="card"><h2>评估边界</h2>
+<p>该版本的文件完整性检查已通过，但近似图像跨越 train、valid、test 的风险较高。公开 test 划分暂不作为独立场景泛化结果。后续应记录按采集场次划分的测试数据；数据集本身没有人员、锅内干烧或无人时长真值。</p>
+<p class="muted">完整审计见 <code>docs/dataset_audit_gc_kitchen_v6.md</code>。训练映射和逐图记录见本地准备清单。人员检测继续使用单独的 person 基线。</p></section>
+"""
+        return render(req, "models", "模型与数据", body)
+
+    def _camera_card(req: Request, camera: dict[str, Any], event: dict[str, Any] | None) -> str:
+        camera_id = str(camera.get("camera_id"))
+        state = str(camera.get("state") or "init")
+        running = bool(camera.get("running"))
+        level = str(camera.get("level") or "none")
+        preview = (
+            f'<img class="preview" alt="{H.esc(camera.get("name"))} 实时画面" '
+            f'data-live-frame="{H.esc(camera_id)}" src="/api/frame/{H.esc(camera_id)}">'
+            if running
+            else '<div class="preview preview-off">暂无画面</div>'
+        )
+        fault = ""
+        if state == "fault" or camera.get("error"):
+            fault = f'<p class="fault-line">监测不可用：{H.esc(camera.get("fault_detail") or camera.get("error") or "未知原因")}</p>'
+        detector = camera.get("detector") or {}
+        mode = detector.get("mode") or camera.get("mode") or "unknown"
+        simulated = "· 合成演示" if camera.get("simulated") else ""
+        ack_button = ""
+        if event is not None:
+            ack_button = (
+                f'<form method="post" action="/events/{int(event["id"])}/ack" class="inline-form">'
+                f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+                f'<button class="btn btn-warn" type="submit">已查看并确认</button></form>'
+            )
+        event_line = ""
+        if event is not None:
+            event_line = (
+                f'<p class="muted">预警 #{int(event["id"])} 开始于 {H.fmt_time(event["started_at"])}</p>'
+            )
+        return f"""<section class="card camera-card state-{H.esc(state)}">
+  <div class="card-head"><div><h2>{H.esc(camera.get("name"))}</h2>
+  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")}</p></div>
+  {H.state_pill(state, STATE_LABELS.get(state, state))}</div>
+  {preview}
+  <div class="camera-meta">
+    <div><span class="muted">预警等级</span>{H.level_pill(level, _level_label(level))}</div>
+    <div><span class="muted">离人时长</span><strong>{H.fmt_seconds(camera.get("elapsed_seconds"))}</strong></div>
+    <div><span class="muted">检测模式</span><span>{H.esc(_mode_label(mode))}{simulated}</span></div>
+    <div><span class="muted">推理帧率</span><span>{H.esc(camera.get("inference_fps") or "—")} fps</span></div>
+  </div>
+  {fault}{event_line}
+  <p class="reason">{H.esc(camera.get("reason") or "等待画面…")}</p>
+  {ack_button}
+</section>"""
+
+    # ------------------------------------------------------------------- events
+    def events_page(req: Request) -> Response:
+        filters = _event_filters(req)
+        page = max(1, req.int_param("page", 1))
+        size = min(MAX_PAGE_SIZE, max(10, req.int_param("size", 25)))
+        rows = site.storage.list_events(**filters, limit=size, offset=(page - 1) * size)
+        total = site.storage.count_events(**filters)
+        pages = max(1, (total + size - 1) // size)
+        camera_options = [("", "全部摄像头")] + [
+            (str(cam["id"]), str(cam.get("name") or cam["id"])) for cam in site.storage.list_cameras()
+        ]
+        level_options = [("", "全部等级")] + [(lv, _level_label(lv)) for lv in ("notice", "warning", "emergency")]
+        acked_options = [("", "全部状态"), ("0", "未确认"), ("1", "已确认")]
+        query = {k: v for k, v in req.query.items() if k != "page"}
+        base = "/events?" + "&".join(f"{quote(k)}={quote(v)}" for k, v in query.items() if v)
+        pager = ""
+        if pages > 1:
+            prev_link = f'{base}{"&" if query else ""}page={page - 1}'
+            next_link = f'{base}{"&" if query else ""}page={page + 1}'
+            pager = (
+                '<div class="pager">'
+                + (H.link("上一页", prev_link) if page > 1 else '<span class="link disabled">上一页</span>')
+                + f'<span class="muted">第 {page} / {pages} 页 · 共 {total} 条</span>'
+                + (H.link("下一页", next_link) if page < pages else '<span class="link disabled">下一页</span>')
+                + "</div>"
+            )
+        search_form = f"""
+<form method="get" action="/events" class="filters">
+  {H.field("开始日期", "start", req.query.get("start", ""), kind="date")}
+  {H.field("结束日期", "end", req.query.get("end", ""), kind="date")}
+  {H.field("等级", "level", req.query.get("level", ""), kind="select", options=level_options)}
+  {H.field("摄像头", "camera", req.query.get("camera", ""), kind="select", options=camera_options)}
+  {H.field("确认", "acked", req.query.get("acked", ""), kind="select", options=acked_options)}
+  <div class="filter-actions">{H.submit("筛选", "primary")}{H.link("重置", "/events")}
+  {H.link("导出 CSV", "/api/export/events.csv?" + "&".join(f"{quote(k)}={quote(v)}" for k, v in req.query.items() if k))}</div>
+</form>"""
+        body = f"""
+<section class="hero"><div><h1>预警记录</h1><p class="muted">按时间、等级、摄像头与确认状态检索；截图只保存在本机 outputs 目录。</p></div></section>
+{H.card("筛选条件", search_form, classes="filters-card")}
+{H.card("记录列表", _events_table(rows) + pager, subtitle=f"共 {total} 条")}
+"""
+        return render(req, "events", "预警记录", body)
+
+    def _event_filters(req: Request) -> dict[str, Any]:
+        filters: dict[str, Any] = {
+            "start": _parse_day(req.param("start")),
+            "end": _parse_day(req.param("end"), end_of_day=True),
+            "level": req.param("level") or None,
+            "camera_id": req.param("camera") or None,
+            "acked": _bool_param(req.param("acked")),
+        }
+        return filters
+
+    def _events_table(rows: Sequence[dict[str, Any]], compact: bool = False) -> str:
+        table_rows = []
+        for event in rows:
+            ended = event.get("ended_at")
+            status = "已结束" if ended else "进行中"
+            ended_tone = "muted" if ended else "warn"
+            table_rows.append(
+                [
+                    H.fmt_time(event.get("started_at")),
+                    H.esc(event.get("camera_id")),
+                    H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level")))),
+                    _duration(event),
+                    H.pill(status, ended_tone),
+                    H.pill("已确认" if event.get("acked_at") else "待确认", "ok" if event.get("acked_at") else "danger"),
+                    H.link("详情", f"/events/{int(event['id'])}"),
+                ]
+            )
+        headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", "操作"]
+        if compact:
+            headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", ""]
+        return H.table(headers, table_rows)
+
+    def event_detail(req: Request, event_id: str) -> Response:
+        event = site.storage.get_event(int(event_id))
+        if event is None:
+            raise HTTPError(404, "记录不存在")
+        action_items = []
+        for row in site.storage.event_actions(int(event_id)):
+            detail = f'<p class="muted">{H.esc(row.get("detail"))}</p>' if row.get("detail") else ""
+            action_items.append(
+                f'<li><strong>{H.esc(row.get("action"))}</strong> {H.esc(row.get("user") or "系统")}'
+                f'<span class="muted"> · {H.fmt_time(row.get("ts"))}</span>{detail}</li>'
+            )
+        actions = "".join(action_items)
+        deliveries = site.storage.deliveries(event_id=int(event_id), limit=20)
+        delivery_rows = [
+            [
+                H.fmt_time(row.get("created_at")),
+                H.esc(row.get("channel")),
+                H.esc(_level_label(str(row.get("level")))),
+                H.esc(row.get("status")),
+                H.esc(row.get("error") or "—"),
+            ]
+            for row in deliveries
+        ]
+        ack_form = ""
+        if not event.get("acked_at"):
+            ack_form = f"""
+<form method="post" action="/events/{int(event_id)}/ack" class="stack narrow">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  {H.field("处置说明（可选）", "note", "", hint="例如：已回到灶台、已关火、误报说明")}
+  {H.submit("已查看并确认", "warn")}
+</form>"""
+        snapshot = ""
+        if event.get("snapshot_path"):
+            snapshot = f'<img class="snapshot" alt="触发时的现场截图" src="/api/snapshot/{int(event_id)}">'
+        else:
+            snapshot = '<p class="muted">该记录没有保存截图（可能关闭了截图或截图写入失败）。</p>'
+        info = H.table(
+            ["项目", "内容"],
+            [
+                ["记录编号", int(event["id"])],
+                ["摄像头", H.esc(event.get("camera_id"))],
+                ["开始时间", H.fmt_time(event.get("started_at"))],
+                ["结束时间", H.fmt_time(event.get("ended_at")) if event.get("ended_at") else "进行中"],
+                ["触发时间", H.fmt_time(event.get("triggered_at")) if event.get("triggered_at") else "—"],
+                ["当前/最高等级", H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level"))))],
+                ["持续时长", _duration(event)],
+                ["结束原因", H.esc(event.get("end_reason") or "—")],
+                ["确认", f'{H.esc(event.get("acked_by") or "未确认")} {H.fmt_time(event.get("acked_at")) if event.get("acked_at") else ""}'],
+                ["规则版本", H.esc(event.get("rule_version") or "—")],
+                ["模型版本", H.esc(event.get("model_version") or "—")],
+                ["区域版本", H.esc(event.get("zone_version") or "—")],
+            ],
+        )
+        body = f"""
+<section class="hero"><div><h1>记录 #{int(event_id)}</h1><p class="muted">本页把「触发原因、处置记录、通知投递」放在一起，便于复盘。</p></div>
+<div class="hero-actions">{H.link("返回列表", "/events")}</div></section>
+<section class="grid grid-2">
+{H.card("记录信息", info)}
+{H.card("现场截图", snapshot)}
+</section>
+{H.card("处置", ack_form or f'<p class="muted">已于 {H.fmt_time(event.get("acked_at"))} 由 {H.esc(event.get("acked_by") or "—")} 确认。</p>')}
+{H.card("处置时间线", f'<ul class="timeline">{actions or "<li class=muted>暂无</li>"}</ul>')}
+{H.card("通知投递", H.table(["时间", "通道", "等级", "状态", "错误"], delivery_rows))}
+"""
+        return render(req, "events", f"记录 #{event_id}", body)
+
+    def event_ack(req: Request, event_id: str) -> Response:
+        note = req.param("note")
+        try:
+            updated = site.service.acknowledge(int(event_id), req.user["username"], note)
+        except StorageError as exc:
+            raise HTTPError(404, str(exc)) from exc
+        site.storage.log("ack", f"用户 {req.user['username']} 确认记录 {event_id}：{note}", level="info")
+        target = f"/events/{event_id}" if updated else "/events"
+        return Response.redirect(f"{target}?flash=" + quote("已确认；非紧急提醒将在静默期内暂停"))
+
+    # -------------------------------------------------------------------- stats
+    def stats_page(req: Request) -> Response:
+        days = max(1, min(365, req.int_param("days", 7)))
+        bucket = req.param("bucket", default="day")
+        if bucket not in {"day", "week", "month"}:
+            bucket = "day"
+        start = _local_midnight(days - 1)
+        summary = site.storage.summarize_events(start=start, bucket=bucket)
+        rows = summary["buckets"]
+        totals = summary["totals"]
+        bar = charts.bar_chart(
+            [row["bucket"] for row in rows],
+            [row["events"] for row in rows],
+            title="预警次数趋势",
+        )
+        donut = charts.donut_chart(
+            [
+                ("轻提示", totals["notice"], charts.PALETTE[3]),
+                ("警示", totals["warning"], charts.PALETTE[4]),
+                ("紧急", totals["emergency"], charts.PALETTE[2]),
+            ],
+            title="等级分布",
+        )
+        camera_counts: dict[str, int] = {}
+        for event in site.storage.all_events_in_range(start=start):
+            key = str(event.get("camera_id"))
+            camera_counts[key] = camera_counts.get(key, 0) + 1
+        cameras = {str(cam["id"]): cam.get("name") or str(cam["id"]) for cam in site.storage.list_cameras()}
+        per_camera = [
+            [H.esc(cameras.get(cid, cid)), count, f"{count / max(1, totals['events']) * 100:.0f}%"]
+            for cid, count in sorted(camera_counts.items(), key=lambda item: -item[1])
+        ]
+        failed = [row for row in site.storage.deliveries(limit=30) if row.get("status") != "sent"][:10]
+        failed_rows = [
+            [H.fmt_time(row.get("created_at")), H.esc(row.get("channel")), H.esc(row.get("error") or row.get("status"))]
+            for row in failed
+        ]
+        selector = f"""
+<form method="get" action="/stats" class="filters">
+  {H.field("统计范围", "days", str(days), kind="select", options=[("7", "最近 7 天"), ("30", "最近 30 天"), ("90", "最近 90 天")])}
+  {H.field("时间粒度", "bucket", bucket, kind="select", options=[("day", "按天"), ("week", "按周"), ("month", "按月")])}
+  <div class="filter-actions">{H.submit("刷新", "primary")}{H.link("导出统计 CSV", f"/api/export/stats.csv?days={days}&bucket={bucket}")}</div>
+</form>"""
+        body = f"""
+<section class="hero"><div><h1>统计分析</h1><p class="muted">统计口径：{H.esc(summary["start"][:10])} 起共 {days} 天，按事件首次触发时间归入时间桶；分母为该范围内的事件数。</p></div></section>
+{H.card("筛选", selector, classes="filters-card")}
+<section class="grid grid-4">
+{H.card("事件总数", f'<p class="metric">{totals["events"]}</p>', classes="metric-card")}
+{H.card("确认率", f'<p class="metric">{(totals["ack_rate"] or 0) * 100:.0f}%</p><p class="muted">确认 {totals["acked"]} 条</p>', classes="metric-card")}
+{H.card("平均持续", f'<p class="metric">{H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—"}</p>', classes="metric-card")}
+{H.card("每小时次数", f'<p class="metric">{totals["events_per_hour"]}</p><p class="muted">事件数 / 监控小时</p>', classes="metric-card")}
+</section>
+<section class="grid grid-2">
+{H.card("趋势", bar, subtitle="柱高为每个时间桶内的事件数")}
+{H.card("等级分布", donut)}
+</section>
+{H.card("按摄像头", H.table(["摄像头", "事件数", "占比"], per_camera) if per_camera else '<p class="muted">该范围内没有事件。</p>')}
+{H.card("通知失败", H.table(["时间", "通道", "错误"], failed_rows) if failed_rows else '<p class="muted">最近没有投递失败。</p>')}
+<p class="muted small">注意：这里统计的是「规则事件」，不是「真实干烧事故」。没有合法标注数据时，系统不报告准确率、召回率等模型指标；功能验证使用合成与回放序列，见 docs/。</p>
+"""
+        return render(req, "stats", "统计分析", body)
+
+    # ------------------------------------------------------------------ cameras
+    def cameras_page(req: Request) -> Response:
+        rows = site.storage.list_cameras()
+        cards = []
+        health_by_camera: dict[str, list[dict[str, Any]]] = {}
+        for log in site.storage.health_logs(limit=200):
+            health_by_camera.setdefault(str(log.get("camera_id")), []).append(log)
+        for row in rows:
+            cid = str(row["id"])
+            logs = health_by_camera.get(cid, [])[:5]
+            health_rows = [
+                [H.fmt_time(log.get("ts")), H.esc(log.get("kind")), H.esc(log.get("detail") or "—")] for log in logs
+            ]
+            enabled = bool(row.get("enabled"))
+            cards.append(
+                H.card(
+                    str(row.get("name") or cid),
+                    f"""
+<div class="camera-meta">
+  <div><span class="muted">编号</span><strong>{H.esc(cid)}</strong></div>
+  <div><span class="muted">厨房</span><span>{H.esc(row.get("kitchen"))}</span></div>
+  <div><span class="muted">位置</span><span>{H.esc(row.get("location") or "—")}</span></div>
+  <div><span class="muted">状态</span>{H.pill("启用" if enabled else "停用", "ok" if enabled else "muted")}</div>
+</div>
+<details><summary>视频源与区域（JSON）</summary>
+<pre class="code">{H.esc(row.get("source"))}</pre>
+<pre class="code">灶台区域：{H.esc(_zone_text(row.get("zone_stove")) or "未标定")}
+作业区域：{H.esc(_zone_text(row.get("zone_work")) or "未标定")}</pre></details>
+<form method="post" action="/cameras/{cid}/test" class="inline-form">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <button class="btn" type="submit">测试视频源</button>
+</form>
+<form method="post" action="/cameras/{cid}/toggle" class="inline-form">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <button class="btn" type="submit">{"停用" if enabled else "启用"}</button>
+</form>
+<form method="post" action="/cameras/{cid}/delete" class="inline-form" data-confirm="删除后该摄像头的记录仍会保留，确定删除？">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <button class="btn btn-danger" type="submit">删除</button>
+</form>
+<details open><summary>最近健康事件</summary>{H.table(["时间", "类型", "说明"], health_rows) if health_rows else '<p class="muted">暂无</p>'}</details>
+<details><summary>修改</summary>
+<form method="post" action="/cameras/{cid}/update" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  {H.field("名称", "name", row.get("name"))}
+  {H.field("厨房", "kitchen", row.get("kitchen"))}
+  {H.field("位置", "location", row.get("location") or "")}
+  {H.field("视频源", "source", row.get("source"), hint="0 = 本机第一个摄像头；synthetic = 合成演示；file:C:\\\\path\\\\clip.mp4；http://ip:port/video")}
+  {H.field("灶台区域 JSON", "zone_stove", _zone_text(row.get("zone_stove")), hint='[[0.2,0.3],[0.6,0.3],[0.6,0.8],[0.4,0.85],[0.2,0.8]]，归一化 0–1')}
+  {H.field("作业区域 JSON", "zone_work", _zone_text(row.get("zone_work")), hint="留空表示整幅画面都算作业区")}
+  {H.submit("保存修改")}
+</form></details>
+""",
+                    subtitle=f"ID {cid} · {H.esc(row.get('source'))}",
+                )
+            )
+        stove_default = json.dumps(default_zones()[0].points, ensure_ascii=False)
+        work_default = json.dumps(default_zones()[1].points, ensure_ascii=False)
+        add_form = f"""
+<form method="post" action="/cameras/add" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <div class="grid grid-3">
+  {H.field("名称", "name", "厨房主摄像头", required=True)}
+  {H.field("厨房", "kitchen", "home")}
+  {H.field("位置", "location", "灶台上方")}
+  </div>
+  {H.field("视频源", "source", "0", hint="0 = 本机摄像头；synthetic = 合成演示；file:...；http://...", required=True)}
+  <div class="grid grid-3">
+  {H.field("推理帧率", "inference_fps", "5", kind="number", step="0.5", minimum="0.5", maximum="30")}
+  {H.field("分辨率宽", "width", "1280", kind="number")}
+  {H.field("分辨率高", "height", "720", kind="number")}
+  </div>
+  {H.field("灶台区域 JSON", "zone_stove", stove_default, hint="默认区域仅用于演示，必须按现场重新标定")}
+  {H.field("作业区域 JSON", "zone_work", work_default, hint="留空 = 整幅画面")}
+  {H.submit("添加摄像头")}
+</form>"""
+        body = f"""
+<section class="hero"><div><h1>设备管理</h1><p class="muted">编号、位置、厨房、视频源与区域都在这里维护；区域必须按现场画面重新标定后才有意义。</p></div></section>
+{H.card("新增摄像头", add_form)}
+<section class="grid grid-2">{"".join(cards) if cards else H.empty_state("还没有摄像头，先添加一个吧。")}</section>
+<p class="muted small">不要把教室摄像头画面当作灶台标定或项目数据。默认区域只是占位。</p>
+"""
+        return render(req, "cameras", "设备管理", body)
+
+    def camera_add(req: Request) -> Response:
+        source = req.param("source").strip()
+        if not source:
+            raise HTTPError(400, "视频源不能为空")
+        try:
+            stove = _parse_zone(req.param("zone_stove"), "灶台区域")
+            work = _parse_zone(req.param("zone_work"), "作业区域")
+        except ValueError as exc:
+            raise HTTPError(400, str(exc)) from exc
+        try:
+            fps = float(req.param("inference_fps", default="5") or 5)
+        except ValueError:
+            fps = 5.0
+        camera_id = site.storage.add_camera(
+            name=req.param("name") or f"摄像头 {source}",
+            source=source,
+            kitchen=req.param("kitchen") or "home",
+            location=req.param("location"),
+            width=max(160, req.int_param("width", 1280)),
+            height=max(120, req.int_param("height", 720)),
+            inference_fps=max(0.5, min(30.0, fps)),
+            zone_stove=stove,
+            zone_work=work,
+        )
+        site.service.reload_cameras()
+        site.storage.log("camera", f"添加摄像头 {camera_id}（{source}）", level="info")
+        return Response.redirect("/cameras?flash=" + quote(f"已添加摄像头 #{camera_id}"))
+
+    def camera_update(req: Request, camera_id: str) -> Response:
+        row = site.storage.get_camera(int(camera_id))
+        if row is None:
+            raise HTTPError(404, "摄像头不存在")
+        fields: dict[str, Any] = {
+            "name": req.param("name") or row.get("name"),
+            "kitchen": req.param("kitchen") or row.get("kitchen"),
+            "location": req.param("location"),
+            "source": req.param("source") or row.get("source"),
+        }
+        try:
+            stove = _parse_zone(req.param("zone_stove"), "灶台区域")
+            work = _parse_zone(req.param("zone_work"), "作业区域")
+        except ValueError as exc:
+            raise HTTPError(400, str(exc)) from exc
+        fields["zone_stove"] = stove
+        fields["zone_work"] = work
+        site.storage.update_camera(int(camera_id), **fields)
+        site.service.reload_cameras()
+        return Response.redirect("/cameras?flash=" + quote("已保存摄像头设置"))
+
+    def camera_toggle(req: Request, camera_id: str) -> Response:
+        row = site.storage.get_camera(int(camera_id))
+        if row is None:
+            raise HTTPError(404, "摄像头不存在")
+        site.storage.update_camera(int(camera_id), enabled=0 if row.get("enabled") else 1)
+        site.service.reload_cameras()
+        return Response.redirect("/cameras?flash=" + quote("已切换启停状态"))
+
+    def camera_delete(req: Request, camera_id: str) -> Response:
+        site.storage.delete_camera(int(camera_id))
+        site.service.reload_cameras()
+        site.storage.log("camera", f"删除摄像头 {camera_id}", level="warn")
+        return Response.redirect("/cameras?flash=" + quote("已删除摄像头"))
+
+    def camera_test(req: Request, camera_id: str) -> Response:
+        row = site.storage.get_camera(int(camera_id))
+        if row is None:
+            raise HTTPError(404, "摄像头不存在")
+        result = site.service.test_source(row.get("source"), timeout=8.0)
+        if result.get("ok"):
+            flash = f"视频源可用：{result.get('width')}×{result.get('height')}，耗时 {result.get('elapsed_ms')} ms"
+        else:
+            flash = f"视频源不可用：{result.get('error') or '未知错误'}"
+        return Response.redirect("/cameras?flash=" + quote(flash))
+
+    # ----------------------------------------------------------------- settings
+    def settings_page(req: Request, error: str = "") -> Response:
+        settings = site.service.settings
+        fields = "".join(
+            _setting_field(key, settings.get(key, "")) for key in _settings_order()
+        )
+        targets = site.storage.list_targets()
+        target_rows = []
+        for target in targets:
+            target_rows.append(
+                [
+                    H.esc(target.get("name")),
+                    H.esc(target.get("relation") or "—"),
+                    H.esc(target.get("channel")),
+                    H.esc(target.get("contact") or "—"),
+                    H.esc(_level_label(str(target.get("min_level")))),
+                    H.esc(target.get("priority")),
+                    H.pill("启用" if target.get("enabled") else "停用", "ok" if target.get("enabled") else "muted"),
+                    _target_controls(req, target),
+                ]
+            )
+        add_target = f"""
+<form method="post" action="/settings/targets/add" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <div class="grid grid-3">
+    {H.field("姓名", "name", "", required=True)}
+    {H.field("关系", "relation", "家人")}
+    {H.field("通道", "channel", "local", kind="select", options=[("local", "本机提示音"), ("webhook", "Webhook"), ("email", "邮件")])}
+  </div>
+  <div class="grid grid-3">
+    {H.field("联系方式", "contact", "", hint="Webhook 地址或邮箱；页面提示可留空")}
+    {H.field("最低等级", "min_level", "notice", kind="select", options=[("notice", "轻提示及以上"), ("warning", "警示及以上"), ("emergency", "仅紧急")])}
+    {H.field("优先级（数字越小越先）", "priority", "100", kind="number", minimum="1")}
+  </div>
+  {H.submit("添加通知对象")}
+</form>"""
+        banner = f'<div class="toast toast-error">{H.esc(error)}</div>' if error else ""
+        body = f"""
+{banner}
+<section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
+{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><div class="grid grid-3">{fields}</div>{H.submit("保存设置")}</form>')}
+{H.card("通知对象", H.table(["姓名", "关系", "通道", "联系方式", "最低等级", "优先级", "状态", "操作"], target_rows) + add_target,
+        subtitle="对象按等级与优先级选择；同一事件同一等级只通知一次")}
+{H.card("通知测试", f'''
+<form method="post" action="/settings/test" class="inline-form">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <button class="btn btn-warn" type="submit">发送一条测试通知（轻提示）</button>
+</form>
+<p class="muted small">测试消息不会写入事件表；页面提示对象会在弹窗区看到「测试通知」。</p>''')}
+{H.card("数据维护", f'''
+<form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将按保留天数删除过期事件与截图，确定继续？">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <button class="btn" type="submit">清理过期数据（{H.esc(settings.get("retention_days"))} 天前）</button>
+</form>''')}
+"""
+        return render(req, "settings", "阈值与通知", body, status=400 if error else 200)
+
+    def _setting_field(key: str, value: Any) -> str:
+        label = _SETTING_LABELS.get(key, key)
+        if key == "flame_heuristic":
+            return f'<label class="field checkbox"><span>{H.esc(label)}</span><input type="checkbox" name="{key}" {"checked" if value else ""}></label>'
+        if key in {"device", "weights_path", "coco_model", "rule_version", "model_version", "zone_version"}:
+            return H.field(label, key, value)
+        if key in {"imgsz"}:
+            return H.field(label, key, value, kind="number", minimum="320", maximum="1280")
+        if key in {"notice_seconds", "warning_seconds", "emergency_seconds", "repeat_seconds", "recovery_healthy_seconds"}:
+            return H.field(label, key, value, kind="number", step="1", minimum="1")
+        if key in {"flame_confidence", "person_confidence"}:
+            return H.field(label, key, value, kind="number", step="0.01", minimum="0.05", maximum="0.99")
+        if key in {"inference_fps", "preview_fps"}:
+            return H.field(label, key, value, kind="number", step="0.5", minimum="0.5", maximum="30")
+        if key == "sound_volume":
+            return H.field(label, key, value, kind="number", step="1", minimum="0", maximum="100")
+        if key in {"quiet_minutes"}:
+            return H.field(label, key, value, kind="number", step="1", minimum="0", maximum="1440")
+        if key in {"retention_days"}:
+            return H.field(label, key, value, kind="number", step="1", minimum="1", maximum="3650")
+        return H.field(label, key, value)
+
+    def _target_controls(req: Request, target: dict[str, Any]) -> str:
+        tid = int(target["id"])
+        toggle = "停用" if target.get("enabled") else "启用"
+        return (
+            f'<form method="post" action="/settings/targets/{tid}/toggle" class="inline-form">'
+            f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+            f'<button class="btn btn-small" type="submit">{toggle}</button></form>'
+            f'<form method="post" action="/settings/targets/{tid}/delete" class="inline-form" data-confirm="删除通知对象？">'
+            f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+            f'<button class="btn btn-small btn-danger" type="submit">删除</button></form>'
+        )
+
+    def settings_save(req: Request) -> Response:
+        changes: dict[str, Any] = {}
+        raw = req.form
+        for key in _settings_order():
+            if key == "flame_heuristic":
+                changes[key] = bool(raw.get(key))
+                continue
+            if key not in raw:
+                continue
+            changes[key] = raw.get(key)
+        try:
+            site.service.update_settings(changes)
+        except (ValueError, StorageError) as exc:
+            return settings_page(req, str(exc))
+        site.service.reload_cameras()
+        site.storage.log("settings", "更新阈值与检测参数", level="info")
+        return Response.redirect("/settings?flash=" + quote("设置已保存"))
+
+
+    def target_add(req: Request) -> Response:
+        try:
+            site.storage.add_target(
+                name=req.param("name"),
+                channel=req.param("channel", default="local"),
+                contact=req.param("contact"),
+                relation=req.param("relation"),
+                min_level=req.param("min_level", default="notice"),
+                priority=req.int_param("priority", 100),
+            )
+        except StorageError as exc:
+            raise HTTPError(400, str(exc)) from exc
+        return Response.redirect("/settings?flash=" + quote("已添加通知对象"))
+
+    def target_toggle(req: Request, target_id: str) -> Response:
+        row = site.storage.query_one("SELECT * FROM notification_targets WHERE id=?", (int(target_id),))
+        if row is None:
+            raise HTTPError(404, "通知对象不存在")
+        site.storage.update_target(int(target_id), enabled=0 if row.get("enabled") else 1)
+        return Response.redirect("/settings?flash=" + quote("已切换通知对象状态"))
+
+    def target_delete(req: Request, target_id: str) -> Response:
+        site.storage.delete_target(int(target_id))
+        return Response.redirect("/settings?flash=" + quote("已删除通知对象"))
+
+    def settings_test(req: Request) -> Response:
+        payload = AlertPayload(
+            event_id=-int(time.time()),
+            camera_id="test",
+            camera_name="测试通知",
+            level="notice",
+            state="risk_alert",
+            elapsed_seconds=60.0,
+            reason="这是一条测试通知，用于检查通道是否可用。",
+            triggered_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        )
+        count = site.notifier.dispatch(payload)
+        site.notifier.flush(timeout=3.0)
+        return Response.redirect("/settings?flash=" + quote(f"已发送测试通知给 {count} 个对象"))
+
+    def settings_cleanup(req: Request) -> Response:
+        result = site.service.cleanup()
+        return Response.redirect("/settings?flash=" + quote(f"已清理事件 {result.get('events', 0)} 条"))
+
+    # -------------------------------------------------------------------- users
+    def users_page(req: Request) -> Response:
+        rows = site.storage.list_users()
+        table_rows = [
+            [
+                H.esc(row.get("username")),
+                H.esc(row.get("display_name") or "—"),
+                H.esc(row.get("role")),
+                H.esc(row.get("email") or "—"),
+                H.esc(row.get("phone") or "—"),
+                H.fmt_time(row.get("last_login_at")),
+                H.pill("已禁用" if row.get("disabled") else "正常", "muted" if row.get("disabled") else "ok"),
+                _user_controls(req, row),
+            ]
+            for row in rows
+        ]
+        add_form = f"""
+<form method="post" action="/users/add" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <div class="grid grid-3">
+    {H.field("用户名", "username", "", required=True, hint="字母、数字、下划线，至少 3 位")}
+    {H.field("显示名", "display_name", "")}
+    {H.field("初始密码", "password", "", kind="password", required=True, hint="至少 8 位，需包含字母和数字")}
+  </div>
+  <div class="grid grid-3">
+    {H.field("角色", "role", "user", kind="select", options=[("user", "普通用户"), ("admin", "管理员")])}
+    {H.field("邮箱", "email", "")}
+    {H.field("手机号", "phone", "")}
+  </div>
+  {H.submit("添加用户")}
+</form>"""
+        body = f"""
+<section class="hero"><div><h1>用户管理</h1><p class="muted">普通用户可查看全部记录与阈值；管理员额外可以管理设备、阈值、通知对象与账号。</p></div></section>
+{H.card("账号列表", H.table(["用户名", "显示名", "角色", "邮箱", "手机", "最近登录", "状态", "操作"], table_rows))}
+{H.card("新增账号", add_form)}
+"""
+        return render(req, "users", "用户管理", body)
+
+    def _user_controls(req: Request, row: dict[str, Any]) -> str:
+        uid = int(row["id"])
+        is_admin = row.get("role") == "admin"
+        toggle = "设为普通用户" if is_admin else "设为管理员"
+        controls = (
+            f'<form method="post" action="/users/{uid}/role" class="inline-form">'
+            f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+            f'<input type="hidden" name="role" value="{"user" if is_admin else "admin"}">'
+            f'<button class="btn btn-small" type="submit">{toggle}</button></form>'
+            f'<form method="post" action="/users/{uid}/toggle" class="inline-form">'
+            f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+            f'<button class="btn btn-small" type="submit">{"启用" if row.get("disabled") else "禁用"}</button></form>'
+        )
+        if int(req.user["id"]) != uid:
+            controls += (
+                f'<form method="post" action="/users/{uid}/delete" class="inline-form" data-confirm="删除账号？">'
+                f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+                f'<button class="btn btn-small btn-danger" type="submit">删除</button></form>'
+            )
+        return controls
+
+    def user_add(req: Request) -> Response:
+        try:
+            site.auth.create_user(
+                username=req.param("username"),
+                password=req.param("password"),
+                role=req.param("role", default="user"),
+                display_name=req.param("display_name"),
+                email=req.param("email"),
+                phone=req.param("phone"),
+                must_change_password=True,
+            )
+        except Exception as exc:  # noqa: BLE001 - AuthError
+            return _error_page(req, "用户管理", str(exc), "/users")
+        return Response.redirect("/users?flash=" + quote("已添加用户；首次登录需修改密码"))
+
+    def user_toggle(req: Request, user_id: str) -> Response:
+        row = site.storage.get_user(int(user_id))
+        if row is None:
+            raise HTTPError(404, "用户不存在")
+        if int(user_id) == int(req.user["id"]):
+            return _error_page(req, "用户管理", "不能禁用当前登录的账号", "/users")
+        disabled = 0 if row.get("disabled") else 1
+        if disabled and row.get("role") == "admin" and site.storage.count_admins() <= 1:
+            return _error_page(req, "用户管理", "至少保留一个启用的管理员", "/users")
+        site.storage.update_user(int(user_id), disabled=disabled)
+        return Response.redirect("/users?flash=" + quote("已切换账号状态"))
+
+    def user_role(req: Request, user_id: str) -> Response:
+        role = req.param("role")
+        row = site.storage.get_user(int(user_id))
+        if row is None:
+            raise HTTPError(404, "用户不存在")
+        if role not in {"admin", "user"}:
+            raise HTTPError(400, "角色非法")
+        if role == "user" and row.get("role") == "admin" and site.storage.count_admins() <= 1:
+            return _error_page(req, "用户管理", "至少保留一个启用的管理员", "/users")
+        site.auth.set_role(int(user_id), role)
+        return Response.redirect("/users?flash=" + quote("已更新角色"))
+
+    def user_delete(req: Request, user_id: str) -> Response:
+        row = site.storage.get_user(int(user_id))
+        if row is None:
+            raise HTTPError(404, "用户不存在")
+        if int(user_id) == int(req.user["id"]):
+            return _error_page(req, "用户管理", "不能删除当前登录的账号", "/users")
+        if row.get("role") == "admin" and site.storage.count_admins() <= 1:
+            return _error_page(req, "用户管理", "至少保留一个启用的管理员", "/users")
+        site.storage.delete_user(int(user_id))
+        return Response.redirect("/users?flash=" + quote("已删除账号"))
+
+    def account_page(req: Request) -> Response:
+        user = req.user
+        profile = f"""
+<form method="post" action="/account/profile" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <div class="grid grid-3">
+    {H.field("显示名", "display_name", user.get("display_name"))}
+    {H.field("邮箱", "email", user.get("email"))}
+    {H.field("手机号", "phone", user.get("phone"))}
+  </div>
+  {H.submit("保存资料")}
+</form>"""
+        password = f"""
+<form method="post" action="/account/password" class="stack">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  {H.field("原密码", "old_password", "", kind="password", required=True)}
+  {H.field("新密码", "new_password", "", kind="password", required=True, hint="至少 8 位，需包含字母与数字")}
+  {H.field("再输一次新密码", "confirm", "", kind="password", required=True)}
+  {H.submit("修改密码")}
+</form>"""
+        must = ""
+        if user.get("must_change_password"):
+            must = '<div class="toast toast-error">当前是初始密码，请先修改密码。</div>'
+        body = f"""
+<section class="hero"><div><h1>账号</h1><p class="muted">用户名：{H.esc(user.get("username"))} · 角色：{H.esc(user.get("role"))} · 最近登录 {H.fmt_time(user.get("last_login_at"))}</p></div></section>
+{must}
+<section class="grid grid-2">{H.card("资料", profile)}{H.card("修改密码", password)}</section>
+"""
+        return render(req, "account", "账号", body)
+
+    def account_profile(req: Request) -> Response:
+        site.storage.update_user(
+            int(req.user["id"]),
+            display_name=req.param("display_name"),
+            email=req.param("email"),
+            phone=req.param("phone"),
+        )
+        return Response.redirect("/account?flash=" + quote("资料已保存"))
+
+    def account_password(req: Request) -> Response:
+        if req.param("new_password") != req.param("confirm"):
+            return _error_page(req, "账号", "两次输入的新密码不一致", "/account")
+        try:
+            site.auth.change_password(int(req.user["id"]), req.param("old_password"), req.param("new_password"))
+        except Exception as exc:  # noqa: BLE001 - AuthError
+            return _error_page(req, "账号", str(exc), "/account")
+        return Response.redirect("/account?flash=" + quote("密码已修改"))
+
+    def help_page(req: Request) -> Response:
+        body = f"""
+<section class="hero"><div><h1>使用说明</h1><p class="muted">这一页解释状态机、预警等级与系统边界，答辩时可直接演示。</p></div></section>
+<section class="grid grid-2">
+{H.card("五种状态", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(key)}</strong> {H.esc(text)}</li>" for key, text in STATE_LABELS.items())}</ul>')}
+{H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时超过 {seconds} 秒</li>" for (text, seconds) in (("轻提示", 60), ("警示", 120), ("紧急", 240)))}</ul><p class="muted small">阈值可在「阈值与通知」页修改。</p>')}
+</section>
+{H.card("判定逻辑", '''
+<ol class="plain">
+<li>检测火焰（自定义权重或颜色先验兜底）与人体（COCO 预训练模型），人体是否落在「作业区域」内。</li>
+<li>时间滤波去抖：火焰需在最近 1 秒窗口内占比 ≥60%，人体需在最近 2 秒窗口内占比 ≥50%。</li>
+<li>状态机：有人 = 正常监测；火焰 + 无人 = 离人计时；无人计时达到阈值 = 风险提醒并升级。</li>
+<li>只触发一次事件，按持续时间升级；人回来且画面健康 N 秒后自动关闭并记录结束原因。</li>
+</ol>''')}
+{H.card("系统边界（必须如实说明）", '''
+<ul class="plain">
+<li>视觉系统不能证明锅内已干烧，只提示「有火且作业区无人达到阈值」。</li>
+<li>没有合法标注数据，系统不报告准确率/召回率；报告中的指标只有功能测试与合成/回放序列结果。</li>
+<li>合成演示源（synthetic）是程序化生成的画面，用于演示状态机与页面流程，不是真实厨房数据。</li>
+<li>断流、黑屏、冻结、模型异常都显示「监测不可用」，不会被当成安全。</li>
+<li>画面与截图仅保存在本机 outputs 目录，不上传云端。</li>
+</ul>''')}
+</section>
+"""
+        return render(req, "help", "使用说明", body)
+
+    def _error_page(req: Request, title: str, message: str, back: str) -> Response:
+        body = f'<div class="toast toast-error">{H.esc(message)}</div><p>{H.link("返回", back)}</p>'
+        return render(req, title, title, body, status=400)
+
+    # ---------------------------------------------------------------------- API
+    def api_state(req: Request) -> Response:
+        status = site.service.status()
+        cameras = list(status["cameras"])
+        known = {str(item.get("camera_id")) for item in cameras}
+        for row in site.storage.list_cameras():
+            if str(row["id"]) in known:
+                continue
+            cameras.append(
+                {
+                    "camera_id": str(row["id"]),
+                    "name": row.get("name"),
+                    "running": False,
+                    "state": "init",
+                    "state_label": "未启动",
+                    "level": "none",
+                    "elapsed_seconds": 0.0,
+                    "flame": False,
+                    "person": False,
+                    "alert_active": False,
+                    "event_id": None,
+                    "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
+                }
+            )
+        active = site.storage.query("SELECT id, camera_id, started_at, current_level, peak_level FROM events WHERE ended_at IS NULL")
+        recent = site.storage.list_events(limit=5)
+        return Response.json(
+            {
+                "cameras": cameras,
+                "active_events": active,
+                "recent_events": [
+                    {
+                        "id": row["id"],
+                        "camera_id": row["camera_id"],
+                        "started_at": row["started_at"],
+                        "peak_level": row["peak_level"],
+                        "acked_at": row.get("acked_at"),
+                    }
+                    for row in recent
+                ],
+                "server_time": status["server_time"],
+            }
+        )
+
+    def api_frame(req: Request, camera_id: str) -> Response:
+        data = site.service.live_jpeg(str(camera_id))
+        if not data:
+            raise HTTPError(404, "暂无画面")
+        return Response.file(data, "image/jpeg")
+
+    def api_snapshot(req: Request, event_id: str) -> Response:
+        event = site.storage.get_event(int(event_id))
+        if event is None or not event.get("snapshot_path"):
+            raise HTTPError(404, "没有截图")
+        path = (site.service.snapshot_root / str(event["snapshot_path"])).resolve()
+        try:
+            path.relative_to(site.service.snapshot_root.resolve())
+        except ValueError:
+            raise HTTPError(403, "非法路径")
+        if not path.is_file():
+            raise HTTPError(404, "截图文件不存在")
+        return Response.file(path.read_bytes(), "image/jpeg")
+
+    def api_ack(req: Request) -> Response:
+        event_id = int(req.param("event_id", default="0") or 0)
+        if event_id <= 0:
+            raise HTTPError(400, "缺少记录编号")
+        updated = site.service.acknowledge(event_id, req.user["username"], req.param("note"))
+        return Response.json({"ok": True, "event": updated})
+
+    def export_events(req: Request) -> Response:
+        filters = _event_filters(req)
+        rows = site.storage.list_events(**filters, limit=5000)
+        header = ["编号", "摄像头", "开始时间", "结束时间", "触发时间", "最高等级", "持续(秒)", "确认人", "确认时间", "结束原因", "规则版本", "模型版本", "区域版本"]
+        data = []
+        for row in rows:
+            data.append(
+                [
+                    row["id"],
+                    row.get("camera_id"),
+                    row.get("started_at"),
+                    row.get("ended_at") or "",
+                    row.get("triggered_at") or "",
+                    row.get("peak_level"),
+                    round((datetime.fromisoformat(row["ended_at"]) - datetime.fromisoformat(row["started_at"])).total_seconds(), 1)
+                    if row.get("ended_at")
+                    else "",
+                    row.get("acked_by") or "",
+                    row.get("acked_at") or "",
+                    row.get("end_reason") or "",
+                    row.get("rule_version") or "",
+                    row.get("model_version") or "",
+                    row.get("zone_version") or "",
+                ]
+            )
+        return _csv_response(header, data, "stove_guard_events.csv")
+
+    def export_stats(req: Request) -> Response:
+        days = max(1, min(365, req.int_param("days", 7)))
+        bucket = req.param("bucket", default="day")
+        summary = site.storage.summarize_events(start=_local_midnight(days - 1), bucket=bucket if bucket in {"day", "week", "month"} else "day")
+        header = ["时间桶", "事件数", "轻提示", "警示", "紧急", "已确认", "确认率"]
+        data = [
+            [row["bucket"], row["events"], row["notice"], row["warning"], row["emergency"], row["acked"], row.get("ack_rate") or 0]
+            for row in summary["buckets"]
+        ]
+        return _csv_response(header, data, "stove_guard_stats.csv")
+
+    # ------------------------------------------------------------------- routes
+    router.add("GET", "/login", login_page, public=True)
+    router.add("POST", "/login", login_submit, public=True)
+    router.add("POST", "/logout", logout)
+    router.add("GET", "/", overview)
+    router.add("GET", "/help", help_page)
+    router.add("GET", "/events", events_page)
+    router.add("GET", "/models", models_page)
+    router.add("GET", r"/events/(?P<event_id>\d+)", event_detail)
+    router.add("POST", r"/events/(?P<event_id>\d+)/ack", event_ack)
+    router.add("GET", "/stats", stats_page)
+    router.add("GET", "/cameras", cameras_page, admin=True)
+    router.add("POST", "/cameras/add", camera_add, admin=True)
+    router.add("POST", r"/cameras/(?P<camera_id>\d+)/update", camera_update, admin=True)
+    router.add("POST", r"/cameras/(?P<camera_id>\d+)/toggle", camera_toggle, admin=True)
+    router.add("POST", r"/cameras/(?P<camera_id>\d+)/delete", camera_delete, admin=True)
+    router.add("POST", r"/cameras/(?P<camera_id>\d+)/test", camera_test, admin=True)
+    router.add("GET", "/settings", settings_page, admin=True)
+    router.add("POST", "/settings", settings_save, admin=True)
+    router.add("POST", "/settings/targets/add", target_add, admin=True)
+    router.add("POST", r"/settings/targets/(?P<target_id>\d+)/toggle", target_toggle, admin=True)
+    router.add("POST", r"/settings/targets/(?P<target_id>\d+)/delete", target_delete, admin=True)
+    router.add("POST", "/settings/test", settings_test, admin=True)
+    router.add("POST", "/settings/cleanup", settings_cleanup, admin=True)
+    router.add("GET", "/users", users_page, admin=True)
+    router.add("POST", "/users/add", user_add, admin=True)
+    router.add("POST", r"/users/(?P<user_id>\d+)/toggle", user_toggle, admin=True)
+    router.add("POST", r"/users/(?P<user_id>\d+)/role", user_role, admin=True)
+    router.add("POST", r"/users/(?P<user_id>\d+)/delete", user_delete, admin=True)
+    router.add("GET", "/account", account_page)
+    router.add("POST", "/account/profile", account_profile)
+    router.add("POST", "/account/password", account_password)
+    router.add("GET", "/api/state", api_state)
+    router.add("GET", r"/api/frame/(?P<camera_id>[0-9a-zA-Z_-]+)", api_frame)
+    router.add("GET", r"/api/snapshot/(?P<event_id>\d+)", api_snapshot)
+    router.add("POST", "/api/ack", api_ack)
+    router.add("GET", "/api/export/events.csv", export_events)
+    router.add("GET", "/api/export/stats.csv", export_stats)
+    return router
+
+
+_SETTING_LABELS = {
+    "notice_seconds": "轻提示时长（秒）",
+    "warning_seconds": "警示时长（秒）",
+    "emergency_seconds": "紧急时长（秒）",
+    "recovery_healthy_seconds": "故障恢复确认时长（秒）",
+    "flame_confidence": "火焰置信度阈值",
+    "person_confidence": "人体置信度阈值",
+    "sound_volume": "提示音音量（0-100）",
+    "repeat_seconds": "重复提醒间隔（秒）",
+    "quiet_minutes": "确认后静默（分钟）",
+    "retention_days": "截图与记录保留（天）",
+    "inference_fps": "推理帧率",
+    "preview_fps": "预览帧率",
+    "weights_path": "自定义权重路径",
+    "coco_model": "人体模型路径",
+    "device": "推理设备（cpu 或 0）",
+    "imgsz": "推理分辨率",
+    "flame_heuristic": "无火焰权重时用颜色先验兜底",
+    "rule_version": "规则版本",
+    "model_version": "模型版本",
+    "zone_version": "区域版本",
+}
+
+
+def _settings_order() -> tuple[str, ...]:
+    return (
+        "notice_seconds",
+        "warning_seconds",
+        "emergency_seconds",
+        "recovery_healthy_seconds",
+        "flame_confidence",
+        "person_confidence",
+        "inference_fps",
+        "preview_fps",
+        "sound_volume",
+        "repeat_seconds",
+        "quiet_minutes",
+        "retention_days",
+        "weights_path",
+        "coco_model",
+        "device",
+        "imgsz",
+        "flame_heuristic",
+        "rule_version",
+        "model_version",
+        "zone_version",
+    )
+
+
+def _mode_label(mode: str) -> str:
+    return {
+        "custom": "自定义权重",
+        "coco": "COCO 人体 + 火焰先验",
+        "heuristic": "纯颜色先验",
+        "none": "未加载",
+    }.get(mode, mode)

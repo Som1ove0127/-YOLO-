@@ -9,6 +9,8 @@ __pycache__/
 **/*.egg-info/
 
 # Local datasets and trained weights
+stove_guard/data/incoming/*
+!stove_guard/data/incoming/README.md
 stove_guard/data/raw/
 stove_guard/data/processed/
 stove_guard/models/pretrained/
@@ -16,6 +18,7 @@ stove_guard/models/runs/
 
 # Generated outputs and logs
 stove_guard/outputs/
+stove_guard/.pytest-tmp/
 *.log
 
 # Local secrets and editor state

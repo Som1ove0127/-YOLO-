@@ -1,0 +1,535 @@
+"""Flame and person detection for one camera frame.
+
+Two backends share one interface:
+
+* **custom weights** – a fine-tuned YOLOv8 model whose class ids are configured
+  via ``flame_class_ids`` / ``person_class_ids`` (the training script produces
+  exactly that layout);
+* **COCO fallback** – stock ``yolo11n`` for the ``person`` class plus a warm-colour
+  prior inside the stove zone for the flame.  The prior is explicitly a fallback:
+  it exists so the system can run end-to-end before a dedicated flame dataset is
+  trained, and the UI labels it as such.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from threading import Lock
+from typing import Any, Iterable, Sequence
+
+import numpy as np
+
+Point = tuple[float, float]
+
+
+def _clamp(value: float, low: float, high: float) -> float:
+    return low if value < low else high if value > high else value
+
+
+@dataclass(frozen=True)
+class Box:
+    """Axis-aligned box in pixel coordinates."""
+
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    confidence: float = 0.0
+    label: str = ""
+
+    @property
+    def width(self) -> float:
+        return max(0.0, self.x2 - self.x1)
+
+    @property
+    def height(self) -> float:
+        return max(0.0, self.y2 - self.y1)
+
+    @property
+    def area(self) -> float:
+        return self.width * self.height
+
+    @property
+    def foot_point(self) -> Point:
+        return ((self.x1 + self.x2) / 2.0, self.y2)
+
+    def as_list(self) -> list[float]:
+        return [round(self.x1, 1), round(self.y1, 1), round(self.x2, 1), round(self.y2, 1)]
+
+
+@dataclass(frozen=True)
+class Zone:
+    """Normalised polygon (0..1) drawn once per camera in the calibration page."""
+
+    points: tuple[Point, ...]
+    name: str = "zone"
+
+    @classmethod
+    def from_dict(cls, raw: Any, name: str = "zone") -> "Zone | None":
+        if not raw:
+            return None
+        if isinstance(raw, dict):
+            raw_points = raw.get("points") or []
+            name = str(raw.get("name") or name)
+        else:
+            raw_points = raw
+        points: list[Point] = []
+        for item in raw_points:
+            try:
+                x, y = float(item[0]), float(item[1])
+            except (TypeError, ValueError, IndexError):
+                return None
+            points.append((_clamp(x, 0.0, 1.0), _clamp(y, 0.0, 1.0)))
+        if len(points) < 3:
+            return None
+        return cls(tuple(points), name)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "points": [[round(x, 4), round(y, 4)] for x, y in self.points]}
+
+    def pixel_points(self, width: int, height: int) -> list[Point]:
+        return [(x * width, y * height) for x, y in self.points]
+
+    def contains(self, x: float, y: float) -> bool:
+        """Ray casting; points are normalised coordinates."""
+        inside = False
+        pts = self.points
+        n = len(pts)
+        j = n - 1
+        for i in range(n):
+            xi, yi = pts[i]
+            xj, yj = pts[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                inside = not inside
+            j = i
+        return inside
+
+    def contains_pixel(self, x: float, y: float, width: int, height: int) -> bool:
+        if width <= 0 or height <= 0:
+            return False
+        return self.contains(x / width, y / height)
+
+    def bounds_pixels(self, width: int, height: int) -> tuple[int, int, int, int]:
+        xs = [x * width for x, _ in self.points]
+        ys = [y * height for _, y in self.points]
+        return (
+            max(0, int(min(xs))),
+            max(0, int(min(ys))),
+            min(width, int(max(xs) + 0.999)),
+            min(height, int(max(ys) + 0.999)),
+        )
+
+    def overlap_ratio(self, box: Box, width: int, height: int) -> float:
+        """Share of the box area that falls inside the polygon (approximate grid)."""
+        if box.area <= 0 or width <= 0 or height <= 0:
+            return 0.0
+        steps = 6
+        hits = 0
+        for ix in range(steps):
+            for iy in range(steps):
+                px = box.x1 + box.width * (ix + 0.5) / steps
+                py = box.y1 + box.height * (iy + 0.5) / steps
+                if self.contains_pixel(px, py, width, height):
+                    hits += 1
+        return hits / float(steps * steps)
+
+    def is_valid(self) -> bool:
+        return len(self.points) >= 3 and len({p for p in self.points}) >= 3
+
+
+@dataclass(frozen=True)
+class FrameDetection:
+    """Detection result for a single frame, already mapped to the configured zones."""
+
+    ts: float
+    flame_present: bool = False
+    flame_confidence: float = 0.0
+    person_present: bool = False
+    person_confidence: float = 0.0
+    persons_in_work_zone: int = 0
+    # None means this backend cannot observe cookware. False is reserved for a
+    # backend that has an explicit cookware class and found no matching object.
+    pot_present: bool | None = None
+    pot_confidence: float = 0.0
+    boxes: tuple[Box, ...] = ()
+    source: str = "none"
+    frame_width: int = 0
+    frame_height: int = 0
+    error: str = ""
+
+    @property
+    def valid(self) -> bool:
+        return not self.error
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ts": round(self.ts, 3),
+            "flame_present": self.flame_present,
+            "flame_confidence": round(self.flame_confidence, 3),
+            "person_present": self.person_present,
+            "person_confidence": round(self.person_confidence, 3),
+            "persons_in_work_zone": self.persons_in_work_zone,
+            "pot_present": self.pot_present,
+            "pot_confidence": round(self.pot_confidence, 3),
+            "source": self.source,
+            "boxes": [b.as_list() for b in self.boxes],
+            "error": self.error,
+        }
+
+
+@dataclass
+class DetectorConfig:
+    """Model and zone configuration for one camera."""
+
+    weights: str | None = None
+    coco_model: str = "models/pretrained/yolo11n.pt"
+    conf: float = 0.35
+    flame_conf: float = 0.45
+    person_conf: float = 0.40
+    imgsz: int = 640
+    device: str = "cpu"
+    flame_class_ids: tuple[int, ...] = (1,)
+    person_class_ids: tuple[int, ...] = (0,)
+    pot_class_ids: tuple[int, ...] = (2,)
+    use_flame_heuristic: bool = True
+    heuristic_saturation: int = 110
+    heuristic_value: int = 150
+    heuristic_min_ratio: float = 0.02
+    threads: int = 2
+
+    def copy(self, **overrides: Any) -> "DetectorConfig":
+        data = {
+            "weights": self.weights,
+            "coco_model": self.coco_model,
+            "conf": self.conf,
+            "flame_conf": self.flame_conf,
+            "person_conf": self.person_conf,
+            "imgsz": self.imgsz,
+            "device": self.device,
+            "flame_class_ids": self.flame_class_ids,
+            "person_class_ids": self.person_class_ids,
+            "pot_class_ids": self.pot_class_ids,
+            "use_flame_heuristic": self.use_flame_heuristic,
+            "heuristic_saturation": self.heuristic_saturation,
+            "heuristic_value": self.heuristic_value,
+            "heuristic_min_ratio": self.heuristic_min_ratio,
+            "threads": self.threads,
+        }
+        data.update(overrides)
+        return DetectorConfig(**data)
+
+
+def warm_flame_ratio(frame: np.ndarray, saturation: int, value: int) -> float:
+    """Share of clearly warm, bright pixels (BGR input, HSV test)."""
+    if frame is None or frame.size == 0:
+        return 0.0
+    import cv2
+
+    if frame.ndim == 2:
+        frame = cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    hue, sat, val = cv2.split(hsv)
+    warm = ((hue <= 25) | (hue >= 335)) & (sat >= saturation) & (val >= value)
+    total = warm.size
+    return float(np.count_nonzero(warm)) / float(total) if total else 0.0
+
+
+class _YoloBackend:
+    """Thin wrapper around ultralytics so the heavy import stays lazy."""
+
+    def __init__(self, weights: str, imgsz: int, device: str, half: bool = False) -> None:
+        from ultralytics import YOLO  # imported here: ~2s and optional dependency
+
+        self._model = YOLO(weights)
+        self._imgsz = imgsz
+        self._device = device
+        self._half = half
+        names = self._model.names
+        self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
+
+    def class_name(self, index: int) -> str:
+        return self._names.get(int(index), str(index))
+
+    @property
+    def class_names(self) -> dict[int, str]:
+        return dict(self._names)
+
+    def predict(self, frame: np.ndarray, conf: float) -> list[tuple[int, float, tuple[float, float, float, float]]]:
+        result = self._model.predict(
+            source=frame,
+            imgsz=self._imgsz,
+            conf=conf,
+            device=self._device,
+            half=self._half,
+            verbose=False,
+        )[0]
+        rows: list[tuple[int, float, tuple[float, float, float, float]]] = []
+        boxes = getattr(result, "boxes", None)
+        if boxes is None:
+            return rows
+        for box in boxes:
+            cls_id = int(box.cls[0]) if hasattr(box, "cls") else -1
+            score = float(box.conf[0]) if hasattr(box, "conf") else 0.0
+            coords = box.xyxy[0].tolist() if hasattr(box, "xyxy") else [0, 0, 0, 0]
+            x1, y1, x2, y2 = (float(v) for v in coords)
+            rows.append((cls_id, score, (x1, y1, x2, y2)))
+        return rows
+
+
+class StoveDetector:
+    """Detect flame presence inside the stove zone and people inside the work zone."""
+
+    def __init__(
+        self,
+        config: DetectorConfig | None = None,
+        stove_zone: Zone | None = None,
+        work_zone: Zone | None = None,
+        backend: Any | None = None,
+        person_backend: Any | None = None,
+    ) -> None:
+        self.config = config or DetectorConfig()
+        self.stove_zone = stove_zone
+        self.work_zone = work_zone
+        self._backend = backend
+        self._person_backend = person_backend
+        self._lock = Lock()
+        self._loaded = backend is not None
+        self._load_error = ""
+        self._mode = "injected" if backend is not None else "unloaded"
+        self._call_count = 0
+        self._flame_hits = 0
+
+    # ------------------------------------------------------------------ loading
+    def load(self) -> bool:
+        with self._lock:
+            if self._loaded:
+                return True
+            self._loaded = True
+            weights = self.config.weights
+            if weights:
+                try:
+                    self._backend = _YoloBackend(weights, self.config.imgsz, self.config.device)
+                    self._mode = "custom"
+                    names = self._class_names(self._backend)
+                    if names and any(name.casefold() == "flame" for name in names.values()) and not any(
+                        name.casefold() == "person" for name in names.values()
+                    ):
+                        coco = Path(self.config.coco_model)
+                        if coco.exists():
+                            try:
+                                self._person_backend = _YoloBackend(str(coco), self.config.imgsz, self.config.device)
+                            except Exception as exc:  # noqa: BLE001 - preserve flame inference but surface missing person capability
+                                self._load_error = f"person_model_load_failed: {type(exc).__name__}: {exc}"
+                    return True
+                except Exception as exc:  # noqa: BLE001 - degrade, never crash the stream
+                    self._load_error = f"{type(exc).__name__}: {exc}"
+                    self._backend = None
+            coco = Path(self.config.coco_model)
+            if coco.exists():
+                try:
+                    self._backend = _YoloBackend(str(coco), self.config.imgsz, self.config.device)
+                    self._mode = "coco"
+                    return True
+                except Exception as exc:  # noqa: BLE001
+                    self._load_error = f"{type(exc).__name__}: {exc}"
+                    self._backend = None
+            self._mode = "heuristic"
+            return self._backend is not None
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    def status(self) -> dict[str, Any]:
+        return {
+            "mode": self._mode,
+            "loaded": self._loaded,
+            "error": self._load_error,
+            "weights": self.config.weights,
+            "coco_model": self.config.coco_model,
+            "person_backend_loaded": self._person_backend is not None,
+            "class_names": list(self._class_names(self._backend).values()) if self._backend is not None else [],
+            "frames": self._call_count,
+            "flame_hits": self._flame_hits,
+            "stove_zone": self.stove_zone.to_dict() if self.stove_zone else None,
+            "work_zone": self.work_zone.to_dict() if self.work_zone else None,
+        }
+
+    def set_zones(self, stove_zone: Zone | None, work_zone: Zone | None) -> None:
+        self.stove_zone = stove_zone
+        self.work_zone = work_zone
+
+    # ---------------------------------------------------------------- detection
+    def detect(self, frame: np.ndarray, ts: float) -> FrameDetection:
+        if frame is None or getattr(frame, "size", 0) == 0:
+            return FrameDetection(ts=ts, source=self._mode, error="empty_frame")
+        height, width = frame.shape[:2]
+        if not self._loaded:
+            self.load()
+
+        flame_present = False
+        flame_conf = 0.0
+        persons = 0
+        person_conf = 0.0
+        pot_present: bool | None = None
+        pot_conf = 0.0
+        boxes: list[Box] = []
+        error = ""
+
+        backend = self._backend
+        if backend is not None:
+            try:
+                rows = backend.predict(frame, min(self.config.conf, self.config.flame_conf))
+            except Exception as exc:  # noqa: BLE001 - a bad frame must not kill the thread
+                rows = []
+                error = f"inference_failed: {type(exc).__name__}: {exc}"
+            names = self._class_names(backend)
+            name_by_id = {int(key): value for key, value in names.items()}
+            if self._mode == "custom" and names:
+                flame_ids = {class_id for class_id, name in name_by_id.items() if name.casefold() in {"flame", "gas-stove-flame", "flame-under-pot"}}
+                person_ids = {class_id for class_id, name in name_by_id.items() if name.casefold() == "person"}
+            else:
+                person_ids = set(self.config.person_class_ids)
+                flame_ids = set(self.config.flame_class_ids) if self._mode == "custom" else set()
+            pot_ids = set(self.config.pot_class_ids) if self._mode == "custom" else set()
+            if pot_ids and self._backend_has_pot_class(backend, pot_ids):
+                pot_present = False
+            else:
+                # The configured id alone does not prove that a model contains
+                # a pot class. In particular COCO class id 2 is a bird.
+                pot_ids = set()
+            for cls_id, score, (x1, y1, x2, y2) in rows:
+                box = Box(x1, y1, x2, y2, score, name_by_id.get(cls_id, str(cls_id)))
+                boxes.append(box)
+                if cls_id in person_ids and score >= self.config.person_conf:
+                    if self._person_in_work_zone(box, width, height):
+                        persons += 1
+                        person_conf = max(person_conf, score)
+                if cls_id in flame_ids and score >= self.config.flame_conf:
+                    if self._flame_in_stove_zone(box, width, height):
+                        flame_present = True
+                        flame_conf = max(flame_conf, score)
+                if cls_id in pot_ids and score >= self.config.flame_conf:
+                    if self._flame_in_stove_zone(box, width, height):
+                        pot_present = True
+                        pot_conf = max(pot_conf, score)
+
+            if self._person_backend is not None:
+                try:
+                    person_rows = self._person_backend.predict(frame, self.config.person_conf)
+                except Exception as exc:  # noqa: BLE001 - missing person observation must not become a safe result
+                    person_rows = []
+                    error = f"person_inference_failed: {type(exc).__name__}: {exc}"
+                person_names = self._class_names(self._person_backend)
+                person_name_by_id = {int(key): value for key, value in person_names.items()}
+                for cls_id, score, (x1, y1, x2, y2) in person_rows:
+                    if person_name_by_id and person_name_by_id.get(cls_id, "").casefold() != "person":
+                        continue
+                    if not person_name_by_id and cls_id not in self.config.person_class_ids:
+                        continue
+                    box = Box(x1, y1, x2, y2, score, "person")
+                    boxes.append(box)
+                    if score >= self.config.person_conf and self._person_in_work_zone(box, width, height):
+                        persons += 1
+                        person_conf = max(person_conf, score)
+
+        if not flame_present and self.config.use_flame_heuristic and self._mode != "custom":
+            ratio, conf = self._heuristic_flame(frame, width, height)
+            if ratio >= self.config.heuristic_min_ratio:
+                flame_present = True
+                flame_conf = max(flame_conf, conf)
+
+        self._call_count += 1
+        if flame_present:
+            self._flame_hits += 1
+        return FrameDetection(
+            ts=ts,
+            flame_present=flame_present,
+            flame_confidence=round(flame_conf, 3),
+            person_present=persons > 0,
+            person_confidence=round(person_conf, 3),
+            persons_in_work_zone=persons,
+            pot_present=pot_present,
+            pot_confidence=round(pot_conf, 3),
+            boxes=tuple(boxes),
+            source=self._mode,
+            frame_width=width,
+            frame_height=height,
+            error=error,
+        )
+
+    @staticmethod
+    def _class_names(backend: Any) -> dict[int, str]:
+        names = getattr(backend, "class_names", None)
+        if callable(names):
+            names = names()
+        if isinstance(names, dict):
+            return {int(key): str(value) for key, value in names.items()}
+        return {}
+
+    @staticmethod
+    def _backend_has_pot_class(backend: Any, class_ids: set[int]) -> bool:
+        class_name = getattr(backend, "class_name", None)
+        if not callable(class_name):
+            return False
+        aliases = ("pot", "pan", "cookware", "锅", "煎锅", "炒锅")
+        for class_id in class_ids:
+            try:
+                label = str(class_name(class_id)).strip().casefold()
+            except Exception:  # noqa: BLE001 - unknown label means unknown capability
+                continue
+            if any(alias in label for alias in aliases):
+                return True
+        return False
+
+    # ----------------------------------------------------------------- helpers
+    def _person_in_work_zone(self, box: Box, width: int, height: int) -> bool:
+        zone = self.work_zone
+        if zone is None:
+            return True  # no calibration yet: count every person as attended
+        foot_x, foot_y = box.foot_point
+        if zone.contains_pixel(foot_x, foot_y, width, height):
+            return True
+        return zone.overlap_ratio(box, width, height) >= 0.35
+
+    def _flame_in_stove_zone(self, box: Box, width: int, height: int) -> bool:
+        zone = self.stove_zone
+        if zone is None:
+            return True
+        cx = (box.x1 + box.x2) / 2.0
+        cy = (box.y1 + box.y2) / 2.0
+        return zone.contains_pixel(cx, cy, width, height) or zone.overlap_ratio(box, width, height) >= 0.25
+
+    def _heuristic_flame(self, frame: np.ndarray, width: int, height: int) -> tuple[float, float]:
+        """Warm-pixel share inside the stove zone; returns (ratio, confidence)."""
+        region = frame
+        if self.stove_zone is not None:
+            x1, y1, x2, y2 = self.stove_zone.bounds_pixels(width, height)
+            if x2 - x1 < 4 or y2 - y1 < 4:
+                return 0.0, 0.0
+            region = frame[y1:y2, x1:x2]
+        ratio = warm_flame_ratio(region, self.config.heuristic_saturation, self.config.heuristic_value)
+        # 2 % warm pixels is already conspicuous on a kitchen stove; saturate at 10 %.
+        conf = float(_clamp(ratio / 0.10, 0.0, 1.0))
+        return ratio, round(0.4 + 0.6 * conf, 3)
+
+
+def zones_from_camera(row: dict[str, Any]) -> tuple[Zone | None, Zone | None]:
+    """Build zones from a storage camera row (``zone_stove`` / ``zone_work``)."""
+    return Zone.from_dict(row.get("zone_stove"), "stove"), Zone.from_dict(row.get("zone_work"), "work")
+
+
+def default_zones(width: int = 1280, height: int = 720) -> tuple[Zone, Zone]:
+    """Sensible starting zones for a front-facing kitchen camera (normalised)."""
+    stove = Zone(((0.20, 0.55), (0.80, 0.55), (0.86, 0.95), (0.14, 0.95)), "stove")
+    work = Zone(((0.05, 0.30), (0.95, 0.30), (0.98, 1.0), (0.02, 1.0)), "work")
+    return stove, work
+
+
+def box_rows(boxes: Iterable[Box]) -> list[list[float]]:
+    return [b.as_list() for b in boxes]
+
+
+def person_count(detections: Sequence[FrameDetection]) -> int:
+    return sum(1 for d in detections if d.person_present)

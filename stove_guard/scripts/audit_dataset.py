@@ -13,7 +13,7 @@ def main() -> int:
     parser.add_argument("--report", default=None, help="Optional JSON report output path")
     args = parser.parse_args()
 
-    report = audit_dataset(args.data, expected_names=["flame", "person"])
+    report = audit_dataset(args.data)
     output = json.dumps(report.to_dict(), ensure_ascii=False, indent=2)
     print(output)
     if args.report:

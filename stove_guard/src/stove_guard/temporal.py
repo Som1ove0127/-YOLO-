@@ -1,0 +1,238 @@
+"""Per-frame pipeline: health check → detection → temporal de-bouncing.
+
+The output :class:`Observation` is what the risk state machine consumes.  A frame
+that cannot be trusted (black, frozen, stale, model failure) becomes
+``valid=False`` with a fault kind; it must never be reported as "no flame".
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from .detector import Box, FrameDetection, StoveDetector
+from .filters import VoteWindow
+from .health import FrameHealthMonitor, HealthConfig
+from .sources import FramePacket
+
+
+@dataclass(frozen=True)
+class TemporalConfig:
+    flame_window: float = 1.0
+    flame_ratio: float = 0.60
+    person_window: float = 2.0
+    person_ratio: float = 0.50
+    min_samples: int = 3
+    max_frame_age: float = 5.0
+
+    def copy(self, **overrides: Any) -> "TemporalConfig":
+        data = {
+            "flame_window": self.flame_window,
+            "flame_ratio": self.flame_ratio,
+            "person_window": self.person_window,
+            "person_ratio": self.person_ratio,
+            "min_samples": self.min_samples,
+            "max_frame_age": self.max_frame_age,
+        }
+        data.update(overrides)
+        return TemporalConfig(**data)
+
+
+@dataclass(frozen=True)
+class Observation:
+    ts: float
+    valid: bool
+    flame: bool
+    person: bool
+    pot: bool | None = None
+    flame_confidence: float = 0.0
+    person_confidence: float = 0.0
+    pot_confidence: float = 0.0
+    flame_source: str = "none"
+    persons: int = 0
+    fault_kind: str = ""
+    fault_detail: str = ""
+    frame_age: float = 0.0
+    frame_width: int = 0
+    frame_height: int = 0
+    boxes: tuple[Box, ...] = ()
+    simulated: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ts": round(self.ts, 3),
+            "valid": self.valid,
+            "flame": self.flame,
+            "person": self.person,
+            "pot": self.pot,
+            "flame_confidence": round(self.flame_confidence, 3),
+            "person_confidence": round(self.person_confidence, 3),
+            "flame_source": self.flame_source,
+            "persons": self.persons,
+            "fault_kind": self.fault_kind,
+            "fault_detail": self.fault_detail,
+            "frame_age": round(self.frame_age, 3),
+            "simulated": self.simulated,
+        }
+
+
+class TemporalFilter:
+    """Turn raw packets into de-bounced, health-checked observations."""
+
+    def __init__(
+        self,
+        detector: StoveDetector | None = None,
+        config: TemporalConfig | None = None,
+        health_config: HealthConfig | None = None,
+    ) -> None:
+        self.detector = detector
+        self.config = config or TemporalConfig()
+        self.health = FrameHealthMonitor(health_config)
+        self._flame_vote = VoteWindow(self.config.flame_window, self.config.flame_ratio, self.config.min_samples)
+        self._person_vote = VoteWindow(self.config.person_window, self.config.person_ratio, self.config.min_samples)
+        self._trim = 0.04  # ignore the border band when measuring brightness
+
+    def reset(self) -> None:
+        self._flame_vote.reset()
+        self._person_vote.reset()
+        self.health.reset()
+
+    def _reset_votes(self) -> None:
+        """Drop pending votes but keep the health counters (freeze detection)."""
+        self._flame_vote.reset()
+        self._person_vote.reset()
+
+    def process(self, packet: FramePacket, now: float | None = None) -> Observation:
+        import time
+
+        now = time.time() if now is None else now
+        frame = packet.frame
+        if frame is None or getattr(frame, "size", 0) == 0:
+            self.reset()
+            return Observation(ts=now, valid=False, flame=False, person=False, fault_kind="empty_frame", fault_detail="未取到画面")
+
+        age = max(0.0, now - packet.ts)
+        height, width = frame.shape[:2]
+        if age > self.config.max_frame_age:
+            self.reset()
+            return Observation(
+                ts=now,
+                valid=False,
+                flame=False,
+                person=False,
+                fault_kind="stale_frame",
+                fault_detail=f"画面已过期 {age:.1f}s（可能是旧帧或断流）",
+                frame_age=age,
+                frame_width=width,
+                frame_height=height,
+            )
+
+        verdict = self.health.check(frame)
+        if not verdict.ok:
+            self.reset()
+            return Observation(
+                ts=now,
+                valid=False,
+                flame=False,
+                person=False,
+                fault_kind=verdict.kind,
+                fault_detail=verdict.detail,
+                frame_age=age,
+                frame_width=width,
+                frame_height=height,
+            )
+
+        simulated = packet.annotations is not None
+        if simulated:
+            ann = packet.annotations
+            raw = FrameDetection(
+                ts=now,
+                flame_present=bool(ann.flame),
+                flame_confidence=1.0 if ann.flame else 0.0,
+                person_present=bool(ann.person),
+                person_confidence=1.0 if ann.person else 0.0,
+                persons_in_work_zone=len(ann.person_boxes) if ann.person else 0,
+                pot_present=bool(ann.pot),
+                pot_confidence=1.0 if ann.pot else 0.0,
+                boxes=tuple(Box(*box, 1.0, "person") for box in ann.person_boxes),
+                source="synthetic",
+                frame_width=width,
+                frame_height=height,
+            )
+            flame_source = "simulated"
+        else:
+            if self.detector is None:
+                raw = FrameDetection(ts=now, source="none", error="detector_missing", frame_width=width, frame_height=height)
+            else:
+                raw = self.detector.detect(frame, now)
+            flame_source = raw.source
+
+        if not raw.valid:
+            self._reset_votes()
+            return Observation(
+                ts=now,
+                valid=False,
+                flame=False,
+                person=False,
+                fault_kind="model_unavailable" if raw.source in {"none", "heuristic"} else "inference_error",
+                fault_detail=raw.error or "检测模型不可用",
+                frame_age=age,
+                frame_width=width,
+                frame_height=height,
+                flame_source=flame_source,
+                simulated=simulated,
+            )
+
+        if self.detector is not None and not simulated and self.detector.mode == "heuristic":
+            # No person model at all: attendance cannot be judged, so监测不可用.
+            self.reset()
+            return Observation(
+                ts=now,
+                valid=False,
+                flame=False,
+                person=False,
+                fault_kind="person_detector_missing",
+                fault_detail="未加载人体检测权重，无法判定是否有人看火",
+                frame_age=age,
+                frame_width=width,
+                frame_height=height,
+                flame_source=flame_source,
+                simulated=simulated,
+            )
+
+        flame = self._flame_vote.update(raw.flame_present, now)
+        person = self._person_vote.update(raw.person_present, now)
+        return Observation(
+            ts=now,
+            valid=True,
+            flame=flame,
+            person=person,
+            pot=raw.pot_present,
+            flame_confidence=raw.flame_confidence if flame else 0.0,
+            person_confidence=raw.person_confidence if person else 0.0,
+            pot_confidence=raw.pot_confidence if raw.pot_present is True else 0.0,
+            flame_source=flame_source,
+            persons=raw.persons_in_work_zone,
+            frame_age=age,
+            frame_width=width,
+            frame_height=height,
+            boxes=raw.boxes,
+            simulated=simulated,
+        )
+
+def overlay(frame: np.ndarray, observation: Observation, stove_zone: Any = None, work_zone: Any = None) -> np.ndarray:
+    """Draw zones and detected boxes on a copy for the live preview page."""
+    import cv2
+
+    canvas = frame.copy()
+    height, width = canvas.shape[:2]
+    for zone, colour in ((stove_zone, (0, 140, 255)), (work_zone, (0, 220, 0))):
+        if zone is None:
+            continue
+        pts = np.array([(int(x * width), int(y * height)) for x, y in zone.points], dtype=np.int32)
+        cv2.polylines(canvas, [pts], True, colour, 2)
+    for box in observation.boxes:
+        cv2.rectangle(canvas, (int(box.x1), int(box.y1)), (int(box.x2), int(box.y2)), (0, 220, 0), 2)
+    return canvas

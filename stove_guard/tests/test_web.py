@@ -1,0 +1,379 @@
+"""端到端 HTTP 测试：真实启动 WSGI 服务，用 http.client 走登录、CSRF、导出与截图。"""
+
+import hashlib
+import http.client
+import json
+import threading
+import urllib.parse
+from pathlib import Path
+
+import pytest
+
+from stove_guard.auth import AuthService
+from stove_guard.notifier import Notifier
+from stove_guard.service import MonitorService
+from stove_guard.storage import Storage, utc_now
+from stove_guard.web import create_app
+from stove_guard.web import routes as web_routes
+from stove_guard.web.http import serve
+
+STOVE_ZONE = [[0.20, 0.55], [0.80, 0.55], [0.86, 0.95], [0.14, 0.95]]
+WORK_ZONE = [[0.05, 0.30], [0.95, 0.30], [0.98, 1.0], [0.02, 1.0]]
+
+
+class Result:
+    def __init__(self, status: int, headers: dict[str, str], body: bytes) -> None:
+        self.status = status
+        self.headers = headers
+        self.body = body
+
+    @property
+    def text(self) -> str:
+        return self.body.decode("utf-8", "replace")
+
+    def json(self) -> dict:
+        return json.loads(self.body.decode("utf-8"))
+
+
+class Client:
+    """Minimal cookie-aware HTTP client so redirects are visible to assertions."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+        self.cookie = ""
+
+    @property
+    def session_token(self) -> str:
+        prefix = "sg_session="
+        if not self.cookie.startswith(prefix):
+            return ""
+        return self.cookie[len(prefix):]
+
+    @property
+    def csrf(self) -> str:
+        return hashlib.sha256(self.session_token.encode()).hexdigest()[:24]
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        form: dict | None = None,
+        payload: dict | None = None,
+        headers: dict | None = None,
+    ) -> Result:
+        body = None
+        merged = dict(headers or {})
+        if form is not None:
+            body = urllib.parse.urlencode(form).encode()
+            merged["Content-Type"] = "application/x-www-form-urlencoded"
+        elif payload is not None:
+            body = json.dumps(payload).encode()
+            merged["Content-Type"] = "application/json"
+        if self.cookie:
+            merged["Cookie"] = self.cookie
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
+        try:
+            connection.request(method, path, body=body, headers=merged)
+            response = connection.getresponse()
+            data = response.read()
+            header_map = {key.lower(): value for key, value in response.getheaders()}
+            cookie = response.getheader("Set-Cookie")
+        finally:
+            connection.close()
+        if cookie and cookie.startswith("sg_session="):
+            self.cookie = cookie.split(";", 1)[0]
+        return Result(response.status, header_map, data)
+
+    def get(self, path: str, **kwargs) -> Result:
+        return self.request("GET", path, **kwargs)
+
+    def post(self, path: str, **kwargs) -> Result:
+        return self.request("POST", path, **kwargs)
+
+    def login(self, username: str, password: str) -> Result:
+        return self.post("/login", form={"username": username, "password": password})
+
+
+@pytest.fixture()
+def site(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    storage = Storage(tmp_path / "web.db")
+    auth = AuthService(storage)
+    auth.create_user(
+        username="admin",
+        password="Admin12345",
+        role="admin",
+        display_name="管理员",
+        must_change_password=False,
+    )
+    auth.create_user(
+        username="viewer",
+        password="Viewer12345",
+        role="user",
+        display_name="值班员",
+        must_change_password=False,
+    )
+    storage.add_camera(
+        name="厨房 1",
+        source="synthetic:6",
+        kitchen="一楼",
+        location="灶台正上方",
+        zone_stove=STOVE_ZONE,
+        zone_work=WORK_ZONE,
+    )
+    notifier = Notifier(storage, sound=False)
+    service = MonitorService(storage, notifier, root, sound=False)
+    app = create_app(storage=storage, service=service, notifier=notifier, auth=auth, root=root)
+    server = serve(app, "127.0.0.1", 0)
+    thread = threading.Thread(target=server.serve_forever, name="test-web", daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        yield {"client": Client(port), "storage": storage, "service": service, "root": root}
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+        storage.close()
+
+
+def _open_event(storage: Storage, camera_id: str = "1", level: str = "warning") -> int:
+    event_id = storage.open_event(
+        camera_id=camera_id,
+        started_at=utc_now(),
+        rule_version="rules-test",
+        model_version="sim-test",
+        zone_version="zones-test",
+    )
+    storage.mark_event_triggered(event_id, triggered_at=utc_now(), level=level, confidence=0.81)
+    return event_id
+
+
+def test_anonymous_requests_are_redirected_to_login(site):
+    client = site["client"]
+    page = client.get("/")
+    assert page.status == 303
+    assert page.headers["location"].startswith("/login")
+
+    api = client.get("/api/state")
+    assert api.status == 303, "未登录时 API 也不能泄露画面与状态"
+
+    css = client.get("/static/app.css")
+    assert css.status == 200
+    assert "text/css" in css.headers["content-type"]
+
+    health = client.get("/healthz")
+    assert health.status == 200
+    assert health.body.strip() == b"ok"
+
+
+def test_login_session_and_dashboard(site):
+    client = site["client"]
+    bad = client.login("admin", "wrong-password")
+    assert bad.status == 401
+    assert "用户名或密码错误" in bad.text
+
+    ok = client.login("admin", "Admin12345")
+    assert ok.status == 303
+    assert ok.headers["location"] == "/"
+    assert client.cookie.startswith("sg_session=")
+    assert "HttpOnly" in ok.headers.get("set-cookie", "")
+
+    dashboard = client.get("/")
+    assert dashboard.status == 200
+    assert "总览" in dashboard.text
+    assert "厨房 1" in dashboard.text
+
+    state = client.get("/api/state")
+    assert state.status == 200
+    body = state.json()
+    assert [camera["name"] for camera in body["cameras"]] == ["厨房 1"]
+    assert body["cameras"][0]["camera_id"] == "1"
+
+
+def test_post_without_csrf_is_rejected(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    blocked = client.post("/logout", form={})
+    assert blocked.status == 403
+    allowed = client.post("/logout", form={"csrf": client.csrf})
+    assert allowed.status == 303
+    assert client.get("/").status == 303
+
+
+def test_events_pages_and_ack_api(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    storage = site["storage"]
+    event_id = _open_event(storage)
+
+    listing = client.get("/events")
+    assert listing.status == 200
+    assert f"/events/{event_id}" in listing.text
+
+    detail = client.get(f"/events/{event_id}")
+    assert detail.status == 200
+    assert "rules-test" in detail.text
+    assert "sim-test" in detail.text
+
+    missing = client.get("/events/9999")
+    assert missing.status == 404
+
+    forged = client.post("/api/ack", payload={"event_id": event_id})
+    assert forged.status == 403, "JSON 接口同样必须校验 CSRF"
+
+    acked = client.post(
+        "/api/ack",
+        payload={"event_id": event_id, "note": "已回厨房"},
+        headers={"X-Csrf": client.csrf},
+    )
+    assert acked.status == 200
+    assert acked.json()["ok"] is True
+    stored = storage.get_event(event_id)
+    assert stored["acked_at"] is not None
+    assert stored["acked_by"] == "admin"
+    assert stored["quiet_until"] is not None
+
+
+def test_snapshot_and_live_frame_endpoints(site, tmp_path):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    storage = site["storage"]
+    service = site["service"]
+    event_id = _open_event(storage)
+
+    assert client.get(f"/api/snapshot/{event_id}").status == 404
+
+    relative = Path("2026") / "01" / "02" / "1_0001.jpg"
+    absolute = service.snapshot_root / relative
+    absolute.parent.mkdir(parents=True, exist_ok=True)
+    absolute.write_bytes(b"\xff\xd8stove\xff\xd9")
+    storage.execute("UPDATE events SET snapshot_path = ? WHERE id = ?", (relative.as_posix(), event_id))
+
+    image = client.get(f"/api/snapshot/{event_id}")
+    assert image.status == 200
+    assert image.headers["content-type"] == "image/jpeg"
+    assert image.body == b"\xff\xd8stove\xff\xd9"
+
+    storage.execute("UPDATE events SET snapshot_path = ? WHERE id = ?", ("../../etc/passwd", event_id))
+    assert client.get(f"/api/snapshot/{event_id}").status == 403
+
+    assert client.get("/api/frame/1").status == 404, "还没采到帧时应明确返回无画面"
+    assert client.get("/api/frame/9999").status == 404
+
+
+def test_csv_export_uses_bom_and_headers(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    _open_event(site["storage"])
+    export = client.get("/api/export/events.csv")
+    assert export.status == 200
+    assert "text/csv" in export.headers["content-type"]
+    assert export.body.startswith(b"\xef\xbb\xbf"), "Excel 打开中文 CSV 需要 BOM"
+    text = export.body.decode("utf-8-sig")
+    assert "编号" in text
+    assert "规则版本" in text
+    assert "rules-test" in text
+
+
+def test_all_pages_render_for_admin(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    _open_event(site["storage"])
+    for path in ("/", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
+        page = client.get(path)
+        assert page.status == 200, f"{path} 渲染失败"
+        assert "服务器内部错误" not in page.text
+    assert client.get("/api/state").status == 200
+
+
+def test_models_page_reports_missing_local_dataset_without_claiming_model_metrics(site, tmp_path, monkeypatch):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path / "no-project-data")
+
+    page = client.get("/models")
+
+    assert page.status == 200
+    assert "模型与数据" in page.text
+    assert "尚未在 data/raw 中发现" in page.text
+    assert "尚未发现可用的专用火焰权重" in page.text
+    assert "独立场景泛化结果" in page.text
+
+
+def test_models_page_reads_local_dataset_metadata_and_split_counts(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    dataset_root = site["root"] / "data" / "raw" / "gc_kitchen_annotation_v6_yolov8"
+    for split, image_name in (("train", "a.jpg"), ("valid", "b.jpg"), ("test", "c.jpg")):
+        image_dir = dataset_root / split / "images"
+        image_dir.mkdir(parents=True, exist_ok=True)
+        (image_dir / image_name).write_bytes(b"test image")
+    (dataset_root / "data.yaml").write_text(
+        "names: [flame-reflection, flame-under-pot, gas-stove-flame, no-flame]\n"
+        "roboflow:\n  license: CC BY 4.0\n  url: https://example.invalid/dataset\n",
+        encoding="utf-8",
+    )
+
+    page = client.get("/models")
+
+    assert page.status == 200
+    assert "本地数据已就位" in page.text
+    assert "CC BY 4.0" in page.text
+    assert "gas-stove-flame" in page.text
+    assert "train" in page.text and "valid" in page.text and "test" in page.text
+
+
+def test_models_page_reports_prepared_flame_dataset_from_manifest(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    prepared = site["root"] / "data" / "processed" / "gc_kitchen_stove_state_v2"
+    prepared.mkdir(parents=True)
+    (prepared / "data.yaml").write_text("names: [flame]\n", encoding="utf-8")
+    (prepared / "preparation_manifest.json").write_text(
+        '{"splits":{"train":{"images":{"images_included":15}},'
+        '"val":{"images":{"images_included":2}},"test":{"images":{"images_included":1}}}}',
+        encoding="utf-8",
+    )
+
+    page = client.get("/models")
+
+    assert page.status == 200
+    assert "训练准备集" in page.text
+    assert "train 15" in page.text and "val 2" in page.text and "test 1" in page.text
+    assert "不能作为独立场景泛化结果" in page.text
+
+
+def test_regular_user_cannot_open_admin_pages(site):
+    client = site["client"]
+    client.login("viewer", "Viewer12345")
+    assert client.get("/").status == 200
+    assert client.get("/cameras").status == 403
+    assert client.get("/users").status == 403
+    assert client.get("/settings").status == 403
+    assert client.get("/events").status == 200
+
+
+def test_settings_page_validates_threshold_chain(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    service = site["service"]
+
+    form = {
+        "csrf": client.csrf,
+        "notice_seconds": "30",
+        "warning_seconds": "60",
+        "emergency_seconds": "120",
+    }
+    saved = client.post("/settings", form=form)
+    assert saved.status == 303
+    assert service.thresholds().notice_seconds == 30
+    assert service.thresholds().emergency_seconds == 120
+
+    broken = dict(form, notice_seconds="600")
+    rejected = client.post("/settings", form=broken)
+    assert rejected.status == 400
+    assert "轻提示" in rejected.text
+    assert service.thresholds().notice_seconds == 30, "校验失败不得写入"

@@ -1,0 +1,4 @@
+subset,source_name,source_url,license,license_url,version,retrieved_at,converter,original_classes,class_map,review_status,reviewer,reviewed_at,notes
+train,self-captured-kitchen-2026,local,self-owned,,2026-12-28,,scripts/prepare_dataset.py,none,,pending,,,示例行，未采集，禁止训练
+val,self-captured-kitchen-2026,local,self-owned,,2026-12-28,,scripts/prepare_dataset.py,none,,pending,,,示例行，未采集，禁止训练
+test,self-captured-kitchen-2026,local,self-owned,,2026-12-28,,scripts/prepare_dataset.py,none,,pending,,,必须按视频分组且冻结后再填

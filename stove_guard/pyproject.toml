@@ -8,8 +8,14 @@ version = "0.1.0"
 description = "Local visual monitoring and unattended-flame warning graduation project"
 requires-python = ">=3.10"
 
+[project.scripts]
+stove-guard = "stove_guard.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+stove_guard = ["web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

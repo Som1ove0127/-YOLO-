@@ -1,0 +1,599 @@
+"""Runtime orchestration: one worker thread per enabled camera.
+
+Each worker loop is deliberately small and defensive: read → health/de-bounce →
+state machine → episode recorder → cache for the UI.  Any exception inside a
+worker is turned into an explicit ``fault`` observation, never into silence.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+import math
+import threading
+import time
+from typing import Any, Iterable
+
+import numpy as np
+
+from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
+from .evaluator import EpisodePolicy, EpisodeRecorder
+from .health import HealthConfig
+from .notifier import AlertPayload, Notifier
+from .sources import FrameSource, LatestFrame, source_from_spec
+from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
+from .storage import Storage
+from .temporal import Observation, TemporalConfig, TemporalFilter, overlay
+
+SETTING_DEFAULTS: dict[str, Any] = {
+    "notice_seconds": 60.0,
+    "warning_seconds": 120.0,
+    "emergency_seconds": 240.0,
+    "recovery_healthy_seconds": 3.0,
+    "flame_confidence": 0.45,
+    "person_confidence": 0.40,
+    "sound_volume": 60,
+    "repeat_seconds": 300.0,
+    "quiet_minutes": 10.0,
+    "retention_days": 30,
+    "inference_fps": 5.0,
+    "preview_fps": 5.0,
+    "weights_path": "",
+    "coco_model": "models/pretrained/yolo11n.pt",
+    "device": "cpu",
+    "imgsz": 640,
+    "flame_heuristic": True,
+    "rule_version": "rules-v1",
+    "model_version": "yolo11n-coco+heuristic-flame",
+    "zone_version": "zones-v1",
+}
+
+SETTING_LABELS = {
+    "notice_seconds": "轻提示时长（秒）",
+    "warning_seconds": "警示时长（秒）",
+    "emergency_seconds": "紧急时长（秒）",
+    "recovery_healthy_seconds": "故障恢复确认时长（秒）",
+    "flame_confidence": "火焰置信度阈值",
+    "person_confidence": "人体置信度阈值",
+    "sound_volume": "提示音音量（0-100）",
+    "repeat_seconds": "重复提醒间隔（秒）",
+    "quiet_minutes": "确认后静默时长（分钟）",
+    "retention_days": "截图保留天数",
+    "inference_fps": "推理帧率",
+    "preview_fps": "预览帧率",
+    "weights_path": "自定义权重路径（可选）",
+    "coco_model": "COCO 人体模型路径",
+    "device": "推理设备（cpu/0）",
+    "imgsz": "推理分辨率",
+    "flame_heuristic": "无火焰权重时启用颜色先验",
+    "rule_version": "规则版本号",
+    "model_version": "模型版本号",
+    "zone_version": "区域版本号",
+}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@dataclass
+class CameraRuntime:
+    camera_id: str
+    name: str
+    row: dict[str, Any]
+    source: FrameSource | None = None
+    detector: StoveDetector | None = None
+    temporal: TemporalFilter | None = None
+    machine: RiskStateMachine | None = None
+    recorder: EpisodeRecorder | None = None
+    thread: threading.Thread | None = None
+    stop: threading.Event = field(default_factory=threading.Event)
+    latest: dict[str, Any] = field(default_factory=dict)
+    preview: LatestFrame = field(default_factory=LatestFrame)
+    error: str = ""
+    started_at: float = 0.0
+    frames: int = 0
+    last_frame_ts: float = 0.0
+
+    def is_running(self) -> bool:
+        return self.thread is not None and self.thread.is_alive()
+
+
+class MonitorService:
+    """Owns camera workers, live preview, settings application and acknowledge."""
+
+    def __init__(
+        self,
+        storage: Storage,
+        notifier: Notifier,
+        root: Path | str,
+        clock: Any = time.time,
+        sound: bool = True,
+    ) -> None:
+        self.storage = storage
+        self.notifier = notifier
+        self.root = Path(root).resolve()
+        self.clock = clock
+        self.sound = sound
+        self.snapshot_root = self.root / "snapshots"
+        self.snapshot_root.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._runtimes: dict[str, CameraRuntime] = {}
+        self._stopped = False
+        self._settings = self.load_settings()
+        self._last_health_write: dict[str, float] = {}
+        self._last_retention = 0.0
+
+    # ----------------------------------------------------------------- settings
+    def load_settings(self) -> dict[str, Any]:
+        stored = self.storage.get_settings()
+        merged = dict(SETTING_DEFAULTS)
+        merged.update(stored)
+        return merged
+
+    @property
+    def settings(self) -> dict[str, Any]:
+        return dict(self._settings)
+
+    def thresholds(self) -> Thresholds:
+        s = self._settings
+        return Thresholds(
+            notice_seconds=float(s["notice_seconds"]),
+            warning_seconds=float(s["warning_seconds"]),
+            emergency_seconds=float(s["emergency_seconds"]),
+            recovery_healthy_seconds=float(s["recovery_healthy_seconds"]),
+        )
+
+    def update_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
+        validated = validate_settings(changes)
+        for key, value in validated.items():
+            self.storage.set_setting(key, value)
+        self._settings = self.load_settings()
+        with self._lock:
+            for runtime in self._runtimes.values():
+                if runtime.machine is not None:
+                    runtime.machine.thresholds = self.thresholds()
+                if runtime.detector is not None:
+                    runtime.detector.config = self._detector_config(runtime.row)
+        return self.settings
+
+    # ---------------------------------------------------------------- lifecycle
+    def start(self) -> None:
+        self._stopped = False
+        self.storage.close_orphan_events(reason="restart")
+        self.reload_cameras()
+
+    def stop(self) -> None:
+        self._stopped = True
+        with self._lock:
+            runtimes = list(self._runtimes.values())
+        for runtime in runtimes:
+            self._stop_runtime(runtime)
+        self.notifier.close()
+
+    def reload_cameras(self) -> None:
+        """Start/stop workers so the running set matches the enabled camera rows."""
+        rows = [row for row in self.storage.list_cameras() if row.get("enabled")]
+        wanted = {str(row["id"]): row for row in rows}
+        with self._lock:
+            for camera_id in list(self._runtimes):
+                if camera_id not in wanted:
+                    self._stop_runtime(self._runtimes[camera_id])
+                    self._runtimes.pop(camera_id, None)
+            for camera_id, row in wanted.items():
+                runtime = self._runtimes.get(camera_id)
+                if runtime is not None and runtime.is_running() and _same_source(runtime.row, row):
+                    runtime.row = row
+                    continue
+                if runtime is not None:
+                    self._stop_runtime(runtime)
+                self._runtimes[camera_id] = self._create_runtime(row)
+                self._start_runtime(self._runtimes[camera_id])
+
+    def _create_runtime(self, row: dict[str, Any]) -> CameraRuntime:
+        camera_id = str(row["id"])
+        name = str(row.get("name") or camera_id)
+        stove_zone, work_zone = zones_from_camera(row)
+        detector = StoveDetector(self._detector_config(row), stove_zone=stove_zone, work_zone=work_zone)
+        temporal = TemporalFilter(detector, self._temporal_config(), self._health_config())
+        machine = RiskStateMachine(self.thresholds())
+        policy = EpisodePolicy(
+            repeat_seconds=float(self._settings["repeat_seconds"]),
+            snapshot_dir=self.snapshot_root,
+            rule_version=str(self._settings["rule_version"]),
+            model_version=str(self._settings["model_version"]),
+            zone_version=str(self._settings["zone_version"]),
+        )
+        recorder = EpisodeRecorder(
+            self.storage,
+            camera_id,
+            name,
+            policy,
+            on_alert=lambda payload: self.notifier.dispatch(payload),
+            clock=self.clock,
+        )
+        runtime = CameraRuntime(camera_id=camera_id, name=name, row=row)
+        runtime.detector = detector
+        runtime.temporal = temporal
+        runtime.machine = machine
+        runtime.recorder = recorder
+        runtime.latest = {
+            "camera_id": camera_id,
+            "name": name,
+            "state": RiskState.INIT.value,
+            "state_label": "初始化",
+            "level": "none",
+            "elapsed_seconds": 0.0,
+            "reason": "等待首帧",
+            "updated_at": _now_iso(),
+            "running": False,
+        }
+        return runtime
+
+    def _start_runtime(self, runtime: CameraRuntime) -> None:
+        runtime.stop.clear()
+        runtime.thread = threading.Thread(
+            target=self._worker,
+            args=(runtime,),
+            name=f"camera-{runtime.camera_id}",
+            daemon=True,
+        )
+        runtime.started_at = self.clock()
+        runtime.thread.start()
+
+    def _stop_runtime(self, runtime: CameraRuntime) -> None:
+        runtime.stop.set()
+        if runtime.thread is not None:
+            runtime.thread.join(timeout=5.0)
+        if runtime.source is not None:
+            try:
+                runtime.source.close()
+            except Exception:  # noqa: BLE001
+                pass
+            runtime.source = None
+
+    # ------------------------------------------------------------------- worker
+    def _worker(self, runtime: CameraRuntime) -> None:
+        try:
+            source = source_from_spec(runtime.row.get("source") or "0")
+            source.open()
+            runtime.source = source
+        except Exception as exc:  # noqa: BLE001
+            runtime.error = f"{type(exc).__name__}: {exc}"
+            self._degrade(runtime, "source_unavailable", runtime.error)
+            return
+
+        fps = max(0.5, float(self._settings["inference_fps"]))
+        preview_fps = max(0.2, float(self._settings["preview_fps"]))
+        frame_interval = 1.0 / fps
+        preview_interval = 1.0 / preview_fps
+        last_preview = 0.0
+        last_ts = 0.0
+        consecutive_failures = 0
+
+        while not runtime.stop.is_set() and not self._stopped:
+            loop_start = time.time()
+            try:
+                packet = source.read()
+            except Exception as exc:  # noqa: BLE001 - source died
+                packet = None
+                runtime.error = f"{type(exc).__name__}: {exc}"
+            if packet is None:
+                consecutive_failures += 1
+                if consecutive_failures >= 3:
+                    self._on_fault(runtime, "no_frame", "连续 3 次读取画面失败（断流或文件结束）")
+                time.sleep(max(0.05, min(0.5, frame_interval)))
+                continue
+            consecutive_failures = 0
+            if runtime.source is None:
+                break
+            if runtime.temporal is None:
+                break
+
+            observation = runtime.temporal.process(packet, now=packet.ts)
+            ts = max(observation.ts, last_ts + 1e-3)
+            last_ts = ts
+            tick = Tick(
+                ts=ts,
+                flame=observation.flame,
+                person=observation.person,
+                healthy=observation.valid,
+                fault_kind=observation.fault_kind,
+                fault_detail=observation.fault_detail,
+                flame_confidence=observation.flame_confidence,
+            )
+            try:
+                result = runtime.machine.update(tick)  # type: ignore[union-attr]
+            except Exception as exc:  # noqa: BLE001 - never let the loop die
+                runtime.error = f"state_machine: {type(exc).__name__}: {exc}"
+                self._on_fault(runtime, "state_error", runtime.error)
+                time.sleep(0.1)
+                continue
+
+            jpeg = self._encode(packet.frame, observation, runtime)
+            if jpeg and time.time() - last_preview >= preview_interval:
+                runtime.preview.set(jpeg, packet.ts)
+                last_preview = time.time()
+            effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
+            runtime.latest = self._latest_state(runtime, result, observation, effects)
+            runtime.frames += 1
+            runtime.last_frame_ts = packet.ts
+            self._maybe_write_health(runtime, result, observation)
+
+            elapsed = time.time() - loop_start
+            time.sleep(max(0.01, frame_interval - elapsed))
+
+        if runtime.source is not None:
+            try:
+                runtime.source.close()
+            finally:
+                runtime.source = None
+
+    def _encode(self, frame: Any, observation: Observation, runtime: CameraRuntime) -> bytes:
+        import cv2
+
+        try:
+            canvas = overlay(frame, observation, runtime.detector.stove_zone if runtime.detector else None,
+                             runtime.detector.work_zone if runtime.detector else None)
+            canvas = self._burn_state(canvas, runtime.latest)
+            ok, buffer = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 78])
+            return buffer.tobytes() if ok else b""
+        except Exception:  # noqa: BLE001
+            return b""
+
+    @staticmethod
+    def _burn_state(frame: Any, latest: dict[str, Any]) -> Any:
+        import cv2
+
+        text = f"{latest.get('state_label', '')} {latest.get('level', '')}"
+        cv2.putText(frame, text, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
+        return frame
+
+    def _latest_state(
+        self,
+        runtime: CameraRuntime,
+        result: RiskResult,
+        observation: Observation,
+        effects: dict[str, Any],
+    ) -> dict[str, Any]:
+        state = dict(runtime.latest)
+        state.update(
+            {
+                "camera_id": runtime.camera_id,
+                "name": runtime.name,
+                "state": result.state.value,
+                "state_label": result.state_label,
+                "level": result.level.value,
+                "level_label": result.level_label,
+                "elapsed_seconds": round(result.elapsed_seconds, 1),
+                "reason": result.reason,
+                "fault_kind": result.fault_kind,
+                "fault_detail": result.fault_detail,
+                "flame": observation.flame,
+                "person": observation.person,
+                "pot": observation.pot,
+                "flame_confidence": round(observation.flame_confidence, 3),
+                "person_confidence": round(observation.person_confidence, 3),
+                "pot_confidence": round(observation.pot_confidence, 3),
+                "flame_source": observation.flame_source,
+                "simulated": observation.simulated,
+                "alert_active": result.alert_active,
+                "event_id": effects.get("event_id"),
+                "mode": runtime.detector.mode if runtime.detector else "none",
+                "updated_at": _now_iso(),
+                "running": True,
+            }
+        )
+        return state
+
+    def _maybe_write_health(self, runtime: CameraRuntime, result: RiskResult, observation: Observation) -> None:
+        last = self._last_health_write.get(runtime.camera_id, 0.0)
+        now = time.time()
+        if now - last < 15.0 and result.state is not RiskState.FAULT:
+            return
+        self._last_health_write[runtime.camera_id] = now
+        if observation.valid:
+            kind = result.state.value
+            detail = f"帧龄 {max(0.0, observation.frame_age):.2f}s"
+        else:
+            kind = f"fault:{result.fault_kind or 'unknown'}"
+            detail = result.fault_detail or "画面不可用"
+        if observation.simulated:
+            detail += "（模拟画面）"
+        try:
+            self.storage.record_health(runtime.camera_id, kind, detail)
+        except Exception:  # noqa: BLE001 - health logging must never kill a worker
+            pass
+
+    def _on_fault(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
+        if runtime.machine is not None:
+            try:
+                runtime.machine.update(Tick(ts=self.clock(), flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
+            except Exception:  # noqa: BLE001
+                pass
+        runtime.latest = {
+            **runtime.latest,
+            "state": RiskState.FAULT.value,
+            "state_label": "监测不可用",
+            "fault_kind": kind,
+            "fault_detail": detail,
+            "updated_at": _now_iso(),
+            "running": runtime.is_running(),
+        }
+        self.storage.record_health(runtime.camera_id, _now_iso(), False, "fault", 0.0, detail, simulated=False)
+
+    def _degrade(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
+        runtime.latest = {
+            **runtime.latest,
+            "state": RiskState.FAULT.value,
+            "state_label": "监测不可用",
+            "fault_kind": kind,
+            "fault_detail": detail,
+            "updated_at": _now_iso(),
+            "running": False,
+        }
+        self.storage.record_health(runtime.camera_id, _now_iso(), False, "fault", 0.0, detail)
+
+    # ---------------------------------------------------------------- detectors
+    def _detector_config(self, row: dict[str, Any]) -> DetectorConfig:
+        s = self._settings
+        weights = str(row.get("weights") or s.get("weights_path") or "").strip()
+        return DetectorConfig(
+            weights=weights or None,
+            coco_model=str(self.root / str(s["coco_model"])) if not Path(str(s["coco_model"])).is_absolute() else str(s["coco_model"]),
+            conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
+            flame_conf=float(s["flame_confidence"]),
+            person_conf=float(s["person_confidence"]),
+            imgsz=int(s["imgsz"]),
+            device=str(s["device"]),
+            use_flame_heuristic=bool(s["flame_heuristic"]),
+        )
+
+    def _temporal_config(self) -> TemporalConfig:
+        return TemporalConfig()
+
+    def _health_config(self) -> HealthConfig:
+        return HealthConfig()
+
+    # --------------------------------------------------------------------- APIs
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            runtimes = list(self._runtimes.values())
+        cameras = []
+        for runtime in runtimes:
+            cameras.append(
+                {
+                    **runtime.latest,
+                    "camera_id": runtime.camera_id,
+                    "name": runtime.name,
+                    "running": runtime.is_running(),
+                    "frames": runtime.frames,
+                    "preview_ts": runtime.preview.get()[1],
+                    "error": runtime.error,
+                    "source": runtime.row.get("source"),
+                    "kitchen": runtime.row.get("kitchen"),
+                    "location": runtime.row.get("location"),
+                    "detector": runtime.detector.status() if runtime.detector else {},
+                }
+            )
+        return {"cameras": cameras, "settings": self.settings, "server_time": _now_iso()}
+
+    def live_jpeg(self, camera_id: str) -> bytes:
+        with self._lock:
+            runtime = self._runtimes.get(camera_id)
+        if runtime is None:
+            return b""
+        return runtime.preview.get()[0]
+
+    def acknowledge(self, event_id: int, user: str, note: str = "", quiet_minutes: float | None = None) -> dict[str, Any] | None:
+        quiet = self._settings["quiet_minutes"] if quiet_minutes is None else quiet_minutes
+        for runtime in list(self._runtimes.values()):
+            if runtime.recorder is not None and runtime.recorder.event_id == event_id:
+                return runtime.recorder.acknowledge(event_id, user, note, float(quiet))
+        return self.storage.ack_event(
+            event_id,
+            user=user,
+            note=note,
+            quiet_seconds=int(float(quiet) * 60),
+        )
+
+    def test_source(self, spec: Any, timeout: float = 10.0) -> dict[str, Any]:
+        """Open a source and read one frame; used by the device management page."""
+        started = time.time()
+        try:
+            source = source_from_spec(spec)
+            source.open()
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "detail": f"{type(exc).__name__}: {exc}", "elapsed": round(time.time() - started, 2)}
+        try:
+            packet = source.read()
+            if packet is None:
+                return {"ok": False, "detail": "已连接但读不到画面", "elapsed": round(time.time() - started, 2)}
+            return {
+                "ok": True,
+                "detail": f"读到画面 {packet.width}x{packet.height}",
+                "width": packet.width,
+                "height": packet.height,
+                "elapsed": round(time.time() - started, 2),
+            }
+        finally:
+            try:
+                source.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def cleanup(self) -> dict[str, int]:
+        """Delete expired snapshots and purge old sessions; returns counts."""
+        days = int(self._settings["retention_days"])
+        cutoff = time.time() - days * 86400
+        removed = 0
+        for path in self.snapshot_root.rglob("*.jpg"):
+            try:
+                if path.stat().st_mtime < cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue
+        sessions = self.storage.purge_expired_sessions()
+        self._last_retention = time.time()
+        return {"snapshots_removed": removed, "sessions_removed": sessions}
+
+
+def _same_source(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    return (
+        str(old.get("source")) == str(new.get("source"))
+        and old.get("zone_stove") == new.get("zone_stove")
+        and old.get("zone_work") == new.get("zone_work")
+        and bool(old.get("enabled")) == bool(new.get("enabled"))
+    )
+
+
+def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
+    """Coerce and sanity-check settings submitted from the web form."""
+    out: dict[str, Any] = {}
+    numeric = {
+        "notice_seconds": (1.0, 86400.0),
+        "warning_seconds": (1.0, 86400.0),
+        "emergency_seconds": (1.0, 86400.0),
+        "recovery_healthy_seconds": (0.0, 600.0),
+        "flame_confidence": (0.0, 1.0),
+        "person_confidence": (0.0, 1.0),
+        "repeat_seconds": (30.0, 86400.0),
+        "quiet_minutes": (0.0, 1440.0),
+        "inference_fps": (0.5, 30.0),
+        "preview_fps": (0.2, 30.0),
+    }
+    for key, (low, high) in numeric.items():
+        if key not in changes:
+            continue
+        try:
+            value = float(changes[key])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{SETTING_LABELS.get(key, key)} 必须是数字") from exc
+        if not math.isfinite(value) or value < low or value > high:
+            raise ValueError(f"{SETTING_LABELS.get(key, key)} 超出范围 {low}–{high}")
+        out[key] = value
+    for key, (low, high) in {"sound_volume": (0, 100), "retention_days": (1, 3650), "imgsz": (160, 1920)}.items():
+        if key in changes:
+            try:
+                value = int(float(changes[key]))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{SETTING_LABELS.get(key, key)} 必须是整数") from exc
+            if value < low or value > high:
+                raise ValueError(f"{SETTING_LABELS.get(key, key)} 超出范围 {low}–{high}")
+            out[key] = value
+    for key in ("weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
+        if key in changes:
+            out[key] = str(changes[key]).strip()
+    if "flame_heuristic" in changes:
+        raw = changes["flame_heuristic"]
+        out["flame_heuristic"] = raw if isinstance(raw, bool) else str(raw).lower() in {"1", "true", "on", "yes"}
+    merged_notice = float(changes.get("notice_seconds", 0) or 0)
+    if merged_notice:
+        notice = float(out.get("notice_seconds", merged_notice))
+        warning = float(changes.get("warning_seconds", notice * 2) or notice * 2)
+        emergency = float(changes.get("emergency_seconds", warning * 2) or warning * 2)
+        if not 1 <= notice <= warning <= emergency:
+            raise ValueError("阈值必须满足 1 ≤ 轻提示 ≤ 警示 ≤ 紧急")
+    return out

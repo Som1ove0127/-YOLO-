@@ -9,6 +9,8 @@ from threading import Lock
 
 from .risk import RiskResult
 
+UNAVAILABLE_STATES = frozenset({"unknown", "fault", "init"})
+
 
 class EventLogger:
     """Append alert and camera-availability transitions without storing frames."""
@@ -27,7 +29,7 @@ class EventLogger:
     def record(self, result: RiskResult) -> None:
         """Record only noteworthy transitions to avoid one row per video frame."""
         events: list[tuple[str, str]] = []
-        available = result.state.value != "unknown"
+        available = str(result.state.value) not in UNAVAILABLE_STATES
         if self._camera_available is not None and available != self._camera_available:
             events.append(("camera_restored" if available else "camera_unavailable", ""))
         self._camera_available = available

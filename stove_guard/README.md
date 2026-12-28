@@ -1,16 +1,56 @@
 # stove_guard 子项目
 
-本目录包含毕业设计的 Python 项目骨架。仓库总览、安装步骤、运行检查方式和当前实现边界见上级目录的 `README.md`。
+毕业设计主体代码：本地运行的灶台离人预警原型（多用户 Web 控制台 + SQLite + 五态判定）。仓库总览、能力边界与文档索引见上级目录的 `README.md`。
 
-从本目录运行基础检查：
+## 先跑起来
+
+```powershell
+.\.venv\Scripts\python.exe -m stove_guard selftest          # 应输出 SELFTEST PASS：8/8
+.\.venv\Scripts\python.exe -m stove_guard demo --port 8080  # 合成演示，自动开浏览器
+```
+
+`demo` 会打印随机初始管理员口令。真实摄像头：`scripts\probe_camera.py` → `scripts\calibrate_zone.py` → `python -m stove_guard serve`。
+
+## 子命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `serve` | 启动 Web 服务（默认 `http://127.0.0.1:8080`），监测已登记并启用的摄像头 |
+| `demo` | 建合成摄像头 + 压缩阈值 + 起服务 + 开浏览器，用于演示 |
+| `simulate` | 终端跑合成序列并断言"离人报警→升级→恢复"，打印事件与投递统计 |
+| `selftest` | 8 项自检：建库、账号、密码拒绝、事件生命周期、状态机升级/恢复、模拟源出帧、事件策略构造 |
+| `init` | 只初始化数据库与管理员 |
+| `create-user` | 新建账号（`--role admin|user`） |
+
+## 常用检查
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\check_environment.py
-.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider --basetemp outputs\pytest-runs\local-check
+.\.venv\Scripts\python.exe -m compileall -q src scripts tests
 ```
 
-Once a local dataset has been prepared, validate it with `scripts\audit_dataset.py --data data\processed\data.yaml`.
+pytest 若报 `WinError 5`，先把 `TEMP`/`TMP` 指到可写目录（本机 `%TEMP%\pytest-of-shiboyu` ACL 有问题）。
 
-默认 YOLO 权重路径在 `configs/project.yaml` 中。权重文件不随 Git 提交，首次运行模型检查前需自行准备获准使用的权重，并确认其类别定义与当前任务相符。
+## 数据与模型现状
 
-实时监测触发预警时会发出一次本机提示音，并把预警触发、解除和摄像头可用性变化写入 `outputs/events.csv`。日志只记录状态与 UTC 时间，不保存视频帧或截图。该提示仅为软件原型提示，不是燃气灶安全联锁。
+- `data/raw/gc_kitchen_annotation_v6_yolov8/` 是原始 v6 数据。项目映射副本由 `scripts\prepare_gc_kitchen.py` 生成到 `data/processed/gc_kitchen_stove_state_v2/`，类别为 `flame`、`flame-reflection`、`no-flame`，映射记录在本地 `preparation_manifest.json`。
+- 转换后数据完整性审计已通过，按原来源划分有 5,010 张训练图、223 张验证图、113 张测试图。来源测试集存在近似图像跨划分风险，因此仅供探索性诊断，不能作为独立场景泛化结果。
+- 已完成关闭 AMP 的 10 轮初始基线，验证记录和权重 SHA-256 见 `docs/training_run_gc_kitchen_v6_baseline.md`。来源 train/valid 有近似图像泄漏风险，未评估来源 test，不能把该验证值当成独立泛化结果。
+- 数据集审计：`scripts\audit_dataset.py --data data\processed\gc_kitchen_stove_state_v2\data.yaml`。
+- 当前基线命令：`python scripts\train_model.py --data data\processed\gc_kitchen_stove_state_v2\data.yaml --base-model models\pretrained\yolo11n.pt --epochs 10 --imgsz 640 --batch 4 --device 0 --no-amp --name gc_kitchen_v6_baseline_10ep_noamp`。正式论文结论前仍需复核标注语义并准备按场次独立采集的测试集。
+- 数据许可、manifest、训练与评测口径见 `docs/数据与模型.md`。
+
+Web 控制台新增“模型与数据”页，展示本地数据集类别与实际划分图像数、训练准备集、摄像头后端及当前权重状态。该页刻意不把冒烟结果写成可用模型指标。
+
+桌面端列为后续阶段，实施顺序和复用边界见 `docs/desktop_app_plan.md`。目前没有安装 PySide6，也没有桌面客户端可执行文件。
+
+## 输出与隐私
+
+运行输出（`outputs/stove_guard.db`、`outputs/snapshots/`、日志）默认被 `.gitignore` 排除，只留本机。事件截图路径相对 `outputs/` 存储，`/api/snapshot/{id}` 会做防穿越校验。早期的 `outputs/events.csv` 日志入口仍保留，但新用法以数据库与 Web 为准。
+
+## 文档
+
+`docs/` 下按用途分：交付清单（先看这个）、需求追踪矩阵、架构与图（含 `docs/diagrams/` PNG）、安装与运行、演示脚本、测试报告、数据与模型、阶段报告、论文修订对照、数据集计划。
+
+现场演示兜底：`scripts\demo_backup.py --serve` 用预置的 14 条演示种子历史数据打开控制台（种子明确标注“不是实验数据”），命令见 `docs/演示脚本.md` 第 11 节。
