@@ -27,6 +27,7 @@ warning:
   person_vote_window_seconds: 2.0
   flame_vote_window_seconds: 1.0
   repeat_cooldown_seconds: 60
+  event_log: outputs/events.csv
 
 privacy:
   retain_video: false

@@ -11,6 +11,7 @@ import yaml
 from ultralytics import YOLO
 
 from stove_guard.camera import open_video_capture
+from stove_guard.event_log import EventLogger, sound_alert
 from stove_guard.inference import detections_from_result, names_by_id, resolve_class_ids
 from stove_guard.risk import RiskState, UnattendedFlameMonitor
 from stove_guard.scene import SceneAnalyzer, SceneObservation, StoveZone
@@ -71,6 +72,11 @@ def main() -> int:
         confidence_threshold=float(detection.get("confidence", 0.25)),
     )
     monitor = UnattendedFlameMonitor(float(warning.get("unattended_seconds", 60)))
+    event_log_value = warning.get("event_log", "outputs/events.csv")
+    event_log_path = Path(event_log_value)
+    if not event_log_path.is_absolute():
+        event_log_path = config_path.parent.parent / event_log_path
+    event_logger = EventLogger(event_log_path)
     class_filter = [class_ids["flame"], class_ids["person"]]
     window_name = "Stove Guard | q to quit"
     inference_failure_reported = False
@@ -109,6 +115,10 @@ def main() -> int:
                 observations if observations is not None else SceneObservation.unavailable(),
                 now,
             )
+            event_logger.record(result)
+            if result.alert_triggered:
+                sound_alert()
+                print(f"ALERT: unattended flame timeout reached. Event logged to {event_log_path}", file=sys.stderr)
             polygon = np.asarray(
                 [(int(x * width), int(y * height)) for x, y in zone.points],
                 dtype=np.int32,
