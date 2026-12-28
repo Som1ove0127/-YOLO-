@@ -10,7 +10,7 @@ Each annotated image uses YOLO detection labels. For temporal evaluation, each c
 
 ### Kitchen-scene flame annotations
 
-Two Roboflow Universe projects are closer to the target domain than general fire footage. `gc_kitchen_annotation` currently lists 2,006 images across six versions, with `gas-stove-flame`, `flame-under-pot`, `flame-reflection`, and `no-flame` classes. Its page reports CC BY 4.0. `Kitchen Safety` lists 840 images in its project overview and a version 2 containing 1,357 images, with flame, smoke, spill, burner, and safe classes. It also reports CC BY 4.0. Both pages have little dataset documentation, so treat them as candidates only until the exact version, image/label pairs, duplicate rate, class definitions, and license attribution are manually audited.
+Two Roboflow Universe projects are closer to the target domain than general fire footage. `gc_kitchen_annotation` lists `gas-stove-flame`, `flame-under-pot`, `flame-reflection`, and `no-flame` classes and reports CC BY 4.0. `Kitchen Safety` lists flame, smoke, spill, burner, and safe classes and also reports CC BY 4.0. Their public index snapshots disagree on image and version counts, and both pages have little dataset documentation. Treat them as candidates only until a specific version has been downloaded through an authorized route and its image/label pairs, duplicate rate, class definitions, and license attribution have been manually audited.
 
 Sources: <https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation> and <https://universe.roboflow.com/kitchensafety/kitchen-safety-w3pai>
 
