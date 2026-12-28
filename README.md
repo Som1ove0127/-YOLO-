@@ -8,6 +8,7 @@
 
 - 已建立 Python 项目骨架、基础配置和环境检查脚本。
 - 已实现检测框到灶台区域的场景判定，以及“持续见火且区域内无人”的独立时序预警逻辑。
+- 已加入灶台区域标定工具和本地实时监测原型入口。实时监测需要标定区域，并要求权重包含 `flame`、`person` 两类。
 - 当前配置目标类别为 `flame` 和 `person`。现有 COCO 预训练权重不含 `flame`，项目专用数据与微调仍待完成。
 - 摄像头实时管线、预警界面、事件存储和系统级评测仍在开发中。
 - 数据集候选来源、标注边界和安全采集原则见 `stove_guard/docs/dataset_plan.md`。
@@ -60,6 +61,13 @@ After preparing `data\processed\data.yaml` and its image/label folders, run the 
 ```powershell
 .\.venv\Scripts\python.exe scripts\check_model.py --image path\to\image.jpg
 .\.venv\Scripts\python.exe scripts\check_model.py --camera 0
+```
+
+固定好摄像头后，可先标定灶台和附近操作区域。完成自建模型训练后，再启动本地监测窗口。当前 COCO 权重不含 `flame`，监测入口会拒绝使用它作为最终模型。
+
+```powershell
+.\.venv\Scripts\python.exe scripts\calibrate_zone.py
+.\.venv\Scripts\python.exe scripts\run_monitor.py
 ```
 
 桌面 Qt 界面依赖为可选项，当前项目尚未实现完整界面：

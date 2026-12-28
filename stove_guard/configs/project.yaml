@@ -17,6 +17,11 @@ detection:
     - flame
     - person
 
+stove_zone:
+  # Calibrate with scripts/calibrate_zone.py after fixing the camera.
+  # Coordinates are normalized [x, y] points around the stove work area.
+  points: []
+
 warning:
   unattended_seconds: 60
   person_vote_window_seconds: 2.0
