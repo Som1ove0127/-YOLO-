@@ -1,0 +1,10 @@
+# Install a PyTorch build that matches the target machine before this file.
+ultralytics
+opencv-python
+numpy
+pandas
+matplotlib
+PyYAML
+Pillow
+onnxruntime
+pytest

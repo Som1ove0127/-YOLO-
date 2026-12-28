@@ -1,0 +1,25 @@
+# Python environments and caches
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+
+# Local datasets and trained weights
+stove_guard/data/raw/
+stove_guard/data/processed/
+stove_guard/models/pretrained/
+stove_guard/models/runs/
+
+# Generated outputs and logs
+stove_guard/outputs/
+*.log
+
+# Local secrets and editor state
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/

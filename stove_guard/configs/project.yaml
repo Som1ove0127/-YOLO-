@@ -1,0 +1,28 @@
+project:
+  name: stove_guard
+  title: 面向燃气灶干烧预防的离人用火风险预警系统
+  mode: local
+
+camera:
+  source: 0
+  width: 1280
+  height: 720
+  reconnect_seconds: 2
+
+detection:
+  model: models/pretrained/yolo11n.pt
+  confidence: 0.25
+  image_size: 640
+  classes:
+    - flame
+    - person
+
+warning:
+  unattended_seconds: 60
+  person_vote_window_seconds: 2.0
+  flame_vote_window_seconds: 1.0
+  repeat_cooldown_seconds: 60
+
+privacy:
+  retain_video: false
+  retain_event_snapshots: true

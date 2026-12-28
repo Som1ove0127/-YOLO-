@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+data/raw/
+data/processed/
+models/pretrained/
+models/runs/
+outputs/
+*.db
+*.sqlite3
+.env
+.idea/
+.vscode/
