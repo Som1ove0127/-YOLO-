@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 **/.pytest_cache/
 .ruff_cache/
+**/*.egg-info/
 
 # Local datasets and trained weights
 stove_guard/data/raw/

@@ -39,6 +39,7 @@ py -3.13 -m venv .venv
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -e .
 ```
 
 基础检查和测试：
@@ -46,6 +47,12 @@ py -3.13 -m venv .venv
 ```powershell
 .\.venv\Scripts\python.exe scripts\check_environment.py
 .\.venv\Scripts\python.exe -m pytest -q
+```
+
+After preparing `data\processed\data.yaml` and its image/label folders, run the dataset audit. It exits with an error until that local dataset exists.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\audit_dataset.py --data data\processed\data.yaml
 ```
 
 模型检查需要本地存在配置所指向的权重文件。可通过 `--image` 检查静态图片，或通过 `--camera` 检查摄像头：
