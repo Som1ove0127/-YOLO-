@@ -221,7 +221,29 @@
     reduced.addEventListener("change",sync);
   }
   animateNavigation();
-  document.querySelectorAll("video.kitchen-loop").forEach(setupKitchenPreview);
+  // An already running Python process can serve older HTML with the new
+  // versioned static files. Upgrade just its synthetic overview slots.
+  if (body.dataset.page === "overview") {
+    document.querySelectorAll('.camera-card[data-simulated="true"] .preview-shell').forEach(function (shell) {
+      var video = shell.querySelector("video.kitchen-loop");
+      if (!video) {
+        video = node("video","kitchen-loop");
+        video.dataset.clip = "/static/kitchen-loop.mp4";
+        video.muted = video.loop = video.playsInline = video.disablePictureInPicture = true;
+        video.preload = "none";
+        video.setAttribute("aria-hidden","true");
+        var control = node("button","preview-toggle","播放预览");
+        control.type = "button";
+        control.hidden = true;
+        var vapour = node("div","sim-vapour");
+        vapour.setAttribute("aria-hidden","true");
+        vapour.hidden = true;
+        vapour.append(node("i"),node("i"),node("i"),node("i"));
+        shell.prepend(video,control,vapour);
+      }
+      setupKitchenPreview(video);
+    });
+  }
 
   function firstDraw() {
     document.querySelectorAll(".metric-card,.camera-card").forEach(function (el, i) {
