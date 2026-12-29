@@ -1,0 +1,4161 @@
+{
+  "checked_at": "2026-12-29T15:45:59.047187+08:00",
+  "input_directory": "C:\\Users\\shiboyu\\AppData\\Local\\Temp\\sg-videos",
+  "method": "Contact sheets of 12 uniform frames per file, additional 30-frame sheets for five videos, visual checks of selected annotated frames. Not full real-time viewing. Six candidates each tested on 24 uniform frames using actual current default weights.",
+  "limitations": [
+    "No ground-truth annotations or accuracy metrics",
+    "No continuous calibrated event replay validation",
+    "No provenance or redistribution license verification",
+    "No audio inspection"
+  ],
+  "metadata": [
+    {
+      "file": "ankeny.mp4",
+      "fps": 29.97,
+      "frames": 2867,
+      "width": 854,
+      "height": 480,
+      "seconds": 95.66
+    },
+    {
+      "file": "btfd.mp4",
+      "fps": 29.97,
+      "frames": 1471,
+      "width": 542,
+      "height": 360,
+      "seconds": 49.08
+    },
+    {
+      "file": "drill_70s.mp4",
+      "fps": 30.00028791063254,
+      "frames": 2084,
+      "width": 640,
+      "height": 360,
+      "seconds": 69.47
+    },
+    {
+      "file": "fette-1080p.vp9.webm",
+      "fps": 25.0,
+      "frames": 3552,
+      "width": 1920,
+      "height": 1080,
+      "seconds": 142.08
+    },
+    {
+      "file": "fette-240p.vp9.webm",
+      "fps": 25.0,
+      "frames": 3552,
+      "width": 426,
+      "height": 240,
+      "seconds": 142.08
+    },
+    {
+      "file": "fette-480p.vp9.webm",
+      "fps": 25.0,
+      "frames": 3552,
+      "width": 854,
+      "height": 480,
+      "seconds": 142.08
+    },
+    {
+      "file": "grease.mp4",
+      "fps": 29.97,
+      "frames": 4747,
+      "width": 640,
+      "height": 360,
+      "seconds": 158.39
+    },
+    {
+      "file": "monitor_47s.mp4",
+      "fps": 30.000069938384282,
+      "frames": 8579,
+      "width": 1280,
+      "height": 720,
+      "seconds": 285.97
+    },
+    {
+      "file": "prevent.mp4",
+      "fps": 29.97,
+      "frames": 6685,
+      "width": 654,
+      "height": 360,
+      "seconds": 223.06
+    },
+    {
+      "file": "quiz_48s.mp4",
+      "fps": 25.0,
+      "frames": 7188,
+      "width": 1280,
+      "height": 720,
+      "seconds": 287.52
+    },
+    {
+      "file": "stove_crop_200_268.mp4",
+      "fps": 30.0,
+      "frames": 2040,
+      "width": 960,
+      "height": 540,
+      "seconds": 68.0
+    },
+    {
+      "file": "stove_crop_235_305.mp4",
+      "fps": 30.0,
+      "frames": 1529,
+      "width": 960,
+      "height": 540,
+      "seconds": 50.97
+    },
+    {
+      "file": "unattended.mp4",
+      "fps": 29.97,
+      "frames": 899,
+      "width": 854,
+      "height": 480,
+      "seconds": 30.0
+    },
+    {
+      "file": "vfd.mp4",
+      "fps": 59.94,
+      "frames": 7617,
+      "width": 854,
+      "height": 480,
+      "seconds": 127.08
+    },
+    {
+      "file": "vlp_56s.mp4",
+      "fps": 30.00001135675778,
+      "frames": 1651,
+      "width": 720,
+      "height": 1280,
+      "seconds": 55.03
+    },
+    {
+      "file": "water.mp4",
+      "fps": 59.94,
+      "frames": 5202,
+      "width": 854,
+      "height": 480,
+      "seconds": 86.79
+    }
+  ],
+  "inference": {
+    "drill_70s_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "62c2c05976db1daddbcdd183ccbc42268c973d8e84fdc995a2c2c601ba54ecc3",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 1,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 3359.3,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8815,
+              "xyxy": [
+                133.3,
+                41.9,
+                265.8,
+                356.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 91,
+          "seconds": 3.033,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.61,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8605,
+              "xyxy": [
+                28.3,
+                44.6,
+                214.9,
+                357.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 181,
+          "seconds": 6.033,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 35.13,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9337,
+              "xyxy": [
+                0.0,
+                22.7,
+                247.0,
+                356.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4313,
+              "xyxy": [
+                361.8,
+                299.0,
+                571.0,
+                358.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 272,
+          "seconds": 9.067,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.52,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.5166,
+              "xyxy": [
+                1.5,
+                136.6,
+                370.9,
+                347.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 362,
+          "seconds": 12.067,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.98,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.6627,
+              "xyxy": [
+                501.2,
+                289.3,
+                639.9,
+                360.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 453,
+          "seconds": 15.1,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.72,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.6063,
+              "xyxy": [
+                0.2,
+                245.6,
+                104.8,
+                357.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 543,
+          "seconds": 18.1,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.51,
+          "boxes": []
+        },
+        {
+          "frame": 634,
+          "seconds": 21.133,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.13,
+          "boxes": []
+        },
+        {
+          "frame": 725,
+          "seconds": 24.166,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.12,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9364,
+              "xyxy": [
+                24.8,
+                7.5,
+                236.7,
+                356.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 815,
+          "seconds": 27.166,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.9,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9198,
+              "xyxy": [
+                0.3,
+                31.7,
+                133.2,
+                357.1
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 906,
+          "seconds": 30.2,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.58,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.923,
+              "xyxy": [
+                0.0,
+                9.7,
+                218.1,
+                357.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 996,
+          "seconds": 33.2,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.59,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9086,
+              "xyxy": [
+                119.4,
+                38.2,
+                317.4,
+                355.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1087,
+          "seconds": 36.233,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.38,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9203,
+              "xyxy": [
+                0.8,
+                82.2,
+                176.5,
+                356.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1177,
+          "seconds": 39.233,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.94,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9073,
+              "xyxy": [
+                0.2,
+                93.0,
+                245.0,
+                355.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1268,
+          "seconds": 42.266,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.84,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.931,
+              "xyxy": [
+                0.3,
+                28.5,
+                219.7,
+                356.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1358,
+          "seconds": 45.266,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.25,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8899,
+              "xyxy": [
+                1.8,
+                62.4,
+                420.8,
+                356.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1449,
+          "seconds": 48.3,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.83,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9286,
+              "xyxy": [
+                60.9,
+                53.3,
+                220.5,
+                356.9
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4068,
+              "xyxy": [
+                491.0,
+                272.7,
+                578.7,
+                326.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1540,
+          "seconds": 51.333,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.17,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9441,
+              "xyxy": [
+                90.7,
+                55.6,
+                288.8,
+                356.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1630,
+          "seconds": 54.333,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.95,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9286,
+              "xyxy": [
+                0.3,
+                44.1,
+                202.1,
+                357.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1721,
+          "seconds": 57.366,
+          "valid": true,
+          "error": "",
+          "flame": true,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.63,
+          "boxes": [
+            {
+              "label": "flame",
+              "confidence": 0.4526,
+              "xyxy": [
+                198.0,
+                273.2,
+                300.4,
+                344.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1811,
+          "seconds": 60.366,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.13,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.4916,
+              "xyxy": [
+                229.8,
+                114.4,
+                505.4,
+                260.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1902,
+          "seconds": 63.399,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.37,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9447,
+              "xyxy": [
+                277.7,
+                1.8,
+                529.5,
+                356.4
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4703,
+              "xyxy": [
+                448.5,
+                0.5,
+                640.0,
+                52.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1992,
+          "seconds": 66.399,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.18,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9439,
+              "xyxy": [
+                267.8,
+                2.3,
+                520.4,
+                355.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2083,
+          "seconds": 69.433,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.76,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9422,
+              "xyxy": [
+                270.9,
+                8.6,
+                515.3,
+                355.8
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4418,
+              "xyxy": [
+                418.4,
+                14.8,
+                640.0,
+                68.5
+              ]
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 1,
+        "person_positive_samples": 19,
+        "pot_positive_samples": 6
+      }
+    },
+    "fette-1080p.vp9_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "64f023f13186fca6bd97524db1e9eb920e93a9c936ab7e1b3e4849da5e46d799",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 0,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 3043.43,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8974,
+              "xyxy": [
+                1064.2,
+                3.6,
+                1918.5,
+                843.5
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.8207,
+              "xyxy": [
+                1.5,
+                13.1,
+                413.3,
+                448.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 154,
+          "seconds": 6.16,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.38,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.5908,
+              "xyxy": [
+                1528.1,
+                5.4,
+                1919.0,
+                275.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 309,
+          "seconds": 12.36,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.37,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.6938,
+              "xyxy": [
+                1216.0,
+                22.7,
+                1918.3,
+                832.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 463,
+          "seconds": 18.52,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.37,
+          "boxes": []
+        },
+        {
+          "frame": 618,
+          "seconds": 24.72,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.99,
+          "boxes": []
+        },
+        {
+          "frame": 772,
+          "seconds": 30.88,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.72,
+          "boxes": []
+        },
+        {
+          "frame": 926,
+          "seconds": 37.04,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.66,
+          "boxes": []
+        },
+        {
+          "frame": 1081,
+          "seconds": 43.24,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.93,
+          "boxes": []
+        },
+        {
+          "frame": 1235,
+          "seconds": 49.4,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.95,
+          "boxes": []
+        },
+        {
+          "frame": 1390,
+          "seconds": 55.6,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.97,
+          "boxes": []
+        },
+        {
+          "frame": 1544,
+          "seconds": 61.76,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.78,
+          "boxes": []
+        },
+        {
+          "frame": 1698,
+          "seconds": 67.92,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.52,
+          "boxes": []
+        },
+        {
+          "frame": 1853,
+          "seconds": 74.12,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.34,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.6914,
+              "xyxy": [
+                448.6,
+                6.6,
+                1599.2,
+                748.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2007,
+          "seconds": 80.28,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.99,
+          "boxes": []
+        },
+        {
+          "frame": 2161,
+          "seconds": 86.44,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.71,
+          "boxes": []
+        },
+        {
+          "frame": 2316,
+          "seconds": 92.64,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.07,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8811,
+              "xyxy": [
+                1312.0,
+                7.1,
+                1918.1,
+                1068.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2470,
+          "seconds": 98.8,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.75,
+          "boxes": [
+            {
+              "label": "flame-reflection",
+              "confidence": 0.4039,
+              "xyxy": [
+                1128.0,
+                850.2,
+                1307.2,
+                944.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2625,
+          "seconds": 105.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.72,
+          "boxes": []
+        },
+        {
+          "frame": 2779,
+          "seconds": 111.16,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.95,
+          "boxes": []
+        },
+        {
+          "frame": 2933,
+          "seconds": 117.32,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.58,
+          "boxes": []
+        },
+        {
+          "frame": 3088,
+          "seconds": 123.52,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.7,
+          "boxes": []
+        },
+        {
+          "frame": 3242,
+          "seconds": 129.68,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.78,
+          "boxes": []
+        },
+        {
+          "frame": 3397,
+          "seconds": 135.88,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.17,
+          "boxes": []
+        },
+        {
+          "frame": 3551,
+          "seconds": 142.04,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.81,
+          "boxes": []
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 0,
+        "person_positive_samples": 5,
+        "pot_positive_samples": 0
+      }
+    },
+    "monitor_47s_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "ccbda7a04d0a6663c45bd1c60273031b9cda77aec66e02af9026a63b5871350d",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 0,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 4623.67,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9106,
+              "xyxy": [
+                48.3,
+                373.9,
+                278.9,
+                715.4
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8398,
+              "xyxy": [
+                1091.2,
+                589.6,
+                1279.9,
+                720.0
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.7526,
+              "xyxy": [
+                1062.2,
+                404.2,
+                1187.1,
+                497.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 373,
+          "seconds": 12.433,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.01,
+          "boxes": []
+        },
+        {
+          "frame": 746,
+          "seconds": 24.867,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.48,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.765,
+              "xyxy": [
+                53.8,
+                372.0,
+                278.5,
+                717.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1119,
+          "seconds": 37.3,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.27,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9135,
+              "xyxy": [
+                55.0,
+                374.7,
+                288.0,
+                718.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1492,
+          "seconds": 49.733,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.88,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8417,
+              "xyxy": [
+                399.8,
+                155.3,
+                699.6,
+                681.0
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.7961,
+              "xyxy": [
+                56.4,
+                370.3,
+                267.4,
+                714.7
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.6074,
+              "xyxy": [
+                241.5,
+                114.2,
+                439.1,
+                420.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8315,
+              "xyxy": [
+                1094.7,
+                593.1,
+                1279.9,
+                720.0
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8035,
+              "xyxy": [
+                1062.6,
+                404.4,
+                1181.4,
+                495.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1865,
+          "seconds": 62.167,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.22,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.7139,
+              "xyxy": [
+                58.9,
+                373.5,
+                276.5,
+                704.4
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.853,
+              "xyxy": [
+                1094.4,
+                595.4,
+                1279.9,
+                720.0
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.7501,
+              "xyxy": [
+                1063.1,
+                405.9,
+                1180.8,
+                495.9
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3968,
+              "xyxy": [
+                791.7,
+                348.6,
+                1044.4,
+                592.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3799,
+              "xyxy": [
+                927.2,
+                566.6,
+                1078.2,
+                668.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2238,
+          "seconds": 74.6,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.02,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8564,
+              "xyxy": [
+                47.8,
+                373.0,
+                260.7,
+                716.0
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.8355,
+              "xyxy": [
+                237.6,
+                120.4,
+                477.1,
+                439.4
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8714,
+              "xyxy": [
+                1062.7,
+                412.4,
+                1181.7,
+                495.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8525,
+              "xyxy": [
+                1093.8,
+                597.1,
+                1280.0,
+                720.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2611,
+          "seconds": 87.033,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.07,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8315,
+              "xyxy": [
+                48.0,
+                372.7,
+                269.2,
+                716.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.8183,
+              "xyxy": [
+                1063.4,
+                405.1,
+                1180.6,
+                496.9
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.6101,
+              "xyxy": [
+                1100.3,
+                595.3,
+                1280.0,
+                719.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2984,
+          "seconds": 99.466,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.15,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8468,
+              "xyxy": [
+                45.4,
+                371.3,
+                259.7,
+                714.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3357,
+          "seconds": 111.9,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.03,
+          "boxes": [
+            {
+              "label": "flame-reflection",
+              "confidence": 0.3895,
+              "xyxy": [
+                906.4,
+                217.5,
+                1248.5,
+                384.9
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.8852,
+              "xyxy": [
+                50.4,
+                376.8,
+                277.3,
+                714.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.7686,
+              "xyxy": [
+                1093.7,
+                593.4,
+                1280.0,
+                720.0
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4637,
+              "xyxy": [
+                1063.3,
+                406.3,
+                1180.9,
+                493.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.358,
+              "xyxy": [
+                924.6,
+                566.0,
+                1072.3,
+                668.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3730,
+          "seconds": 124.333,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.74,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8338,
+              "xyxy": [
+                37.7,
+                373.8,
+                288.4,
+                710.4
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.7551,
+              "xyxy": [
+                316.7,
+                246.5,
+                815.2,
+                715.7
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.5673,
+              "xyxy": [
+                725.3,
+                337.5,
+                1272.8,
+                714.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4103,
+          "seconds": 136.766,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.81,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8548,
+              "xyxy": [
+                26.6,
+                373.6,
+                277.0,
+                716.8
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.7001,
+              "xyxy": [
+                325.7,
+                141.7,
+                519.2,
+                439.3
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.689,
+              "xyxy": [
+                702.9,
+                267.0,
+                1173.4,
+                712.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4475,
+          "seconds": 149.166,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.42,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8168,
+              "xyxy": [
+                50.6,
+                374.6,
+                260.1,
+                717.2
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.701,
+              "xyxy": [
+                860.1,
+                451.0,
+                1147.4,
+                715.9
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.492,
+              "xyxy": [
+                661.1,
+                350.4,
+                932.6,
+                715.3
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.4257,
+              "xyxy": [
+                358.2,
+                139.2,
+                544.9,
+                487.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4848,
+          "seconds": 161.6,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.03,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9218,
+              "xyxy": [
+                46.8,
+                373.3,
+                277.4,
+                714.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5221,
+          "seconds": 174.033,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.26,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8613,
+              "xyxy": [
+                45.0,
+                371.8,
+                262.9,
+                716.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5594,
+          "seconds": 186.466,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.45,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.935,
+              "xyxy": [
+                482.7,
+                242.5,
+                806.2,
+                719.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5967,
+          "seconds": 198.9,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.98,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9477,
+              "xyxy": [
+                477.9,
+                242.7,
+                800.0,
+                719.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6340,
+          "seconds": 211.333,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.26,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.937,
+              "xyxy": [
+                487.3,
+                242.4,
+                801.2,
+                719.1
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6713,
+          "seconds": 223.766,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.46,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9418,
+              "xyxy": [
+                94.5,
+                320.9,
+                382.9,
+                718.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 7086,
+          "seconds": 236.199,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.7,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9197,
+              "xyxy": [
+                64.0,
+                320.0,
+                363.4,
+                718.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 7459,
+          "seconds": 248.633,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.56,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9133,
+              "xyxy": [
+                99.4,
+                321.6,
+                367.3,
+                715.4
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.4422,
+              "xyxy": [
+                1.2,
+                4.9,
+                593.7,
+                713.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 7832,
+          "seconds": 261.066,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.85,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9293,
+              "xyxy": [
+                102.7,
+                319.6,
+                381.5,
+                715.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 8205,
+          "seconds": 273.499,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.44,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9362,
+              "xyxy": [
+                104.9,
+                317.6,
+                374.4,
+                717.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 8578,
+          "seconds": 285.933,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.27,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.5672,
+              "xyxy": [
+                281.2,
+                384.5,
+                330.2,
+                516.6
+              ]
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 0,
+        "person_positive_samples": 23,
+        "pot_positive_samples": 6
+      }
+    },
+    "quiz_48s_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "f19da5ab32bc4c03d8802dca53663db4fcc0500943e25ed565b58d035267912b",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 0,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 3553.46,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8507,
+              "xyxy": [
+                529.3,
+                237.5,
+                733.0,
+                714.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 312,
+          "seconds": 12.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 46.73,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8715,
+              "xyxy": [
+                3.7,
+                3.7,
+                617.8,
+                711.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4643,
+              "xyxy": [
+                483.3,
+                469.8,
+                1110.7,
+                650.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 625,
+          "seconds": 25.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 43.57,
+          "boxes": []
+        },
+        {
+          "frame": 937,
+          "seconds": 37.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 43.66,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.7262,
+              "xyxy": [
+                216.0,
+                145.9,
+                436.5,
+                713.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1250,
+          "seconds": 50.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 42.28,
+          "boxes": []
+        },
+        {
+          "frame": 1562,
+          "seconds": 62.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 43.95,
+          "boxes": []
+        },
+        {
+          "frame": 1875,
+          "seconds": 75.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 45.54,
+          "boxes": []
+        },
+        {
+          "frame": 2187,
+          "seconds": 87.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 41.41,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8452,
+              "xyxy": [
+                337.0,
+                1.5,
+                1279.7,
+                569.1
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2500,
+          "seconds": 100.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 43.72,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.7005,
+              "xyxy": [
+                220.7,
+                110.2,
+                926.3,
+                712.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2812,
+          "seconds": 112.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 35.01,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9403,
+              "xyxy": [
+                307.9,
+                21.2,
+                887.2,
+                717.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3125,
+          "seconds": 125.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 38.3,
+          "boxes": []
+        },
+        {
+          "frame": 3437,
+          "seconds": 137.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 41.17,
+          "boxes": []
+        },
+        {
+          "frame": 3750,
+          "seconds": 150.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 43.24,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.4014,
+              "xyxy": [
+                286.7,
+                75.0,
+                852.2,
+                539.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4062,
+          "seconds": 162.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 52.31,
+          "boxes": []
+        },
+        {
+          "frame": 4375,
+          "seconds": 175.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 42.66,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.694,
+              "xyxy": [
+                529.3,
+                144.7,
+                793.8,
+                539.5
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.5848,
+              "xyxy": [
+                456.8,
+                129.3,
+                716.9,
+                487.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4687,
+          "seconds": 187.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 37.31,
+          "boxes": [
+            {
+              "label": "flame-reflection",
+              "confidence": 0.375,
+              "xyxy": [
+                396.7,
+                226.8,
+                625.7,
+                488.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5000,
+          "seconds": 200.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 41.67,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9332,
+              "xyxy": [
+                337.8,
+                29.8,
+                999.5,
+                713.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5312,
+          "seconds": 212.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 34.99,
+          "boxes": []
+        },
+        {
+          "frame": 5625,
+          "seconds": 225.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 47.48,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.6449,
+              "xyxy": [
+                1078.2,
+                58.0,
+                1279.9,
+                380.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5937,
+          "seconds": 237.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 42.49,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9013,
+              "xyxy": [
+                359.3,
+                51.1,
+                906.6,
+                712.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4943,
+              "xyxy": [
+                572.8,
+                129.8,
+                823.9,
+                409.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6250,
+          "seconds": 250.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 38.7,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.4546,
+              "xyxy": [
+                1.6,
+                60.8,
+                1091.5,
+                709.4
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.4504,
+              "xyxy": [
+                466.5,
+                3.7,
+                686.0,
+                457.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6562,
+          "seconds": 262.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 36.0,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8861,
+              "xyxy": [
+                501.0,
+                56.2,
+                990.3,
+                715.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6875,
+          "seconds": 275.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 41.85,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9455,
+              "xyxy": [
+                391.2,
+                48.1,
+                848.4,
+                715.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 7187,
+          "seconds": 287.48,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 36.83,
+          "boxes": []
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 0,
+        "person_positive_samples": 13,
+        "pot_positive_samples": 3
+      }
+    },
+    "vfd_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "ed683fcdf562d5980039c798983ca416d426406de293b7600ed671f6f497635d",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 0,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 2978.44,
+          "boxes": []
+        },
+        {
+          "frame": 331,
+          "seconds": 5.522,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 38.85,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.7957,
+              "xyxy": [
+                339.6,
+                26.4,
+                596.3,
+                356.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 662,
+          "seconds": 11.044,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.61,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8779,
+              "xyxy": [
+                131.1,
+                2.2,
+                462.3,
+                404.3
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.8511,
+              "xyxy": [
+                287.9,
+                127.3,
+                700.9,
+                438.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 993,
+          "seconds": 16.567,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.47,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9512,
+              "xyxy": [
+                5.1,
+                50.1,
+                323.5,
+                476.7
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.929,
+              "xyxy": [
+                379.8,
+                3.0,
+                694.0,
+                433.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.5181,
+              "xyxy": [
+                568.5,
+                405.4,
+                692.8,
+                468.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1325,
+          "seconds": 22.105,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.02,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9389,
+              "xyxy": [
+                293.8,
+                28.2,
+                665.8,
+                476.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1656,
+          "seconds": 27.628,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.01,
+          "boxes": []
+        },
+        {
+          "frame": 1987,
+          "seconds": 33.15,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.14,
+          "boxes": []
+        },
+        {
+          "frame": 2318,
+          "seconds": 38.672,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.64,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.6448,
+              "xyxy": [
+                63.1,
+                140.6,
+                256.1,
+                196.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2649,
+          "seconds": 44.194,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 34.91,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.5264,
+              "xyxy": [
+                69.5,
+                105.5,
+                220.2,
+                156.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3528,
+              "xyxy": [
+                324.0,
+                140.2,
+                473.4,
+                191.5
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2980,
+          "seconds": 49.716,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.68,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.917,
+              "xyxy": [
+                696.7,
+                1.8,
+                853.8,
+                475.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4058,
+              "xyxy": [
+                60.3,
+                244.3,
+                175.5,
+                278.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3311,
+          "seconds": 55.239,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.32,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.942,
+              "xyxy": [
+                295.5,
+                24.4,
+                666.4,
+                476.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3642,
+          "seconds": 60.761,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.85,
+          "boxes": [
+            {
+              "label": "cookware",
+              "confidence": 0.7851,
+              "xyxy": [
+                164.6,
+                136.6,
+                399.2,
+                261.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3974,
+          "seconds": 66.3,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.27,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.7362,
+              "xyxy": [
+                330.1,
+                97.0,
+                853.6,
+                471.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4305,
+          "seconds": 71.822,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.16,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.6946,
+              "xyxy": [
+                190.4,
+                25.8,
+                658.2,
+                476.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4636,
+          "seconds": 77.344,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.01,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8969,
+              "xyxy": [
+                539.9,
+                137.9,
+                814.8,
+                446.6
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4681,
+              "xyxy": [
+                63.1,
+                304.2,
+                241.3,
+                357.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3578,
+              "xyxy": [
+                329.5,
+                264.3,
+                507.8,
+                297.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4967,
+          "seconds": 82.866,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 25.67,
+          "boxes": []
+        },
+        {
+          "frame": 5298,
+          "seconds": 88.388,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.62,
+          "boxes": []
+        },
+        {
+          "frame": 5629,
+          "seconds": 93.911,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.76,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9379,
+              "xyxy": [
+                293.0,
+                26.5,
+                667.0,
+                476.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 5960,
+          "seconds": 99.433,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.13,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9161,
+              "xyxy": [
+                288.3,
+                24.9,
+                662.2,
+                476.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6291,
+          "seconds": 104.955,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.86,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.8924,
+              "xyxy": [
+                339.4,
+                29.2,
+                605.5,
+                477.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6623,
+          "seconds": 110.494,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.62,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9079,
+              "xyxy": [
+                337.1,
+                27.5,
+                604.6,
+                476.1
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 6954,
+          "seconds": 116.016,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.62,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9108,
+              "xyxy": [
+                330.7,
+                27.2,
+                667.3,
+                473.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4666,
+              "xyxy": [
+                27.3,
+                274.3,
+                185.2,
+                445.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 7285,
+          "seconds": 121.538,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.48,
+          "boxes": []
+        },
+        {
+          "frame": 7616,
+          "seconds": 127.06,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 27.09,
+          "boxes": []
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 0,
+        "person_positive_samples": 14,
+        "pot_positive_samples": 7
+      }
+    },
+    "water_recognition": {
+      "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+      "regions": "whole image, uncalibrated, no away-timer validation",
+      "sampling": "uniform encoded-frame indices",
+      "video_sha256": "48096bf8ec2703cd37e6059dc6d065c938046766c75ccd0be7eaa43280340250",
+      "models": [
+        {
+          "file": "best.pt",
+          "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+        },
+        {
+          "file": "best.pt",
+          "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+        },
+        {
+          "file": "yolo11n.pt",
+          "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+        }
+      ],
+      "thresholds": {
+        "flame": 0.45,
+        "person": 0.4,
+        "pot": 0.35
+      },
+      "device": "0",
+      "detector": {
+        "mode": "custom",
+        "loaded": true,
+        "error": "",
+        "weights": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+        "coco_model": "models/pretrained/yolo11n.pt",
+        "person_backend_loaded": true,
+        "cookware_weights": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+        "cookware_backend_loaded": true,
+        "cookware_class_names": [
+          "cookware"
+        ],
+        "cookware_error": "",
+        "class_names": [
+          "flame",
+          "flame-reflection",
+          "no-flame"
+        ],
+        "frames": 24,
+        "flame_hits": 0,
+        "stove_zone": null,
+        "work_zone": null
+      },
+      "samples": [
+        {
+          "frame": 0,
+          "seconds": 0.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 3327.39,
+          "boxes": []
+        },
+        {
+          "frame": 226,
+          "seconds": 3.77,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 41.5,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.4119,
+              "xyxy": [
+                330.5,
+                251.6,
+                590.8,
+                463.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 452,
+          "seconds": 7.541,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.5,
+          "boxes": []
+        },
+        {
+          "frame": 678,
+          "seconds": 11.311,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.55,
+          "boxes": []
+        },
+        {
+          "frame": 905,
+          "seconds": 15.098,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.34,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.926,
+              "xyxy": [
+                260.9,
+                69.8,
+                441.9,
+                475.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4585,
+              "xyxy": [
+                408.9,
+                246.8,
+                854.0,
+                336.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1131,
+          "seconds": 18.869,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.64,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9273,
+              "xyxy": [
+                281.0,
+                46.8,
+                452.1,
+                474.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9097,
+              "xyxy": [
+                0.3,
+                9.0,
+                137.9,
+                473.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4973,
+              "xyxy": [
+                428.3,
+                245.0,
+                854.0,
+                336.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3569,
+              "xyxy": [
+                435.9,
+                243.5,
+                642.4,
+                307.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1357,
+          "seconds": 22.639,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 33.03,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.924,
+              "xyxy": [
+                133.7,
+                20.3,
+                348.4,
+                474.2
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9161,
+              "xyxy": [
+                342.1,
+                44.5,
+                495.1,
+                475.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4839,
+              "xyxy": [
+                471.0,
+                242.7,
+                853.4,
+                334.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1583,
+          "seconds": 26.41,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 32.75,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9198,
+              "xyxy": [
+                332.2,
+                64.3,
+                487.5,
+                476.2
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9147,
+              "xyxy": [
+                102.5,
+                24.3,
+                276.7,
+                476.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4547,
+              "xyxy": [
+                474.0,
+                241.1,
+                852.8,
+                335.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 1809,
+          "seconds": 30.18,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.99,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9286,
+              "xyxy": [
+                329.9,
+                67.5,
+                489.1,
+                475.6
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9094,
+              "xyxy": [
+                104.8,
+                23.7,
+                277.1,
+                477.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.461,
+              "xyxy": [
+                472.8,
+                239.9,
+                853.1,
+                335.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2035,
+          "seconds": 33.951,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 31.3,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9272,
+              "xyxy": [
+                343.2,
+                59.6,
+                502.6,
+                475.4
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9122,
+              "xyxy": [
+                99.0,
+                22.8,
+                275.8,
+                476.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4918,
+              "xyxy": [
+                468.7,
+                242.9,
+                852.7,
+                335.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2261,
+          "seconds": 37.721,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.44,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9247,
+              "xyxy": [
+                101.0,
+                22.4,
+                273.7,
+                476.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9127,
+              "xyxy": [
+                334.0,
+                53.5,
+                526.5,
+                475.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4155,
+              "xyxy": [
+                471.7,
+                243.3,
+                853.0,
+                335.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2487,
+          "seconds": 41.491,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.78,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9386,
+              "xyxy": [
+                138.8,
+                22.2,
+                340.6,
+                475.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9281,
+              "xyxy": [
+                344.4,
+                48.2,
+                503.9,
+                475.9
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4866,
+              "xyxy": [
+                476.7,
+                239.7,
+                853.6,
+                331.7
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2714,
+          "seconds": 45.279,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.65,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9411,
+              "xyxy": [
+                340.6,
+                50.0,
+                500.1,
+                476.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9127,
+              "xyxy": [
+                99.1,
+                21.5,
+                272.6,
+                476.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4673,
+              "xyxy": [
+                475.6,
+                239.5,
+                853.7,
+                331.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 2940,
+          "seconds": 49.049,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.36,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9296,
+              "xyxy": [
+                342.6,
+                50.2,
+                496.7,
+                476.0
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9261,
+              "xyxy": [
+                119.2,
+                21.9,
+                290.5,
+                476.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4399,
+              "xyxy": [
+                475.1,
+                240.0,
+                853.6,
+                333.3
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3166,
+          "seconds": 52.819,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.74,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9263,
+              "xyxy": [
+                351.0,
+                57.9,
+                475.0,
+                475.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9263,
+              "xyxy": [
+                107.9,
+                22.4,
+                274.9,
+                477.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4635,
+              "xyxy": [
+                476.2,
+                241.9,
+                853.5,
+                333.6
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3392,
+          "seconds": 56.59,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.29,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9371,
+              "xyxy": [
+                149.6,
+                21.0,
+                335.4,
+                475.1
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9108,
+              "xyxy": [
+                322.6,
+                47.2,
+                508.4,
+                475.5
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4999,
+              "xyxy": [
+                470.1,
+                238.7,
+                853.0,
+                330.8
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3574,
+              "xyxy": [
+                468.8,
+                240.4,
+                708.1,
+                310.4
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3618,
+          "seconds": 60.36,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.14,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9174,
+              "xyxy": [
+                326.3,
+                60.3,
+                478.1,
+                473.7
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.8602,
+              "xyxy": [
+                128.2,
+                22.6,
+                312.4,
+                475.3
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4501,
+              "xyxy": [
+                465.1,
+                241.6,
+                853.0,
+                335.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 3844,
+          "seconds": 64.131,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.04,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9237,
+              "xyxy": [
+                130.2,
+                49.0,
+                289.5,
+                475.5
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9206,
+              "xyxy": [
+                326.0,
+                65.8,
+                478.7,
+                473.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3685,
+              "xyxy": [
+                461.8,
+                242.5,
+                853.2,
+                333.9
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4070,
+          "seconds": 67.901,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.64,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9149,
+              "xyxy": [
+                312.2,
+                56.2,
+                480.8,
+                476.0
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.91,
+              "xyxy": [
+                110.9,
+                29.2,
+                249.7,
+                474.7
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.466,
+              "xyxy": [
+                451.6,
+                240.5,
+                853.1,
+                333.0
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4296,
+          "seconds": 71.672,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 29.43,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9304,
+              "xyxy": [
+                345.6,
+                49.3,
+                500.6,
+                476.5
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9143,
+              "xyxy": [
+                75.0,
+                31.2,
+                260.5,
+                475.1
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4714,
+              "xyxy": [
+                483.6,
+                236.2,
+                854.0,
+                330.8
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4523,
+          "seconds": 75.459,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 30.71,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9178,
+              "xyxy": [
+                74.0,
+                33.0,
+                260.1,
+                475.2
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9104,
+              "xyxy": [
+                326.3,
+                54.2,
+                492.3,
+                474.4
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4542,
+              "xyxy": [
+                465.8,
+                238.7,
+                853.2,
+                333.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4749,
+          "seconds": 79.229,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": true,
+          "pot": true,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.88,
+          "boxes": [
+            {
+              "label": "person",
+              "confidence": 0.9452,
+              "xyxy": [
+                336.7,
+                51.0,
+                502.4,
+                475.4
+              ]
+            },
+            {
+              "label": "person",
+              "confidence": 0.9342,
+              "xyxy": [
+                112.6,
+                33.5,
+                266.8,
+                475.8
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.4719,
+              "xyxy": [
+                468.7,
+                236.2,
+                854.0,
+                321.2
+              ]
+            },
+            {
+              "label": "cookware",
+              "confidence": 0.3595,
+              "xyxy": [
+                469.4,
+                240.7,
+                710.6,
+                299.2
+              ]
+            }
+          ]
+        },
+        {
+          "frame": 4975,
+          "seconds": 83.0,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 28.23,
+          "boxes": []
+        },
+        {
+          "frame": 5201,
+          "seconds": 86.77,
+          "valid": true,
+          "error": "",
+          "flame": false,
+          "person": false,
+          "pot": false,
+          "source": "custom",
+          "elapsed_ms_including_first_load": 26.58,
+          "boxes": []
+        }
+      ],
+      "summary": {
+        "sampled_frames": 24,
+        "valid_frames": 24,
+        "flame_positive_samples": 0,
+        "person_positive_samples": 19,
+        "pot_positive_samples": 18
+      }
+    }
+  }
+}
