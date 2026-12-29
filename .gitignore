@@ -22,6 +22,7 @@ stove_guard/models/runs/
 # Generated outputs and logs
 stove_guard/outputs/
 stove_guard/.pytest-tmp/
+stove_guard/build/
 *.log
 
 # Local secrets and editor state

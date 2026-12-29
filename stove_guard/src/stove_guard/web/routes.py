@@ -578,7 +578,7 @@ def build_router(site: Site) -> Router:
         is_simulated = _synthetic_source(camera)
         simulated = " · 合成演示" if is_simulated else ""
         if is_simulated:
-            mode = "脚本驱动 · 不运行 YOLO"
+            mode = "Blender 三维场景 · 脚本驱动"
         elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
         threshold = max(1.0, float(settings.get("emergency_seconds") or 240))
         ratio = min(1.0, elapsed / threshold) if running else 0.0
@@ -624,11 +624,11 @@ def build_router(site: Site) -> Router:
     <svg class="zone-overlay" data-zone-overlay viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="灰色虚线为标定区域，不是检测结果" hidden><polygon data-stove-polygon points=""/><polygon data-work-polygon points=""/><text data-stove-zone-label>灶台区</text><text data-work-zone-label>作业区</text></svg>
     <span class="live-label"><i class="live-dot" aria-hidden="true"></i><span data-live-label>等待画面</span></span>
     <span class="frame-age" data-frame-age>尚无画面</span>
-    <span class="demo-label" {"" if is_simulated else "hidden"}>合成演示 · 框来自脚本</span>
+    <span class="demo-label" {"" if is_simulated else "hidden"}>三维脚本演示 · 框来自脚本</span>
   </div>
   <div class="frame-tools"><div class="detection-legend" aria-label="检测框图例"><span class="legend-flame">火焰</span><span class="legend-person">人体</span><span class="legend-pot">锅具</span></div><label><input type="checkbox" data-show-zones>显示标定区域</label></div>
   <p class="frame-explanation hint">{"SIM 框来自演示脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
-  <div class="demo-context" {"" if is_simulated else "hidden"}><strong>合成流程演示</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
+  <div class="demo-context" {"" if is_simulated else "hidden"}><strong>Blender 三维场景 · 预渲染状态回放</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不运行 YOLO，不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
   </div>
   <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>持续状态与处置</h3><p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
   <div class="monitor-readout">

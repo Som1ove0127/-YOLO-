@@ -1,0 +1,57 @@
+{
+  "renderer": "Blender 4.5.3 LTS",
+  "engine": "Cycles",
+  "samples": 64,
+  "seed": 42,
+  "size": [
+    1280,
+    720
+  ],
+  "purpose": "Original scripted rule demonstration. No model inference or experimental data.",
+  "person_pose": {
+    "local_forward": "+Y",
+    "heading_radians": -0.5950696237055412,
+    "faces_target": "primary saucepan",
+    "forward_dot_target": 0.9999999701976776
+  },
+  "boxes_normalized": {
+    "flame": [
+      0.4529816508293152,
+      0.47872161865234375,
+      0.4980565309524536,
+      0.5262694954872131
+    ],
+    "cookware": [
+      0.41875210404396057,
+      0.4030742049217224,
+      0.5335203409194946,
+      0.5327293276786804
+    ],
+    "person": [
+      0.33499231934547424,
+      0.3523193597793579,
+      0.4418478310108185,
+      0.8342637121677399
+    ]
+  },
+  "states": {
+    "000": "state_000.webp",
+    "001": "state_001.webp",
+    "010": "state_010.webp",
+    "011": "state_011.webp",
+    "100": "state_100.webp",
+    "101": "state_101.webp",
+    "110": "state_110.webp",
+    "111": "state_111.webp"
+  },
+  "assets_sha256": {
+    "state_000.webp": "be42058c170ba7ac9ba27335d570457994b48dd0acabda4db55c4d522ed8aeb0",
+    "state_001.webp": "c74ad1975c2587f986c67e0de43a172264ab1e6d611fb8a52578c6601908c087",
+    "state_010.webp": "82a2b66a47bb90e94b90f9e054a6e09fa2fe8348fb968f1876d9db6233a84999",
+    "state_011.webp": "4c63ff5e4195f61f93552afbf283711533470a4f768b3c0abf969d8d38ab12f7",
+    "state_100.webp": "f6695c26828d322a308693e7c5ca47a6aa3eb5dac9b59b8c674f87e1c2962192",
+    "state_101.webp": "0a1a44171770535a1e2e9e3659c7d0f5c8ca12e9fe9da5e6f3d6f9b138d21aab",
+    "state_110.webp": "ce1378c9d610d89260bbd65b09f8caeb252b0056aa49763d5e02f4c0d753f9a4",
+    "state_111.webp": "77805d3204fecdad8d36b5732eafa2cf56b7dc44a4a6e61b6f809fe2f4116a94"
+  }
+}

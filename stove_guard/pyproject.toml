@@ -15,7 +15,7 @@ stove-guard = "stove_guard.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-stove_guard = ["web/static/*"]
+stove_guard = ["web/static/*", "demo_assets/*.webp", "demo_assets/*.json", "demo_assets/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -63,7 +63,55 @@ def test_scripted_empty_sequence_remains_live_but_repeated_frame_is_frozen():
     segment = SceneSegment(t=0, flame=False, person=False, pot=False)
     for seq in range(35):
         frame, ann = source.render(segment, seq * .1, seq)
-        observation = pipeline.process(FramePacket(frame, 100 + seq * .1, seq, ann), now=100 + seq * .1)
+        observation = pipeline.process(FramePacket(frame, 100 + seq * .1, seq, ann, {"source": "synthetic"}), now=100 + seq * .1)
         assert observation.valid
     frozen = [pipeline.process(FramePacket(frame, 110 + i * .1, i, ann), now=110 + i * .1) for i in range(12)]
     assert any(not o.valid and o.fault_kind == "frozen" and o.simulated for o in frozen)
+
+
+def test_3d_playback_has_no_global_brightness_or_noise_animation():
+    source = SyntheticSource(width=640, height=360)
+    segment = SceneSegment(t=0, flame=True, person=True, pot=True)
+    first, _ = source.render(segment, 0, 0)
+    second, _ = source.render(segment, 9, 99)
+    assert np.array_equal(first, second)
+    second[:] = 0
+    again, _ = source.render(segment, 10, 100)
+    assert np.array_equal(first, again), "Callers must not mutate cached render assets."
+
+
+def test_3d_assets_are_complete_decodable_and_hash_matched():
+    import hashlib
+    import itertools
+    from stove_guard.demo_scene import ASSET_ROOT, scene_manifest
+    manifest = scene_manifest()
+    assert set(manifest["states"]) == {"".join(map(str, bits)) for bits in itertools.product((0, 1), repeat=3)}
+    for key, name in manifest["states"].items():
+        assert hashlib.sha256((ASSET_ROOT / name).read_bytes()).hexdigest() == manifest["assets_sha256"][name]
+        frame, ann = SyntheticSource(width=640, height=480).render(
+            SceneSegment(0, flame=key[0] == "1", pot=key[1] == "1", person=key[2] == "1"), 0, 0)
+        assert frame.shape == (480, 640, 3)
+        # 16:9 geometry is letterboxed, never stretched for legacy 4:3 callers.
+        assert np.all(frame[:60] == [24, 28, 30])
+        for box in (ann.flame_box, ann.pot_box, *ann.person_boxes):
+            if box:
+                assert 0 <= box[0] < box[2] <= 640 and 60 <= box[1] < box[3] <= 420
+
+
+def test_script_heartbeat_does_not_bypass_black_or_repeated_sequence_checks():
+    pipeline = TemporalFilter()
+    source = SyntheticSource(width=320, height=180)
+    frame, ann = source.render(SceneSegment(0, flame=False, person=False), 0, 0)
+    for seq in range(15):
+        assert pipeline.process(FramePacket(frame, 100 + seq, seq, ann, {"source": "synthetic"}), now=100 + seq).valid
+    results = [pipeline.process(FramePacket(frame, 120 + i, 14, ann, {"source": "synthetic"}), now=120 + i) for i in range(12)]
+    assert any(o.fault_kind == "frozen" for o in results)
+    black = pipeline.process(FramePacket(np.zeros_like(frame), 140, 100, ann, {"source": "synthetic"}), now=140)
+    assert not black.valid and black.fault_kind == "black"
+
+
+def test_real_camera_cannot_disable_freeze_with_synthetic_metadata():
+    pipeline = TemporalFilter()
+    frame = np.full((180, 320, 3), 120, dtype=np.uint8)
+    results = [pipeline.process(FramePacket(frame, 100 + i, i, meta={"source": "synthetic"}), now=100 + i) for i in range(14)]
+    assert any(o.fault_kind == "frozen" for o in results)

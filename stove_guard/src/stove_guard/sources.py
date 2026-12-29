@@ -221,10 +221,10 @@ class SceneSegment:
 
 
 DEFAULT_TIMELINE: tuple[SceneSegment, ...] = (
-    SceneSegment(t=0.0, flame=True, person=True, note="有人用火"),
-    SceneSegment(t=3.0, flame=True, person=False, note="人离开作业区，火焰持续"),
-    SceneSegment(t=45.0, flame=False, person=False, note="关火，无人"),
-    SceneSegment(t=48.0, flame=True, person=True, note="人返回并重新开火"),
+    SceneSegment(t=0.0, flame=True, person=True, pot=True, note="锅具在灶上，有人用火"),
+    SceneSegment(t=3.0, flame=True, person=False, pot=True, note="人离开作业区，锅具与火焰持续"),
+    SceneSegment(t=45.0, flame=False, person=False, pot=True, note="关火，无人，锅具仍在"),
+    SceneSegment(t=48.0, flame=True, person=True, pot=True, note="人返回并重新开火"),
 )
 
 
@@ -241,8 +241,8 @@ class SyntheticSource(FrameSource):
     def __init__(
         self,
         timeline: Iterable[SceneSegment] | None = None,
-        width: int = 640,
-        height: int = 480,
+        width: int = 960,
+        height: int = 540,
         fps: float = 25.0,
         speed: float = 1.0,
         loop: bool = True,
@@ -307,7 +307,7 @@ class SyntheticSource(FrameSource):
             ts=time.time(),
             seq=self._seq,
             annotations=ann,
-            meta={"source": "synthetic", "virtual_t": round(elapsed, 2), "note": seg.note, "timeline_end": self.duration},
+            meta={"source": "synthetic", "renderer": "Blender 3D state playback", "virtual_t": round(elapsed, 2), "note": seg.note, "timeline_end": self.duration},
         )
 
     # ------------------------------------------------------------------ render
@@ -331,7 +331,7 @@ class SyntheticSource(FrameSource):
             "speed": self.speed,
             "fps": self.fps,
             "duration": self.duration,
-            "segments": [{"t": s.t, "flame": s.flame, "person": s.person, "note": s.note} for s in self.segments],
+            "segments": [{"t": s.t, "flame": s.flame, "person": s.person, "pot": s.pot, "note": s.note} for s in self.segments],
         }
 
 
@@ -350,8 +350,8 @@ def source_from_spec(spec: dict[str, Any] | str) -> FrameSource:
         if kind in {"synthetic", "simulated", "sim"}:
             return SyntheticSource.from_script(
                 list(spec.get("timeline") or []),
-                width=int(spec.get("width", 640)),
-                height=int(spec.get("height", 480)),
+                width=int(spec.get("width", 960)),
+                height=int(spec.get("height", 540)),
                 fps=float(spec.get("fps", 25)),
                 speed=float(spec.get("speed", 1.0)),
                 loop=bool(spec.get("loop", True)),

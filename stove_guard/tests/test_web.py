@@ -294,7 +294,8 @@ def test_monitor_workspace_separates_zones_and_scripted_sources(site, monkeypatc
     assert page.status == 200
     assert 'data-show-zones' in page.text and 'data-expand-camera' in page.text
     assert 'data-zone-overlay' in page.text and '不是检测结果' in page.text
-    assert '脚本驱动 · 不运行 YOLO' in page.text
+    assert 'Blender 三维场景 · 脚本驱动' in page.text
+    assert '不运行 YOLO，不用于报告模型精度' in page.text
     assert 'SIM 框来自演示脚本' in page.text
 
 

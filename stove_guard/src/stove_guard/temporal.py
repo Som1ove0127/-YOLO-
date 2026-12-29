@@ -93,11 +93,13 @@ class TemporalFilter:
         self._flame_vote = VoteWindow(self.config.flame_window, self.config.flame_ratio, self.config.min_samples)
         self._person_vote = VoteWindow(self.config.person_window, self.config.person_ratio, self.config.min_samples)
         self._trim = 0.04  # ignore the border band when measuring brightness
+        self._script_sequence: tuple[int, float] | None = None
 
     def reset(self) -> None:
         self._flame_vote.reset()
         self._person_vote.reset()
         self.health.reset()
+        self._script_sequence = None
 
     def _reset_votes(self) -> None:
         """Drop pending votes but keep the health counters (freeze detection)."""
@@ -129,7 +131,15 @@ class TemporalFilter:
                 frame_height=height,
             )
 
-        verdict = self.health.check(frame)
+        # A paused-looking scripted room can legitimately be pixel-identical.
+        # Only our annotated synthetic source may use advancing sequence/time
+        # as its heartbeat. Real cameras always retain pixel freeze detection.
+        script_live = False
+        if packet.annotations is not None and (packet.meta or {}).get("source") == "synthetic":
+            previous = self._script_sequence
+            script_live = previous is None or (packet.seq > previous[0] and packet.ts > previous[1])
+            self._script_sequence = (packet.seq, packet.ts)
+        verdict = self.health.check(frame, check_motion=not script_live)
         if not verdict.ok:
             self.reset()
             return Observation(

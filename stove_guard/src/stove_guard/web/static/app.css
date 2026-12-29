@@ -307,7 +307,7 @@ body[data-wall="on"][data-page="overview"] .grid-cameras { grid-template-columns
 .monitor-toolbar strong { font-size:18px; }
 .monitor-toolbar p { margin:0; }
 .monitor-workspace.grid-cameras { grid-template-columns:minmax(0,1fr); }
-.monitor-workspace>.camera-card { display:grid; grid-template-columns:minmax(0,1fr) 296px; gap:0 22px; padding:20px; border:1px solid var(--line); border-top:3px solid var(--state-color); }
+.monitor-workspace>.camera-card { display:grid; grid-template-columns:minmax(0,1fr) 296px; gap:0 22px; padding:20px; border:1px solid var(--line); border-top:3px solid var(--state-color); scroll-margin-top:145px; }
 .monitor-workspace .camera-card>.card-head { grid-column:1/-1; align-items:center; padding-bottom:14px; border-bottom:1px solid var(--line); margin-bottom:18px; }
 .camera-head-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; }
 .camera-head-actions .btn { font-size:12px; min-height:34px; padding:5px 10px; }
@@ -378,7 +378,9 @@ body[data-wall="on"] .camera-inspector>.monitor-readout { grid-template-columns:
 .btn:hover,.link:hover,.nav-item:hover,summary:hover { transform:translateY(-2px); }
 .btn:active,.link:active,.nav-item:active { transform:scale(.98); }
 .pill-echo { position:absolute; inset:0; display:flex; animation:pill-fade var(--dur-2) var(--ease) forwards; }
-.frame-layer { transition:opacity 180ms var(--ease); }
+/* Decoded video frames switch atomically. Complementary opacity fades expose
+   the dark surface at their midpoint and create a brightness pulse per frame. */
+.frame-layer { transition:none; }
 .live-dot { animation:live-breathe 2s var(--ease) infinite; }
 .preview-shell[data-frame-state="loading"]::after { content:""; position:absolute; inset:0; z-index:1; pointer-events:none; background:linear-gradient(105deg,transparent 35%,#ffffff12 50%,transparent 65%); animation:skeleton-pass 2s var(--ease) infinite; }
 .frame-age.text-arrived,.metric.text-arrived { animation:text-in var(--dur-2) var(--ease); }

@@ -136,6 +136,8 @@
     } finally { clearTimeout(timeout); controllers.delete(controller); }
   }
   function closeToast(box) {
+    if (box.dataset.closing === "true") return;
+    box.dataset.closing = "true";
     if (box.contains(document.activeElement)) {
       var back = box._returnFocus;
       if (!back || !back.isConnected) back = document.querySelector(".hero h1") || document.getElementById("main");
@@ -145,13 +147,22 @@
   }
   function toast(level, title, detail, eventId) {
     var host = document.getElementById("sg-toasts"); if (!host) return;
+    var existing = eventId && Array.from(host.children).find(function (box) { return box.dataset.eventId === String(eventId) && box.dataset.closing !== "true"; });
+    if (existing) {
+      // Escalation updates the same notice, preserving its controls and focus.
+      existing.className = "sg-toast " + level; existing.dataset.level = level;
+      existing.setAttribute("role",level === "emergency" ? "alert" : "status");
+      existing.querySelector("strong").replaceChildren(icon(level === "emergency" ? "danger" : "warn"),document.createTextNode(" " + title));
+      text(existing.querySelector(".sg-toast-detail"),detail);
+      return;
+    }
     if (host.children.length >= 3) { var old = Array.from(host.children).find(function (x) { return !x.contains(document.activeElement); }); if (old) old.remove(); }
-    var box = node("section","sg-toast " + level); box.setAttribute("role", level === "emergency" ? "alert" : "status"); box._returnFocus = document.activeElement;
+    var box = node("section","sg-toast " + level); box.dataset.level = level; box.setAttribute("role", level === "emergency" ? "alert" : "status"); box._returnFocus = document.activeElement;
     var heading = node("strong"); heading.append(icon(level === "emergency" ? "danger" : level === "ok" ? "ok" : "warn"), document.createTextNode(" " + title));
-    box.append(heading,node("div","",detail));
+    box.append(heading,node("div","sg-toast-detail",detail));
     var actions = node("div","sg-toast-actions");
     if (eventId) {
-      box.dataset.eventId = eventId;
+      box.dataset.eventId = String(eventId);
       var ack = node("button","","已查看并确认"); ack.type = "button";
       ack.addEventListener("click",async function () {
         ack.disabled = true; ack.classList.add("is-loading"); ack.setAttribute("aria-busy","true");
@@ -159,7 +170,7 @@
           var result = await request("/api/ack", { method:"POST", headers:{ "Content-Type":"application/json", "X-Csrf":csrf }, body:JSON.stringify({ event_id:eventId }) });
           if (!result.ok) throw Error("确认失败（HTTP " + result.status + "），请重试或打开记录详情");
           if (!(await result.json()).ok) throw Error("服务器未确认成功，请重试");
-          ackFeedback(String(eventId),level); closeToast(box);
+          ackFeedback(String(eventId),box.dataset.level); closeToast(box);
         } catch (e) {
           var error = box.querySelector(".error") || node("p","error"); error.setAttribute("role","alert"); error.textContent = e.message || "请求失败，请重试"; box.appendChild(error);
         } finally { ack.disabled = false; ack.classList.remove("is-loading"); ack.removeAttribute("aria-busy"); }
@@ -175,6 +186,14 @@
       });
     }
     host.appendChild(box);
+  }
+  function reconcileEventToasts(events) {
+    var host = document.getElementById("sg-toasts"); if (!host) return;
+    var active = new Set(events.map(function (event) { return String(event.id); }));
+    Array.from(host.children).forEach(function (box) {
+      // Ending a popup never acknowledges or deletes its persisted event.
+      if (box.dataset.eventId && !active.has(box.dataset.eventId) && !box.contains(document.activeElement)) closeToast(box);
+    });
   }
   function ackFeedback(id,level) {
     acknowledged[id] = level || "warning"; store("sg-acknowledged",acknowledged,sessionStorage);
@@ -331,7 +350,7 @@
       text(frame.shell.querySelector("[data-live-label]"),"画面更新 · 判定不可用");
     } else {
       frame.shell.dataset.frameState = "ready"; frame.healthy = true;
-      text(frame.shell.querySelector("[data-live-label]"),frame.camera && frame.camera.simulated ? "演示回放 · 脚本画面" : "LIVE · 本机画面");
+      text(frame.shell.querySelector("[data-live-label]"),frame.camera && frame.camera.simulated ? "三维场景回放 · 脚本" : "LIVE · 本机画面");
     }
   }
   function scheduleFrame(frame,delay) {
@@ -361,6 +380,8 @@
       var next = 1 - frame.index, previous = frame.urls[next]; image = frame.images[next];
       image.src = url;
       await image.decode();
+      // Both visibility changes happen in one paint, after successful decode.
+      // Live frames intentionally have no opacity tween or dark midpoint.
       await new Promise(function (resolve) {
         requestAnimationFrame(function () {
           if (generation === frame.generation && !document.hidden && !disposed && frame.running) {
@@ -448,7 +469,7 @@
     else cookwareText = "锅具模型未配置";
     text(card.querySelector("[data-pot]"),cookwareText);
     var mode = (camera.detector || {}).mode || camera.mode || "none";
-    text(card.querySelector("[data-mode]"),camera.simulated ? "脚本驱动 · 不运行 YOLO" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
+    text(card.querySelector("[data-mode]"),camera.simulated ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var meta = camera.source_meta || {};
     text(card.querySelector("[data-demo-note]"),meta.note || "按演示脚本运行");
@@ -467,7 +488,10 @@
     button.setAttribute("aria-pressed",String(expanded));
     button.setAttribute("aria-label",(expanded ? "恢复" : "放大") + card.querySelector("h2").textContent + "画面");
     text(button,expanded ? "恢复多路视图" : "放大画面");
-    if (expanded) body.dataset.expandedCamera = card.dataset.camera;
+    if (expanded) {
+      body.dataset.expandedCamera = card.dataset.camera;
+      requestAnimationFrame(function () { card.scrollIntoView({block:"start",behavior:"auto"}); });
+    }
     else delete body.dataset.expandedCamera;
   }
   document.addEventListener("click",function (event) {
@@ -525,6 +549,7 @@
       (data.cameras || []).forEach(function (c) { applyCamera(c,Date.parse(data.server_time)); });
       document.querySelectorAll("[data-camera-name]").forEach(function (el) { text(el,cameraNames.get(el.dataset.cameraName) || "已移除设备"); });
       updateBanner(data);
+      reconcileEventToasts(data.active_events || []);
       (data.active_events || []).forEach(function (event) {
         var id = String(event.id), level = event.current_level || event.peak_level;
         var revision = level + ":" + (event.repeat_count || 0);

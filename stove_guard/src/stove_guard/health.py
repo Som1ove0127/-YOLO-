@@ -60,7 +60,7 @@ class FrameHealthMonitor:
         self._frozen_run = 0
         self._last_shape = None
 
-    def check(self, frame: np.ndarray | None) -> HealthVerdict:
+    def check(self, frame: np.ndarray | None, *, check_motion: bool = True) -> HealthVerdict:
         if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0:
             return HealthVerdict(False, "invalid", "空帧")
         if frame.ndim < 2:
@@ -85,7 +85,9 @@ class FrameHealthMonitor:
             self._previous = thumb
             return HealthVerdict(False, "black", f"黑帧 亮度均值={mean:.1f} 标准差={std:.1f}")
 
-        if self._previous is not None and self.config.frozen_frames > 0:
+        if not check_motion:
+            self._frozen_run = 0
+        if check_motion and self._previous is not None and self.config.frozen_frames > 0:
             difference = float(np.abs(thumb - self._previous).mean())
             if difference < self.config.frozen_diff:
                 self._frozen_run += 1

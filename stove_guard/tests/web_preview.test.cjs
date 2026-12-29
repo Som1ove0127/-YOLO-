@@ -133,3 +133,73 @@ test('fresh frames cannot mark an expired monitoring state as healthy', async ()
   assert.equal(h.frame.shell.dataset.frameState, 'stale');
   assert.match(h.frame.shell.querySelector('[data-frame-message]').textContent, /状态尚未同步/);
 });
+
+test('decode failure retains an opaque current frame and recovers on next fetch', async () => {
+  const h = harness();
+  h.frame.images[1].decode = async () => { throw Error('bad jpeg'); };
+  await h.context.loadFrame(h.frame);
+  assert.equal(h.frame.index, 0);
+  assert.equal(h.frame.images[0].classList.contains('is-current'), true);
+  assert.equal(h.frame.images[1].classList.contains('is-current'), false);
+  assert.equal(h.frame.images[1].src, '');
+  h.frame.images[1].decode = async () => {};
+  await h.context.loadFrame(h.frame);
+  assert.equal(h.frame.index, 1);
+  assert.equal(h.frame.images[0].classList.contains('is-current'), false);
+  assert.equal(h.frame.images[1].classList.contains('is-current'), true);
+});
+
+test('live frame CSS forbids opacity interpolation that dims every swap', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../src/stove_guard/web/static/app.css'), 'utf8');
+  const rules = [...css.matchAll(/\.frame-layer\s*\{([^}]+)\}/g)].map(match => match[1]);
+  assert.ok(rules.length >= 1);
+  assert.match(rules.at(-1), /transition\s*:\s*none/);
+});
+
+test('one event keeps one toast as it escalates and retains the focused button', () => {
+  function element(tag, className = '', value = '') {
+    return {tag, className, textContent:value, dataset:{}, children:[], attributes:{},
+      append(...items) { this.children.push(...items); },
+      appendChild(item) { this.children.push(item); },
+      replaceChildren(...items) { this.children = items; },
+      setAttribute(key, val) { this.attributes[key] = val; },
+      addEventListener() {},
+      contains(other) { return this === other || this.children.some(child => child.contains && child.contains(other)); },
+      querySelector(selector) {
+        for (const child of this.children) {
+          if (selector === child.tag || selector.startsWith('.') && child.className.split(' ').includes(selector.slice(1))) return child;
+          const found = child.querySelector && child.querySelector(selector);
+          if (found) return found;
+        }
+        return null;
+      }
+    };
+  }
+  const closed = [], host = element('div'), context = {
+    node:element, icon:() => element('svg'), motionOK:() => false,
+    closeToast:box => closed.push(box),
+    text:(el, value) => { el.textContent = value; },
+    document:{activeElement:element('body'),getElementById:() => host,createTextNode:value => element('text','',value)}
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function toast('),source.indexOf('  function ackFeedback(')),context);
+  context.toast('notice','提示','first',42);
+  const box = host.children[0], button = box.querySelector('button');
+  context.document.activeElement = button;
+  context.toast('warning','警示','second',42);
+  context.toast('emergency','紧急','third',42);
+  assert.equal(host.children.length,1);
+  assert.equal(host.children[0],box);
+  assert.equal(box.querySelector('button'),button);
+  assert.equal(context.document.activeElement,button);
+  assert.equal(box.dataset.level,'emergency');
+  assert.equal(box.attributes.role,'alert');
+  assert.equal(box.querySelector('.sg-toast-detail').textContent,'third');
+  context.reconcileEventToasts([]);
+  assert.equal(closed.length,0,'Do not dismiss a focused action when an event ends.');
+  context.document.activeElement = element('body');
+  context.reconcileEventToasts([{id:42}]);
+  assert.equal(closed.length,0);
+  context.reconcileEventToasts([]);
+  assert.equal(closed.length,1,'Ended-event popup should leave without acknowledging the record.');
+});
