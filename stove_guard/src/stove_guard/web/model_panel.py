@@ -75,6 +75,25 @@ def comparison(root):
                     str(int(data["test"]["counts"]["tp"])) + " / 7",
                 ]
             )
+        blue = load("blue_comparison")
+        trials = []
+        for section, key, name in [
+            ("models", "v7_best", "V7 · 640"),
+            ("models", "v8_best", "V8 · 640"),
+            ("832", "v7_best", "V7 · 832"),
+            ("low_light", "v7_best", "V7 · 暗光增强"),
+        ]:
+            item = blue[section][key]
+            counts = item["counts"]
+            trials.append(
+                [
+                    name,
+                    f"{int(item['val']['counts']['tp'])} / 5",
+                    f"{int(counts['blue'][0])} / 5",
+                    f"{int(counts['warm'][0]) + int(counts['extra_warm'][0])} / 14",
+                    f"{int(counts['negative'][0]) + int(counts['extra_negative'][0])} / 15",
+                ]
+            )
         pots = load("pot_refinement")["models"]
         pot_rows = []
         for label, run in [
@@ -91,18 +110,26 @@ def comparison(root):
             )
     except (OSError, ValueError, KeyError, TypeError):
         return "<p>本机缺少完整实验记录，暂不能显示对比。</p>"
-    return H.card(
-        "火焰 · 开发样本",
-        H.table(["权重", "蓝火命中", "明火命中", "无火误报", "俯视命中"], rows)
-        + "<p>阈值 0.45。视频 20 帧按框中心落入粗标区域统计，已用于选型。俯视按 IoU ≥ 0.5 匹配，同一录像的 7 个目标全部漏检。不能据此估算家庭场景准确率。</p>",
-    ) + H.card(
-        "锅具 · 分组测试集",
-        H.table(["权重", "阈值", "正确框", "误框", "漏检"], pot_rows)
-        + "<p>1,232 张，IoU ≥ 0.5。默认 V2 取 0.35。调整至 0.50 可少 73 个误框，也会多漏 55 个目标。V3 仅供对比。</p>",
+    return (
+        H.card(
+            "火焰 · 开发样本",
+            H.table(["权重", "蓝火命中", "明火命中", "无火误报", "俯视命中"], rows)
+            + "<p>阈值 0.45。视频 20 帧按框中心落入粗标区域统计，已用于选型。俯视按 IoU ≥ 0.5 匹配，同一录像 7 个原标注均未匹配，部分标注位置有疑点。不能据此估算家庭场景准确率。</p>",
+        )
+        + H.card(
+            "暗光增强 · 选型对比",
+            H.table(["方案", "夜间目标", "蓝火帧", "明火帧", "无火误报帧"], trials)
+            + "<p>夜间 4 张验证图共 5 个目标。另查 20 张暗光无可见火焰图片，两种 V7 模式均未误报。视频沿用上表 20 帧，另加 14 帧，均未触发暗光增强。V8 在蓝火上退步，保留 V7。暗光增强仍未解决俯视漏检。</p>",
+        )
+        + H.card(
+            "锅具 · 分组测试集",
+            H.table(["权重", "阈值", "正确框", "误框", "漏检"], pot_rows)
+            + "<p>1,232 张，IoU ≥ 0.5。默认 V2 取 0.35。调整至 0.50 可少 73 个误框，也会多漏 55 个目标。V3 仅供对比。</p>",
+        )
     )
 
 
-def panel(req, root, config):
+def panel(req, root, config, requested=False):
     selection = ""
     if req.is_admin:
         controls = []
@@ -127,8 +154,23 @@ def panel(req, root, config):
                 ],
             )
         )
+        controls.append(
+            H.field(
+                "暗光增强",
+                "lighting",
+                "keep",
+                kind="select",
+                options=[
+                    ("keep", "保持当前"),
+                    ("auto", "暗画面升至 832"),
+                    ("off", "关闭"),
+                ],
+            )
+        )
         selection = f'<form class="row" method="post" action="/models/select"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{"".join(controls)}<button class="btn btn-primary">应用配置</button></form>'
     summary = f"<p>火焰 {model_key(config.weights, FLAME).upper()} · {config.flame_conf:.2f}　锅具 {model_key(config.cookware_weights, POT).upper()} · {config.cookware_conf:.2f}</p>"
+    state = "开启" if config.low_light else "未生效" if requested else "关闭"
+    summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"
     return (
         H.card(
             "全局检测配置",

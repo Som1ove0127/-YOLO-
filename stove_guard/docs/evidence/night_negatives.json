@@ -1,0 +1,22 @@
+{
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/111_jpg.rf.dd5d3bd23620107319b0e4fa68ff4dd0.jpg": "4c304d0a33e0469efc73de3c2e79e67ee8cde482912b046f5c429083d6d8699c",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/Screenshot-from-kss-3-mp4-16_png.rf.de26bfeec7e17358890ee8a516e7f740.jpg": "2e0aef68eb76439f3c535f0e0d3c7639622f40bea58beb97203744ec9503c563",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/vlcsnap-2023-10-11-10h51m39s785_png.rf.cdfc4958397a9c0ee7e233e9d14cac4e.jpg": "f2ce9189ea34425c48e9a22d58d3a27124ecb46ed10dac7a2e9896cce052b855",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/vlcsnap-2023-10-11-10h52m10s804_png.rf.db0ce1e62003425c064168267cdbc431.jpg": "39e709de23985c7a3fce71a18a8d4e869c2b5b6e6ec9667dc631d78423bee3fa",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/vlcsnap-2023-10-11-10h52m33s361_png.rf.d3fa9b2fe7cde64e63c3e0c79154f5b7.jpg": "4a3aee8e933028cb7d2ebf56bfe684242ce7ee048ad4d4b69b037ec5d69db4fc",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/vlcsnap-2023-10-11-10h52m46s984_png.rf.9fb6cf21ab76bed02cab6b03b16fb2d4.jpg": "c73713595fd97ba19fd39d63fb3580ef9c8d0688406de916f897fed4d6d71465",
+ "data/raw/kitchen_safety_system_v9_yolov8/test/images/vlcsnap-2023-10-11-10h58m56s636_png.rf.f1d5b673b02b3b879f2fbf0e6352ffa0.jpg": "de0d7fa564a61e6f5151cab438412d80f44a1b62613941df9a4e2156aeb2376c",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/LC_20200901_HL_PS_FS_96200920001000_006_png_jpg.rf.de5e60e830320c28e580672ca6c33b69.jpg": "45d638d9b4adea7c1ac8061b2d32a8a1d8e143f943aba29f183353405e4c380d",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/Screenshot-from-kss-3-mp4-13_png.rf.d82b69b56302f77b8fc5d05d70a31521.jpg": "dbf9d6ebe724d9273a214d36928ed286a0caacfbef01ca8156969c340b2cd307",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h53m17s838_png.rf.c172304ccc322c224e73b61461871c2f.jpg": "013fb3c821cc659d79c894c6ff4fabc198f4762fd8324ed72aaf8ca8f26668ee",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h53m46s652_png.rf.5801db8920fffb7f8eaa153876a5f00b.jpg": "ec3bf99d40aff9782024a17662d749d6b9ad90441deb880a1a15ea62d93a0565",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h54m10s437_png.rf.397f165ced5205ec319dea908baab32b.jpg": "cd5be3e7ec01ffde612e8df0e2e0b6dbf25711887b4971d429513bb2dc4638a6",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h57m10s055_png.rf.a351ff879c1c6cf4ec8b207b952ad3e3.jpg": "d3ab125a61f722c30c7c34f797f9f34f769714078c61c95d58b72f758686d3b9",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h58m41s527_png.rf.37efaa3b04571be53709d485fece2783.jpg": "bd471464024bbe9db1f0e75378cb6c3fce1a50b4349daa719bb50cdf769ab0c6",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h58m52s831_png.rf.edaa2703b16608c8714705bc141742d3.jpg": "4d8c90902e6e892b5d01f2bb23460059056f52f4f6eaf59f8b8149740b209f25",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h59m01s540_png.rf.7d33eb3b25692e2782ffbc9bf4e6abe6.jpg": "fd837ed0be240b682922abfc4b435af855b0efbd2932ee8254f33191ca32a2c4",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h59m07s762_png.rf.08be029111040a4d4fba33cca511a688.jpg": "389eeb454099b7af1d96d8def3794a1cc2ef83c7b759f9abe83cdf2d592b5188",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h59m14s652_png.rf.61fd37c0107c048250e3d81a2184cc60.jpg": "447a9676de66bf4799678d5d8800393912033a54824a3358df408019a58861ff",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h59m18s243_png.rf.0be46421e1bfe76a8321b70bd4e18841.jpg": "cabf32fcbf2e7477c0087d4ff1675ec5c9c66909130f3af0be69a90262097417",
+ "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-11h00m13s902_png.rf.ebb7a12505f92625bb2bb50cc15d6142.jpg": "8aa13fe0b6e9fdab874027532dba964ebec2dcf891a6f91664a21b7e73def341"
+}

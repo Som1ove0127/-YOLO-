@@ -46,6 +46,7 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "coco_model": "models/pretrained/yolo11n.pt",
     "device": "cpu",
     "imgsz": 640,
+    "low_light": False,
     "flame_heuristic": True,
     "rule_version": "rules-v1",
     "model_version": "yolo11n-coco+heuristic-flame",
@@ -71,6 +72,7 @@ SETTING_LABELS = {
     "coco_model": "COCO 人体模型路径",
     "device": "推理设备（cpu/0）",
     "imgsz": "推理分辨率",
+    "low_light": "低照度火焰增强",
     "flame_heuristic": "无火焰权重时启用颜色先验",
     "rule_version": "规则版本号",
     "model_version": "模型版本号",
@@ -184,7 +186,7 @@ class MonitorService:
                     runtime.machine.thresholds = self._replay_thresholds or self.thresholds()
                 if runtime.detector is not None:
                     runtime.detector.config = self._detector_config(runtime.row)
-        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz"}.intersection(validated):
+        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light"}.intersection(validated):
             self.reload_cameras(force=True)
         return self.settings
 
@@ -639,6 +641,7 @@ class MonitorService:
             cookware_weights=cookware_weights or None,
             imgsz=int(s["imgsz"]),
             device=str(s["device"]),
+            low_light=bool(s["low_light"]) and model_key(weights, FLAME) == "v7" and int(s["imgsz"]) == 640,
             use_flame_heuristic=bool(s["flame_heuristic"]),
         )
 
@@ -839,6 +842,10 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
     for key in ("weights_path", "cookware_weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
         if key in changes:
             out[key] = str(changes[key]).strip()
+    if "low_light" in changes:
+        if not isinstance(changes["low_light"], bool):
+            raise ValueError("低照度模式无效")
+        out["low_light"] = changes["low_light"]
     if "flame_heuristic" in changes:
         raw = changes["flame_heuristic"]
         out["flame_heuristic"] = raw if isinstance(raw, bool) else str(raw).lower() in {"1", "true", "on", "yes"}

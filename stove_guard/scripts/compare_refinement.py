@@ -10,6 +10,7 @@ from ultralytics import YOLO
 
 from stove_guard.dataset_integrity import sha256
 from stove_guard.detection_evaluation import match_boxes
+from stove_guard.detector import flame_input_size
 
 # Approximate visible-fire regions manually reviewed on 384 x 216 contact sheets.
 # This is a localization diagnostic, not box AP or a blind experiment.
@@ -40,12 +41,15 @@ REGIONS = {
 }
 
 
-def compare_flames(folder):
+def compare_flames(folder, candidates=None, extra=None, hashes=None, size=640):
     cases = []
     reference = read(ROOT / "docs/evidence/local_video_review.json")["inference"]
-    for name, frames in REGIONS.items():
+    for name, frames in {**REGIONS, **(extra or {})}.items():
         video = folder / (name + ".mp4")
-        if sha256(video) != reference[name + "_recognition"]["video_sha256"]:
+        expected = (hashes or {}).get(name) or reference[name + "_recognition"][
+            "video_sha256"
+        ]
+        if sha256(video) != expected:
             raise ValueError(name)
         cap = cv2.VideoCapture(str(video))
         try:
@@ -62,7 +66,7 @@ def compare_flames(folder):
         "scope": "Viewed development frames, approximate center-in-region hits at 384x216, no AP or field estimate",
         "models": {},
     }
-    for key, weights in [
+    for key, weights in candidates or [
         ("baseline", RUN / "gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt"),
         ("v6", WEIGHTS["flame_v7"]),
         ("v7", RUN / "flame_v7/weights/last.pt"),
@@ -71,8 +75,16 @@ def compare_flames(folder):
         model = YOLO(weights)
         out = {"sha256": sha256(weights), "rows": [], "counts": {}}
         for name, idx, label, roi, image in cases:
+            actual_size = (
+                flame_input_size(image, 640, True) if size == "low_light" else size
+            )
             pred = model.predict(
-                image, conf=0.45, classes=[0], device=0, imgsz=640, verbose=False
+                image,
+                conf=0.45,
+                classes=[0],
+                device=0,
+                imgsz=actual_size,
+                verbose=False,
             )[0]
             boxes = pred.boxes.data.tolist()
             h, w = image.shape[:2]
@@ -90,6 +102,7 @@ def compare_flames(folder):
             out["rows"].append(
                 {
                     "file": name,
+                    "input_size": actual_size,
                     "idx": idx,
                     "label": label,
                     "region": roi,
@@ -98,7 +111,7 @@ def compare_flames(folder):
                 }
             )
         for split in ("val", "test"):
-            out[split] = evaluate(model, BLUE, split, 0.45)
+            out[split] = evaluate(model, BLUE, split, 0.45, size)
         report["models"][key] = out
         print(
             key, out["counts"], out["val"]["counts"], out["test"]["counts"], flush=True
@@ -106,21 +119,26 @@ def compare_flames(folder):
     return report
 
 
-def evaluate(model, base, split, conf):
+def evaluate(model, base, split, conf, size=640):
     files = sorted((base / "images" / split).glob("*.jpg"))
     if not files:
         raise ValueError(split)
     counts = {"tp": 0, "fp": 0, "fn": 0}
     rows = []
-    for i in range(0, len(files), 8):
-        batch = files[i : i + 8]
+    step = 1 if size == "low_light" else 8
+    for i in range(0, len(files), step):
+        batch = files[i : i + step]
+        images = [cv2.imread(str(p)) for p in batch]
+        actual_size = (
+            flame_input_size(images[0], 640, True) if size == "low_light" else size
+        )
         results = model.predict(
-            [cv2.imread(str(p)) for p in batch],
+            images,
             classes=[0],
             conf=conf,
             device=0,
             verbose=False,
-            imgsz=640,
+            imgsz=actual_size,
         )
         for p, result in zip(batch, results, strict=True):
             h, w = result.orig_shape

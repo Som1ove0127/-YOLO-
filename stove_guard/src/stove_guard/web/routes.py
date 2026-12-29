@@ -428,6 +428,11 @@ def build_router(site: Site) -> Router:
                     changes[key] = catalog[choice]
                 else:
                     raise ValueError("所选权重不可用")
+            lighting = req.param("lighting", default="keep")
+            if lighting != "keep":
+                if lighting not in {"auto", "off"}:
+                    raise ValueError("低照度模式无效")
+                changes["low_light"] = lighting == "auto"
             confidence = req.param("confidence")
             if confidence != "keep":
                 if confidence not in {"0.35", "0.50"}:
@@ -604,7 +609,7 @@ def build_router(site: Site) -> Router:
                 pot_state = "未配置"
             detector_rows.append([
                 H.esc(camera.get("name") or camera.get("camera_id")),
-                H.esc(flame_state),
+                H.esc(flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "")),
                 H.esc(person_state),
                 H.esc(pot_state),
                 H.esc(detector.get("cookware_weights") or "—"),
@@ -614,7 +619,7 @@ def build_router(site: Site) -> Router:
 
         body = f"""
 <section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把演示结果当作模型指标。</p></div></section>
-{panel(req, code_root, config)}
+{panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">
   {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
   {H.card("专用火焰权重", flame_status, subtitle="部署状态")}

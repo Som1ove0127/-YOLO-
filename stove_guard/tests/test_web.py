@@ -852,3 +852,27 @@ def test_person_presence_depends_on_feet():
     detector = StoveDetector(work_zone=zone)
     assert detector._person_in_work_zone(Box(20,1,80,50),100,100)
     assert not detector._person_in_work_zone(Box(20,1,80,90),100,100)
+
+
+def test_dark_flame_option_and_input_size(site):
+    import numpy as np
+    from stove_guard.detector import flame_input_size
+    from stove_guard.profiles import FLAME
+
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    form = dict(csrf=client.csrf, weights_path="keep", cookware_weights_path="keep", confidence="keep")
+    assert "err=" in client.post("/models/select", form={**form,"lighting":"bad"}).headers["location"]
+    assert "flash=" in client.post("/models/select", form={**form,"lighting":"auto"}).headers["location"]
+    service = site["service"]
+    assert service.load_settings()["low_light"] is True
+    assert service._detector_config({"weights":FLAME["v7"]}).low_light
+    assert not service._detector_config({"weights":FLAME["v6"]}).low_light
+    dark = np.full((180,320,3),49,dtype=np.uint8)
+    assert flame_input_size(dark,640,True)==832
+    assert flame_input_size(dark+1,640,True)==640
+    assert flame_input_size(dark,640,False)==640
+    assert flame_input_size(dark,960,True)==960
+    assert "暗光增强 · 选型对比" in client.get("/models").text
+    client.post("/models/select", form={**form,"lighting":"off"})
+    assert not service.load_settings()["low_light"]

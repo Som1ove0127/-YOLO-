@@ -199,6 +199,7 @@ class DetectorConfig:
     heuristic_value: int = 150
     heuristic_min_ratio: float = 0.02
     threads: int = 2
+    low_light: bool = False
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -214,6 +215,7 @@ class DetectorConfig:
             "person_class_ids": self.person_class_ids,
             "pot_class_ids": self.pot_class_ids,
             "cookware_weights": self.cookware_weights,
+            "low_light": self.low_light,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -239,6 +241,16 @@ def warm_flame_ratio(frame: np.ndarray, saturation: int, value: int) -> float:
     return float(np.count_nonzero(warm)) / float(total) if total else 0.0
 
 
+def flame_input_size(frame: np.ndarray, size: int, low_light: bool) -> int:
+    """Only increase the default flame resolution for very dark BGR images."""
+    if not low_light or size != 640:
+        return size
+    import cv2
+
+    gray = cv2.cvtColor(frame[::8, ::8], cv2.COLOR_BGR2GRAY)
+    return 832 if gray.mean() < 50 else size
+
+
 class _YoloBackend:
     """Thin wrapper around ultralytics so the heavy import stays lazy."""
 
@@ -247,6 +259,8 @@ class _YoloBackend:
 
         self._model = YOLO(weights)
         self._imgsz = imgsz
+        self.low_light = False
+        self.last_size = imgsz
         self._device = device
         self._half = half
         names = self._model.names
@@ -260,9 +274,10 @@ class _YoloBackend:
         return dict(self._names)
 
     def predict(self, frame: np.ndarray, conf: float) -> list[tuple[int, float, tuple[float, float, float, float]]]:
+        self.last_size = flame_input_size(frame, self._imgsz, self.low_light)
         result = self._model.predict(
             source=frame,
-            imgsz=self._imgsz,
+            imgsz=self.last_size,
             conf=conf,
             device=self._device,
             half=self._half,
@@ -329,6 +344,7 @@ class StoveDetector:
             if weights:
                 try:
                     self._backend = _YoloBackend(weights, self.config.imgsz, self.config.device)
+                    self._backend.low_light = self.config.low_light
                     self._mode = "custom"
                     names = self._class_names(self._backend)
                     if names and any(name.casefold() == "flame" for name in names.values()) and not any(
@@ -373,6 +389,7 @@ class StoveDetector:
             "cookware_class_names": list(self._class_names(self._pot_backend).values()) if self._pot_backend is not None else [],
             "cookware_error": self._pot_error,
             "class_names": list(self._class_names(self._backend).values()) if self._backend is not None else [],
+            "flame_input_size": getattr(self._backend, "last_size", None) if self._mode == "custom" else None,
             "frames": self._call_count,
             "flame_hits": self._flame_hits,
             "stove_zone": self.stove_zone.to_dict() if self.stove_zone else None,
