@@ -94,6 +94,26 @@ def comparison(root):
                     f"{int(counts['negative'][0]) + int(counts['extra_negative'][0])} / 15",
                 ]
             )
+        experiment = load("composite_comparison")["models"]
+        additions = []
+        for key, name in [
+            ("v7", "V7"),
+            ("control_best", "增加实拍"),
+            ("v9_best", "实拍与合成"),
+        ]:
+            model = experiment[key]
+            stats = model["counts"]
+            photos = model["intake_eval"]["counts"]
+            additions.append(
+                [
+                    name,
+                    f"{int(photos['tp'])} / 17",
+                    str(int(photos["fp"])),
+                    f"{int(stats['blue'][0])} / 5",
+                    f"{int(stats['negative'][0]) + int(stats['extra_negative'][0])} / 15",
+                    f"{int(model['test']['counts']['tp'])} / 7",
+                ]
+            )
         pots = load("pot_refinement")["models"]
         pot_rows = []
         for label, run in [
@@ -120,6 +140,21 @@ def comparison(root):
             "暗光增强 · 选型对比",
             H.table(["方案", "夜间目标", "蓝火帧", "明火帧", "无火误报帧"], trials)
             + "<p>夜间 4 张验证图共 5 个目标。另查 20 张暗光无可见火焰图片，两种 V7 模式均未误报。视频沿用上表 20 帧，另加 14 帧，均未触发暗光增强。V8 在蓝火上退步，保留 V7。暗光增强仍未解决俯视漏检。</p>",
+        )
+        + H.card(
+            "新增实拍与合成训练对照",
+            H.table(
+                [
+                    "训练方案",
+                    "照片命中",
+                    "照片误框",
+                    "蓝火帧",
+                    "无火误报帧",
+                    "俯视目标",
+                ],
+                additions,
+            )
+            + "<p>每组取 best 权重。新增 5 张实拍，合成组另加 72 张训练图。评估使用 18 张留出的真实照片和旧样本。蓝火帧命中提高，但无火误报增加，俯视仍未改善。保留 V7。</p>",
         )
         + H.card(
             "锅具 · 分组测试集",

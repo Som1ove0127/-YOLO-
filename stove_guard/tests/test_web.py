@@ -873,6 +873,8 @@ def test_dark_flame_option_and_input_size(site):
     assert flame_input_size(dark+1,640,True)==640
     assert flame_input_size(dark,640,False)==640
     assert flame_input_size(dark,960,True)==960
-    assert "暗光增强 · 选型对比" in client.get("/models").text
+    page = client.get("/models").text
+    assert "暗光增强 · 选型对比" in page
+    assert "新增实拍与合成训练对照" in page and "实拍与合成" in page
     client.post("/models/select", form={**form,"lighting":"off"})
     assert not service.load_settings()["low_light"]
