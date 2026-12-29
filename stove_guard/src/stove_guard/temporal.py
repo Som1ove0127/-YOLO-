@@ -139,6 +139,8 @@ class TemporalFilter:
                 person=False,
                 fault_kind=verdict.kind,
                 fault_detail=verdict.detail,
+                simulated=packet.annotations is not None,
+                flame_source="simulated" if packet.annotations is not None else "none",
                 frame_age=age,
                 frame_width=width,
                 frame_height=height,
@@ -156,7 +158,11 @@ class TemporalFilter:
                 persons_in_work_zone=len(ann.person_boxes) if ann.person else 0,
                 pot_present=bool(ann.pot),
                 pot_confidence=1.0 if ann.pot else 0.0,
-                boxes=tuple(Box(*box, 1.0, "person") for box in ann.person_boxes),
+                boxes=(
+                    tuple(Box(*box, 1.0, "person") for box in ann.person_boxes if ann.person)
+                    + ((Box(*ann.flame_box, 1.0, "flame"),) if ann.flame and ann.flame_box else ())
+                    + ((Box(*ann.pot_box, 1.0, "cookware"),) if ann.pot and ann.pot_box else ())
+                ),
                 source="synthetic",
                 frame_width=width,
                 frame_height=height,
@@ -222,17 +228,18 @@ class TemporalFilter:
             simulated=simulated,
         )
 
-def overlay(frame: np.ndarray, observation: Observation, stove_zone: Any = None, work_zone: Any = None) -> np.ndarray:
-    """Draw zones and detected boxes on a copy for the live preview page."""
+def overlay(frame: np.ndarray, observation: Observation, stove_zone: Any = None, work_zone: Any = None, *, show_zones: bool = False) -> np.ndarray:
+    """Draw current-frame boxes. Calibration polygons are opt-in guides."""
     import cv2
+    from .visualization import draw_boxes
 
-    canvas = frame.copy()
+    canvas = draw_boxes(frame, observation.boxes if observation.valid else (), simulated=observation.simulated)
     height, width = canvas.shape[:2]
-    for zone, colour in ((stove_zone, (0, 140, 255)), (work_zone, (0, 220, 0))):
+    for zone, colour in ((stove_zone, (160, 170, 180)), (work_zone, (160, 170, 180))):
+        if not show_zones:
+            break
         if zone is None:
             continue
         pts = np.array([(int(x * width), int(y * height)) for x, y in zone.points], dtype=np.int32)
         cv2.polylines(canvas, [pts], True, colour, 2)
-    for box in observation.boxes:
-        cv2.rectangle(canvas, (int(box.x1), int(box.y1)), (int(box.x2), int(box.y2)), (0, 220, 0), 2)
     return canvas

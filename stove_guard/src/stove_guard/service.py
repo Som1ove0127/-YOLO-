@@ -326,6 +326,7 @@ class MonitorService:
                 last_preview = time.time()
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
             runtime.latest = self._latest_state(runtime, result, observation, effects)
+            runtime.latest["source_meta"] = dict(packet.meta or {})
             runtime.frames += 1
             runtime.last_frame_ts = packet.ts
             self._maybe_write_health(runtime, result, observation)
@@ -345,19 +346,10 @@ class MonitorService:
         try:
             canvas = overlay(frame, observation, runtime.detector.stove_zone if runtime.detector else None,
                              runtime.detector.work_zone if runtime.detector else None)
-            canvas = self._burn_state(canvas, runtime.latest)
             ok, buffer = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 78])
             return buffer.tobytes() if ok else b""
         except Exception:  # noqa: BLE001
             return b""
-
-    @staticmethod
-    def _burn_state(frame: Any, latest: dict[str, Any]) -> Any:
-        import cv2
-
-        text = f"{latest.get('state_label', '')} {latest.get('level', '')}"
-        cv2.putText(frame, text, (8, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
-        return frame
 
     def _latest_state(
         self,
@@ -387,6 +379,8 @@ class MonitorService:
                 "pot_confidence": round(observation.pot_confidence, 3),
                 "flame_source": observation.flame_source,
                 "simulated": observation.simulated,
+                "frame_width": observation.frame_width,
+                "frame_height": observation.frame_height,
                 "alert_active": result.alert_active,
                 "event_id": effects.get("event_id"),
                 "mode": runtime.detector.mode if runtime.detector else "none",
@@ -457,6 +451,10 @@ class MonitorService:
             return str(model_path if model_path.is_absolute() else project_root / model_path)
 
         weights = resolved_model_path(row.get("weights") or s.get("weights_path"))
+        if not weights:
+            default_flame = project_root / "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt"
+            if default_flame.is_file():
+                weights = str(default_flame)
         cookware_weights = resolved_model_path(s.get("cookware_weights_path"))
         if not cookware_weights:
             default_cookware = project_root / "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt"
@@ -490,10 +488,6 @@ class MonitorService:
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
             config = self._detector_config({})
-            if not config.weights:
-                baseline = Path(__file__).resolve().parents[2] / "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt"
-                if baseline.is_file():
-                    config = config.copy(weights=str(baseline))
             if self._image_detector is None or self._image_config != config:
                 self._image_detector = StoveDetector(config)
                 self._image_config = config
@@ -501,13 +495,10 @@ class MonitorService:
             result = self._image_detector.detect(frame, self.clock())
             elapsed = (time.perf_counter() - started) * 1000
             status = self._image_detector.status()
-            canvas = frame.copy()
+            from .visualization import draw_boxes
+            canvas = draw_boxes(frame, result.boxes)
             boxes = []
             for box in result.boxes:
-                colour = (60, 150, 50) if box.label in {"cookware", "person"} else (30, 120, 220)
-                x1, y1, x2, y2 = [int(v) for v in box.as_list()]
-                cv2.rectangle(canvas, (x1, y1), (x2, y2), colour, 2)
-                cv2.putText(canvas, f"{box.label} {box.confidence:.2f}", (max(0, x1), max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, .55, colour, 2)
                 boxes.append({"label": box.label, "confidence": round(box.confidence, 4), "xyxy": box.as_list()})
             ok, encoded = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
             if not ok:

@@ -286,6 +286,26 @@ def test_snapshot_and_live_frame_endpoints(site, tmp_path):
     assert client.get("/api/frame/9999").status == 404
 
 
+def test_monitor_workspace_separates_zones_and_scripted_sources(site, monkeypatch):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    site["storage"].add_camera(name="合成流程", source="synthetic", kitchen="演示")
+    page = client.get("/")
+    assert page.status == 200
+    assert 'data-show-zones' in page.text and 'data-expand-camera' in page.text
+    assert 'data-zone-overlay' in page.text and '不是检测结果' in page.text
+    assert '脚本驱动 · 不运行 YOLO' in page.text
+    assert 'SIM 框来自演示脚本' in page.text
+
+
+def test_camera_and_image_share_default_flame_model_discovery(site, monkeypatch):
+    monkeypatch.setattr(Path, "is_file", lambda path: "gc_kitchen_v6_baseline_10ep_noamp" in str(path))
+    config = site["service"]._detector_config({})
+    assert config.weights and "gc_kitchen_v6_baseline_10ep_noamp" in config.weights
+    override = site["service"]._detector_config({"weights": "chosen.pt"})
+    assert override.weights.endswith("chosen.pt")
+
+
 def test_csv_export_uses_bom_and_headers(site):
     client = site["client"]
     client.login("admin", "Admin12345")

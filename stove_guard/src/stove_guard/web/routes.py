@@ -44,6 +44,13 @@ class Site:
 
 
 # --------------------------------------------------------------------- helpers
+def _synthetic_source(camera: dict[str, Any]) -> bool:
+    source = camera.get("source") or ""
+    if isinstance(source, dict):
+        return str(source.get("kind", "")).lower() in {"synthetic", "simulated", "sim"}
+    return str(source).lower().startswith("synthetic") or bool(camera.get("simulated"))
+
+
 def _exemption_form(event: dict[str, Any] | None, csrf: str) -> str:
     if not event or event.get("ended_at"):
         return ""
@@ -293,7 +300,7 @@ def build_router(site: Site) -> Router:
         camera_cards = []
         runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
         camera_rows = site.storage.list_cameras()
-        for row in camera_rows:
+        for row in sorted(camera_rows, key=_synthetic_source):
             camera = runtime_by_id.get(str(row["id"]))
             if camera is None:
                 # Configured but never started: show the device, never imply safety.
@@ -343,7 +350,8 @@ def build_router(site: Site) -> Router:
   <div><h1>厨房实时监控</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
   <div class="hero-actions">{H.link("上传图片检测", "/images", "primary")}{H.link("查看预警记录", "/events", "default")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
 </section>
-<section class="grid grid-cameras" aria-label="实时摄像头">{"".join(camera_cards)}</section>
+<div class="monitor-toolbar"><div><strong>实时画面</strong><span class="hint">真实视频源优先 · 推理结果逐帧更新</span></div><p class="hint">未检测到目标不代表安全</p></div>
+<section class="grid grid-cameras monitor-workspace" aria-label="实时摄像头">{"".join(camera_cards)}</section>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
 <div id="recent-events">{H.card("最近记录", _events_table(recent, compact=True, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}</div>
 <section class="card boundary-note"><h2>现场说明</h2>
@@ -567,7 +575,10 @@ def build_router(site: Site) -> Router:
         label = "未启动" if not running and state == "init" else STATE_LABELS.get(state, state)
         detector = camera.get("detector") or {}
         mode = _mode_label(str(detector.get("mode") or camera.get("mode") or "none")) if running else "尚未推理"
-        simulated = " · 合成演示" if camera.get("simulated") else ""
+        is_simulated = _synthetic_source(camera)
+        simulated = " · 合成演示" if is_simulated else ""
+        if is_simulated:
+            mode = "脚本驱动 · 不运行 YOLO"
         elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
         threshold = max(1.0, float(settings.get("emergency_seconds") or 240))
         ratio = min(1.0, elapsed / threshold) if running else 0.0
@@ -577,7 +588,7 @@ def build_router(site: Site) -> Router:
         healthy = running and state not in {"fault", "init"}
         flame = ("检测到火焰" if camera.get("flame") else "未检测到火焰") if healthy else "火焰待检测"
         person = ("作业区有人" if camera.get("person") else "作业区无人") if healthy else "人体待检测"
-        if not running:
+        if not healthy:
             cookware = "锅具待检测"
         elif camera.get("pot") is True:
             cookware = "检测到锅具"
@@ -601,18 +612,25 @@ def build_router(site: Site) -> Router:
         ack_text = "已确认 · 风险是否解除仍以现场和监测为准" if acked else "确认仅记录处置，不代表风险解除"
         return f"""<section class="card camera-card state-{H.esc(state)}" data-camera="{H.esc(camera_id)}"
   data-level="{H.esc(level)}" data-running="{str(running).lower()}" data-event="{H.esc(event_id)}" data-acked="{str(acked).lower()}"
-  data-threshold="{threshold:g}">
+  data-threshold="{threshold:g}" data-simulated="{str(is_simulated).lower()}">
   <div class="card-head"><div><h2>{H.esc(camera.get("name"))}</h2>
-  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")}</p></div>
-  <span data-state-pill>{H.state_pill(state, label)}</span></div>
+  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")} · {"合成流程演示" if is_simulated else "真实视频源"}</p></div>
+  <div class="camera-head-actions"><span data-state-pill>{H.state_pill(state, label)}</span><button type="button" class="btn btn-secondary" data-expand-camera aria-pressed="false" aria-label="放大{H.esc(camera.get('name'))}画面">放大画面</button></div></div>
+  <div class="camera-stage">
   <div class="preview-shell" data-frame-state="{"loading" if running else "off"}">
     <div class="frame-placeholder"><span class="frame-placeholder-icon">{H.icon()}</span><strong data-frame-message>{preview_text}</strong><span>16∶9 · 画面仅在本机处理</span></div>
     <img class="preview frame-layer is-current" data-live-frame="{H.esc(camera_id)}" alt="{H.esc(camera.get("name"))} 监控画面" width="1280" height="720"{initial_src}>
     <img class="preview frame-layer" alt="" aria-hidden="true" width="1280" height="720">
+    <svg class="zone-overlay" data-zone-overlay viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="灰色虚线为标定区域，不是检测结果" hidden><polygon data-stove-polygon points=""/><polygon data-work-polygon points=""/><text data-stove-zone-label>灶台区</text><text data-work-zone-label>作业区</text></svg>
     <span class="live-label"><i class="live-dot" aria-hidden="true"></i><span data-live-label>等待画面</span></span>
     <span class="frame-age" data-frame-age>尚无画面</span>
-    <span class="demo-label" {"" if camera.get("simulated") else "hidden"}>合成演示 · 非真实厨房</span>
+    <span class="demo-label" {"" if is_simulated else "hidden"}>合成演示 · 框来自脚本</span>
   </div>
+  <div class="frame-tools"><div class="detection-legend" aria-label="检测框图例"><span class="legend-flame">火焰</span><span class="legend-person">人体</span><span class="legend-pot">锅具</span></div><label><input type="checkbox" data-show-zones>显示标定区域</label></div>
+  <p class="frame-explanation hint">{"SIM 框来自演示脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
+  <div class="demo-context" {"" if is_simulated else "hidden"}><strong>合成流程演示</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
+  </div>
+  <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>持续状态与处置</h3><p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
   <div class="monitor-readout">
     <div class="threshold-ring" role="img" aria-label="距紧急阈值 {threshold:g} 秒，已离人 {elapsed:g} 秒">
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"/><circle class="ring-value" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:{100-ratio*100:.2f}"/></svg>
@@ -628,6 +646,7 @@ def build_router(site: Site) -> Router:
   <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
   <div class="camera-response"><span class="hint" data-ack-status>{H.esc(ack_text)}</span>{ack_button}</div>
   <div data-exempt-controls data-event="{H.esc(event_id)}">{_exemption_form(event, req.csrf_token)}</div>
+  </aside>
 </section>"""
 
     # ------------------------------------------------------------------- events

@@ -125,3 +125,27 @@ def test_separate_model_without_cookware_class_keeps_pot_unknown():
     result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
 
     assert result.pot_present is None
+
+
+def test_live_boxes_use_each_class_threshold_and_clear_between_calls():
+    backend = _NamedBackend({0: "flame", 1: "person", 2: "cookware"}, [
+        (0, .44, (5, 5, 20, 20)), (1, .39, (10, 10, 30, 70)), (2, .34, (20, 20, 50, 50)),
+    ])
+    detector = StoveDetector(DetectorConfig(use_flame_heuristic=False), backend=backend)
+    detector._mode = "custom"
+    frame = np.full((80, 80, 3), 100, dtype=np.uint8)
+    assert detector.detect(frame, 1).boxes == ()
+    backend.rows = [(0, .8, (5, 5, 20, 20))]
+    assert [b.label for b in detector.detect(frame, 2).boxes] == ["flame"]
+    backend.rows = []
+    assert detector.detect(frame, 3).boxes == ()
+
+
+def test_coco_boxes_only_show_person_not_unrelated_objects():
+    backend = _NamedBackend({0: "person", 67: "cell phone"}, [
+        (0, .9, (10, 5, 50, 70)), (67, .99, (20, 20, 40, 40)),
+    ])
+    detector = StoveDetector(DetectorConfig(use_flame_heuristic=False), backend=backend)
+    detector._mode = "coco"
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1)
+    assert [b.label for b in result.boxes] == ["person"]

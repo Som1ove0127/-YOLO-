@@ -403,7 +403,7 @@ class StoveDetector:
         backend = self._backend
         if backend is not None:
             try:
-                rows = backend.predict(frame, min(self.config.conf, self.config.flame_conf))
+                rows = backend.predict(frame, min(self.config.conf, self.config.flame_conf, self.config.person_conf, self.config.cookware_conf))
             except Exception as exc:  # noqa: BLE001 - a bad frame must not kill the thread
                 rows = []
                 error = f"inference_failed: {type(exc).__name__}: {exc}"
@@ -427,6 +427,20 @@ class StoveDetector:
                     pot_present = None
             for cls_id, score, (x1, y1, x2, y2) in rows:
                 box = Box(x1, y1, x2, y2, score, name_by_id.get(cls_id, str(cls_id)))
+                # Display thresholds must match class decisions. COCO's other
+                # 79 classes are not stove detections and must not clutter video.
+                if cls_id in flame_ids:
+                    threshold = self.config.flame_conf
+                elif cls_id in person_ids:
+                    threshold = self.config.person_conf
+                elif cls_id in pot_ids:
+                    threshold = self.config.cookware_conf
+                elif self._mode == "custom" and box.label.casefold() in {"flame-reflection", "no-flame"}:
+                    threshold = self.config.conf
+                else:
+                    continue
+                if score < threshold:
+                    continue
                 boxes.append(box)
                 if cls_id in person_ids and score >= self.config.person_conf:
                     if self._person_in_work_zone(box, width, height):
@@ -453,6 +467,8 @@ class StoveDetector:
                     if person_name_by_id and person_name_by_id.get(cls_id, "").casefold() != "person":
                         continue
                     if not person_name_by_id and cls_id not in self.config.person_class_ids:
+                        continue
+                    if score < self.config.person_conf:
                         continue
                     box = Box(x1, y1, x2, y2, score, "person")
                     boxes.append(box)

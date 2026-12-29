@@ -312,73 +312,15 @@ class SyntheticSource(FrameSource):
 
     # ------------------------------------------------------------------ render
     def render(self, seg: SceneSegment, virtual_t: float, seq: int) -> tuple[np.ndarray, Annotation]:
-        import cv2
+        from .demo_scene import render_kitchen
 
-        w, h = self.width, self.height
-        rng = np.random.default_rng(seed=1000 + seq)
-        base = np.linspace(70, 110, h, dtype=np.float32)[:, None].repeat(w, axis=1)
-        frame = np.dstack([base * 0.92, base * 0.94, base]).astype(np.uint8)
-        # counter top
-        cv2.rectangle(frame, (int(w * 0.06), int(h * 0.62)), (int(w * 0.94), int(h * 0.96)), (48, 60, 72), -1)
-        # stove plate
-        cx, cy = int(w * 0.5), int(h * 0.76)
-        cv2.ellipse(frame, (cx, cy), (int(w * 0.24), int(h * 0.075)), 0, 0, 360, (26, 30, 36), -1)
-        cv2.ellipse(frame, (cx, cy), (int(w * 0.10), int(h * 0.030)), 0, 0, 360, (16, 18, 22), -1)
-
-        flame_box = None
-        pot_box = None
-        if seg.pot:
-            pw, ph = int(w * 0.20), int(h * 0.10)
-            pot_box = (cx - pw / 2, cy - ph * 1.45, cx + pw / 2, cy - ph * 0.25)
-            cv2.rectangle(
-                frame,
-                (int(pot_box[0]), int(pot_box[1])),
-                (int(pot_box[2]), int(pot_box[3])),
-                (120, 120, 126),
-                -1,
-            )
-            cv2.ellipse(frame, (cx, int(pot_box[1])), (pw // 2, max(4, ph // 5)), 0, 0, 360, (150, 152, 160), -1)
-        if seg.flame:
-            flicker = 0.75 + 0.25 * abs(np.sin(seq * 0.45))
-            fw, fh = int(w * 0.20 * flicker), int(h * 0.11 * flicker)
-            flame_box = (cx - fw / 2, cy - fh * 0.9, cx + fw / 2, cy + fh * 0.3)
-            for i in range(3):
-                colour = [(0, 90, 255), (0, 140, 255), (30, 200, 255)][i]
-                dx = int(rng.integers(-fw // 6, fw // 6 + 1))
-                dy = int(rng.integers(-fh // 8, fh // 8 + 1))
-                cv2.ellipse(
-                    frame,
-                    (cx + dx, cy + dy),
-                    (max(3, fw // 2 - i * fw // 6), max(3, fh // 2 - i * fh // 7)),
-                    0,
-                    0,
-                    360,
-                    colour,
-                    -1,
-                )
-        person_boxes: list[tuple[float, float, float, float]] = []
-        if seg.person:
-            # walk in from the left edge during the first second of the segment
-            px = int(w * (0.30 + 0.20 * min(1.0, virtual_t / max(0.1, seg.t + 1.0))))
-            py = int(h * 0.50)
-            body_w, body_h = int(w * 0.16), int(h * 0.42)
-            x1, y1 = px - body_w // 2, py - body_h
-            x2, y2 = px + body_w // 2, py + int(h * 0.10)
-            cv2.rectangle(frame, (x1, y1 + body_h // 4), (x2, y2), (96, 72, 58), -1)
-            head_r = max(8, int(w * 0.045))
-            cv2.circle(frame, (px, y1 + head_r), head_r, (150, 130, 118), -1)
-            person_boxes.append((float(x1), float(y1), float(x2), float(y2)))
-
-        noise = rng.integers(-3, 4, size=(h, w, 1), dtype=np.int16)
-        frame = np.clip(frame.astype(np.int16) + noise, 0, 255).astype(np.uint8)
-
+        frame, flame_box, pot_box, person_boxes = render_kitchen(
+            self.width, self.height, flame=seg.flame, person=seg.person,
+            pot=seg.pot, seconds=virtual_t, seq=seq,
+        )
         ann = Annotation(
-            flame=bool(seg.flame),
-            person=bool(seg.person),
-            pot=bool(seg.pot),
-            flame_box=tuple(round(v, 1) for v in flame_box) if flame_box else None,
-            person_boxes=tuple(tuple(round(v, 1) for v in box) for box in person_boxes),
-            pot_box=tuple(round(v, 1) for v in pot_box) if pot_box else None,
+            flame=bool(seg.flame), person=bool(seg.person), pot=bool(seg.pot),
+            flame_box=flame_box, person_boxes=tuple(person_boxes), pot_box=pot_box,
         )
         return frame, ann
 

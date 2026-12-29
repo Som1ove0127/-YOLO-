@@ -30,3 +30,4 @@ stove_guard/.pytest-tmp/
 !.env.example
 .idea/
 .vscode/
+.taste-skill/

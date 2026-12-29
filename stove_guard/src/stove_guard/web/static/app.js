@@ -287,11 +287,34 @@
     var frame = { card:card,shell:shell,images:images,index:0,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false,hasFrame:false,timer:0,interval:200,camera:null,stateAt:0,clockOffset:0,etag:null };
     frames.set(card.dataset.camera,frame);
     images[0].addEventListener("load",function () {
-      if (!document.hidden) { frame.hasFrame = true; paintFrameStatus(frame); }
+      if (!document.hidden) { frame.hasFrame = true; paintFrameStatus(frame); updateZoneOverlay(frame); }
     });
     images[0].addEventListener("error",function () { if (!frame.hasFrame) frameUnavailable(frame,"error","首帧尚未到达，正在重试"); });
     if (images[0].complete && images[0].naturalWidth) images[0].dispatchEvent(new Event("load"));
+    var zoneToggle = card.querySelector("[data-show-zones]");
+    if (zoneToggle) zoneToggle.addEventListener("change",function () { updateZoneOverlay(frame); });
     return frame;
+  }
+  function updateZoneOverlay(frame) {
+    if (!frame.card) return;
+    var svg = frame.card.querySelector("[data-zone-overlay]"), toggle = frame.card.querySelector("[data-show-zones]");
+    if (!svg || !toggle) return;
+    var image = frame.images[frame.index], width = image.naturalWidth, height = image.naturalHeight;
+    var shouldHide = !toggle.checked || !width || !height;
+    svg.toggleAttribute("hidden",shouldHide);
+    if (shouldHide) return;
+    svg.setAttribute("viewBox","0 0 " + width + " " + height);
+    var detector = (frame.camera || {}).detector || {}, any = false;
+    [["stove",detector.stove_zone],["work",detector.work_zone]].forEach(function (item) {
+      var polygon = svg.querySelector("[data-" + item[0] + "-polygon]"), points = (item[1] || {}).points || [];
+      var valid = points.length >= 3 && points.every(function (p) { return p.length === 2 && p.every(function (n) { return Number.isFinite(n) && n >= 0 && n <= 1; }); });
+      polygon.setAttribute("points",valid ? points.map(function (p) { return (p[0] * width) + "," + (p[1] * height); }).join(" ") : "");
+      var label = svg.querySelector("[data-" + item[0] + "-zone-label]");
+      label.toggleAttribute("hidden",!valid);
+      if (valid) { label.setAttribute("x",points[0][0] * width + 5); label.setAttribute("y",Math.max(20,points[0][1] * height - 8)); label.setAttribute("font-size",Math.max(13,width / 60)); }
+      if (valid) any = true;
+    });
+    if (!any) { svg.setAttribute("hidden",""); announce("此视频源尚未设置标定区域，请到设备管理配置。"); }
   }
   function frameUnavailable(frame,state,message) {
     frame.shell.dataset.frameState = state;
@@ -308,7 +331,7 @@
       text(frame.shell.querySelector("[data-live-label]"),"画面更新 · 判定不可用");
     } else {
       frame.shell.dataset.frameState = "ready"; frame.healthy = true;
-      text(frame.shell.querySelector("[data-live-label]"),"LIVE · 本机画面");
+      text(frame.shell.querySelector("[data-live-label]"),frame.camera && frame.camera.simulated ? "演示回放 · 脚本画面" : "LIVE · 本机画面");
     }
   }
   function scheduleFrame(frame,delay) {
@@ -344,6 +367,7 @@
             frame.images[frame.index].classList.remove("is-current"); image.classList.add("is-current"); frame.index = next;
             if (previous) URL.revokeObjectURL(previous); frame.urls[next] = url; committed = true;
             frame.etag = response.headers.get("ETag"); frame.hasFrame = true; frameTimestamp(frame,response); paintFrameStatus(frame);
+            updateZoneOverlay(frame);
           }
           resolve();
         });
@@ -416,7 +440,7 @@
     text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");
     text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
     var detectorStatus = camera.detector || {}, cookwareText;
-    if (!camera.running) cookwareText = "锅具待检测";
+    if (!healthy) cookwareText = "锅具待检测";
     else if (camera.pot === true) cookwareText = "检测到锅具";
     else if (camera.pot === false) cookwareText = "未检测到锅具";
     else if (detectorStatus.cookware_error) cookwareText = "锅具模型故障";
@@ -424,12 +448,38 @@
     else cookwareText = "锅具模型未配置";
     text(card.querySelector("[data-pot]"),cookwareText);
     var mode = (camera.detector || {}).mode || camera.mode || "none";
-    text(card.querySelector("[data-mode]"),(camera.running ? ({ custom:"自定义权重",coco:"COCO 人体 + 火焰先验",heuristic:"纯颜色先验" }[mode] || "未加载") : "尚未推理") + (camera.simulated ? " · 合成演示" : ""));
+    text(card.querySelector("[data-mode]"),camera.simulated ? "脚本驱动 · 不运行 YOLO" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
+    var meta = camera.source_meta || {};
+    text(card.querySelector("[data-demo-note]"),meta.note || "按演示脚本运行");
+    text(card.querySelector("[data-demo-time]"),Number.isFinite(meta.virtual_t) ? "脚本进度 " + meta.virtual_t.toFixed(1) + " / " + Number(meta.timeline_end || 0).toFixed(1) + " 秒" : "等待场景");
+    updateZoneOverlay(frame);
     var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
     paintFrameStatus(frame); age(frame);
     if (!frame.timer && !frame.busy) scheduleFrame(frame,0);
   }
+  function setCameraExpanded(card,expanded) {
+    if (expanded) document.querySelectorAll(".camera-card.is-expanded").forEach(function (other) {
+      if (other !== card) setCameraExpanded(other,false);
+    });
+    card.classList.toggle("is-expanded",expanded);
+    var button = card.querySelector("[data-expand-camera]");
+    button.setAttribute("aria-pressed",String(expanded));
+    button.setAttribute("aria-label",(expanded ? "恢复" : "放大") + card.querySelector("h2").textContent + "画面");
+    text(button,expanded ? "恢复多路视图" : "放大画面");
+    if (expanded) body.dataset.expandedCamera = card.dataset.camera;
+    else delete body.dataset.expandedCamera;
+  }
+  document.addEventListener("click",function (event) {
+    var button = event.target.closest("[data-expand-camera]");
+    if (!button) return;
+    setCameraExpanded(button.closest(".camera-card"),button.getAttribute("aria-pressed") !== "true");
+  });
+  document.addEventListener("keydown",function (event) {
+    if (event.key !== "Escape") return;
+    var card = document.querySelector(".camera-card.is-expanded");
+    if (card) { setCameraExpanded(card,false); card.querySelector("[data-expand-camera]").focus({preventScroll:true}); }
+  });
   function updateBanner(data) {
     var cameras = data.cameras || [], events = data.active_events || [], running = cameras.filter(function (c) { return c.running; }).length, faults = cameras.filter(function (c) { return c.state === "fault"; }).length;
     var urgent = events.filter(function (e) { return (RANK[e.current_level] || RANK[e.peak_level] || 0) >= 2; }).sort(function (a,b) { return (RANK[b.current_level] || RANK[b.peak_level]) - (RANK[a.current_level] || RANK[a.peak_level]); });
