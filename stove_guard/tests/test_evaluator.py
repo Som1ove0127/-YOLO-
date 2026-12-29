@@ -111,7 +111,7 @@ def test_repeat_respects_interval_and_quiet_period(env):
     assert storage.get_event(event_id)["repeat_count"] == 1
 
     recorder.acknowledge(event_id, "alice", "已回厨房", quiet_minutes=10)
-    quieted = recorder.apply(_alert(WarningLevel.NOTICE, 900), _observation(), now=now + 900)
+    quieted = recorder.apply(_alert(WarningLevel.NOTICE, 500), _observation(), now=now + 500)
     assert quieted["action"] == "none", "确认后的静默期内不应重复打扰"
 
 

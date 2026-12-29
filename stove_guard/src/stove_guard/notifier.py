@@ -11,8 +11,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
 import os
+import base64
+import subprocess
 import queue
 import smtplib
+import ssl
 import threading
 import time
 import urllib.error
@@ -21,7 +24,7 @@ from email.message import EmailMessage
 from email.utils import formatdate
 from typing import Any, Callable, Mapping
 
-from .storage import LEVELS, Storage, iso
+from .storage import LEVELS, Storage, iso, parse_iso
 
 LEVEL_LABELS = {"notice": "轻提示", "warning": "警示", "emergency": "紧急"}
 LEVEL_RANK = {level: index for index, level in enumerate(LEVELS)}
@@ -79,20 +82,83 @@ class AlertPayload:
 
 
 def play_local_sound(level: str, volume: int = 60) -> None:
-    """Pattern length/brightness follows the level, repeats follow volume."""
+    """Play PCM audio with real software amplitude control on Windows."""
+    import io
+    import math
+    import struct
+    import wave
+
+    volume = max(0, min(100, volume))
+    if volume == 0:
+        return
     pattern = SOUND_PATTERN.get(level, SOUND_PATTERN["notice"])
-    repeats = 1 if volume < 40 else 2 if volume < 80 else 3
-    if level == "emergency":
-        repeats = max(1, repeats)
     try:
         import winsound
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav:
+            wav.setparams((1, 2, 22050, 0, "NONE", "not compressed"))
+            for frequency, duration in pattern:
+                count = int(22050 * duration / 1000)
+                samples = [int(12000 * volume / 100 * min(1, i / 110, (count-i) / 110)
+                               * math.sin(2 * math.pi * frequency * i / 22050)) for i in range(count)]
+                wav.writeframes(struct.pack(f"<{count}h", *samples))
+        winsound.PlaySound(buffer.getvalue(), winsound.SND_MEMORY)
+    except ImportError as exc:
+        raise RuntimeError("本机声音需要 Windows 音频支持") from exc
 
-        for _ in range(repeats):
-            for freq, duration in pattern:
-                winsound.Beep(int(freq * (0.7 + volume / 250.0)), duration)
-    except (ImportError, RuntimeError):
-        for _ in range(repeats):
-            print("\a", end="", flush=True)
+
+def suppression_reason(event: Mapping[str, Any] | None, now: float) -> str:
+    if not event:
+        return ""
+    if event.get("ended_at"):
+        return "事件已结束"
+    moment = datetime.fromtimestamp(now, timezone.utc)
+    for field, label in (("exempt_until", "限时豁免"), ("quiet_until", "确认静默")):
+        try:
+            until = parse_iso(event.get(field))
+            if until and until > moment:
+                return label
+        except (ValueError, TypeError):
+            continue
+    return ""
+
+
+def speak_local_warning(volume: int) -> tuple[bool, str]:
+    """Windows offline SAPI speech. Fixed script, JSON stdin, bounded runtime."""
+    if os.name != "nt":
+        return False, "离线语音需要 Windows System.Speech"
+    if volume <= 0:
+        return False, "音量为 0，语音已静音"
+    script = r'''
+$ErrorActionPreference = 'Stop'
+try {
+    Add-Type -AssemblyName System.Speech
+    $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+    $voice = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*' } | Select-Object -First 1
+    if (-not $voice) { throw 'NO_OFFLINE_CHINESE_VOICE' }
+    $s.SelectVoice($voice.VoiceInfo.Name)
+    $v = [int][Console]::In.ReadToEnd()
+    $text = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('5qGj5Y+w5qOA5rWL5Yiw54Gr54Sw5LiU5peg5Lq65YC85a6I77yM6K+35Y+K5pe25Zue5Yiw5Y6o5oi/5qOA5p+l44CC'))
+    $s.Volume = [Math]::Max(1, [int]($v * 0.5))
+    $s.Speak($text)
+    $s.Volume = $v
+    $s.Speak($text)
+    $s.Dispose()
+    exit 0
+} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+'''
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    try:
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+            input=str(max(0, min(100, volume))), text=True, capture_output=True,
+            timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if result.returncode:
+            return False, "离线中文语音失败，请检查本机中文语音包和音频输出"
+        return True, "离线中文喊话已执行，音量由设定值的 50% 渐升至设定值"
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"离线语音执行失败：{type(exc).__name__}"
 
 
 def post_json(url: str, payload: Mapping[str, Any], timeout: float = 5.0) -> tuple[bool, str]:
@@ -123,7 +189,7 @@ class Notifier:
         senders: Mapping[str, Callable[[dict[str, Any], AlertPayload], tuple[bool, str]]] | None = None,
         clock: Callable[[], float] = time.time,
         sound: bool = True,
-        smtp_factory: Callable[[], Any] | None = None,
+        smtp_factory: Callable[..., Any] | None = None,
     ) -> None:
         self.storage = storage
         self.clock = clock
@@ -137,7 +203,7 @@ class Notifier:
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
         self._smtp_factory = smtp_factory
-        self._sent_keys: set[tuple[int, str, int]] = set()
+        self._sent_keys: set[tuple[int, str, int, int]] = set()
         self._start_worker()
 
     # ------------------------------------------------------------------ worker
@@ -184,16 +250,18 @@ class Notifier:
 
     def dispatch(self, payload: AlertPayload, quiet_until: str | None = None) -> int:
         """Queue one notification round; returns how many targets were selected."""
-        if quiet_until and LEVEL_RANK.get(payload.level, 0) < LEVEL_RANK["emergency"]:
+        if suppression_reason(self.storage.get_event(payload.event_id), self.clock()):
+            return 0
+        if quiet_until:
             try:
-                if datetime.fromisoformat(quiet_until) > datetime.now(timezone.utc):
+                if parse_iso(quiet_until) > datetime.fromtimestamp(self.clock(), timezone.utc):
                     return 0
             except ValueError:
                 pass
         targets = self.select_targets(payload)
         fresh = []
         for target in targets:
-            key = (payload.event_id, payload.level, int(target["id"]))
+            key = (payload.event_id, payload.level, int(target["id"]), payload.repeat)
             with self._lock:
                 if key in self._sent_keys:
                     continue
@@ -218,6 +286,11 @@ class Notifier:
 
     def _deliver(self, payload: AlertPayload, target: dict[str, Any]) -> None:
         channel = str(target.get("channel") or "")
+        reason = suppression_reason(self.storage.get_event(payload.event_id), self.clock())
+        if reason:
+            self.storage.record_delivery(event_id=payload.event_id, target_id=int(target["id"]),
+                                         channel=channel, level=payload.level, status="skipped", error=reason)
+            return
         sender = self._senders.get(channel)
         if sender is None:
             self.storage.record_delivery(
@@ -257,6 +330,11 @@ class Notifier:
         if not host:
             return False, "未配置 SMTP（STOVE_GUARD_SMTP_HOST）"
         port = int(os.environ.get("STOVE_GUARD_SMTP_PORT", "587"))
+        mode = os.environ.get("STOVE_GUARD_SMTP_SECURITY", "ssl" if port == 465 else "starttls").lower()
+        if mode not in {"ssl", "starttls", "none"}:
+            return False, "SMTP_SECURITY 只能是 ssl、starttls、none"
+        if mode == "none" and host.lower() not in {"127.0.0.1", "localhost", "::1"}:
+            return False, "明文 SMTP 仅允许本机回环地址用于联调"
         user = os.environ.get("STOVE_GUARD_SMTP_USER", "")
         password = os.environ.get("STOVE_GUARD_SMTP_PASSWORD", "")
         sender = os.environ.get("STOVE_GUARD_SMTP_FROM", user or "stove-guard@localhost")
@@ -267,10 +345,13 @@ class Notifier:
         message["Date"] = formatdate(localtime=True)
         message.set_content(payload.text())
         try:
-            with smtplib.SMTP(host, port, timeout=8) as client:
+            factory = self._smtp_factory or (smtplib.SMTP_SSL if mode == "ssl" else smtplib.SMTP)
+            options = {"context": ssl.create_default_context()} if mode == "ssl" else {}
+            with factory(host, port, timeout=8, **options) as client:
                 client.ehlo()
-                if port != 25:
-                    client.starttls()
+                if mode == "starttls":
+                    client.starttls(context=ssl.create_default_context())
+                    client.ehlo()
                 if user:
                     client.login(user, password)
                 client.send_message(message)
@@ -285,6 +366,10 @@ class Notifier:
     def _send_local(self, target: dict[str, Any], payload: AlertPayload) -> tuple[bool, str]:
         if not self.sound_enabled:
             return False, "本地声音已关闭"
-        volume = int(self.storage.get_setting("sound_volume", 60) or 60)
+        volume = int(self.storage.get_setting("sound_volume", 60))
+        if volume <= 0:
+            return False, "音量为 0，本机声音已静音"
         play_local_sound(payload.level, volume)
+        if payload.elapsed_seconds >= 60:
+            return speak_local_warning(volume)
         return True, f"本机提示音已播放（音量 {volume}）"

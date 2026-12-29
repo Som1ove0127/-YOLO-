@@ -15,7 +15,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from .notifier import AlertPayload
+from .notifier import AlertPayload, suppression_reason
 from .state_machine import RiskResult, RiskState, WarningLevel
 from .storage import Storage
 from .temporal import Observation
@@ -145,18 +145,30 @@ class EpisodeRecorder:
             return effects
 
         if result.state is RiskState.RISK_ALERT and result.level is not WarningLevel.NONE:
-            if level != self.current_level:
-                event = self.storage.get_event(self.event_id)
-                if event and not event.get("acked_at"):
-                    self.storage.escalate_event(self.event_id, level=level, confidence=result.flame_confidence or 0.0)
+            event = self.storage.get_event(self.event_id)
+            changed = level != self.current_level
+            if changed:
+                self.storage.escalate_event(self.event_id, level=level, confidence=result.flame_confidence or 0.0)
                 self.current_level = level
-                self._last_notify = now
                 effects.update({"action": "escalated", "level": level})
-                self._notify(result, now, repeat=int(effects.get("repeat", 0)) + 1)
+            if suppression_reason(event, now):
+                return effects
+            if event and event.get("exempt_until") and self.storage.consume_expired_exemption(
+                self.event_id, datetime.fromtimestamp(now, timezone.utc)
+            ):
+                self.storage.bump_repeat(self.event_id)
+                repeat = int(event.get("repeat_count") or 0) + 1
+                self._last_notify = now
+                effects.update({"action": "exemption_expired", "level": level, "repeat": repeat})
+                self._notify(result, now, repeat=repeat)
+                return effects
+            if changed:
+                self._last_notify = now
+                self._notify(result, now, repeat=int(event.get("repeat_count") or 0))
                 return effects
             if now - self._last_notify >= self.policy.repeat_seconds:
                 event = self.storage.get_event(self.event_id)
-                if event and not self._is_quiet(event):
+                if event and not suppression_reason(event, now):
                     self.storage.bump_repeat(self.event_id)
                     self._last_notify = now
                     repeat = int(event.get("repeat_count") or 0) + 1
@@ -165,17 +177,8 @@ class EpisodeRecorder:
                     return effects
         return effects
 
-    def _is_quiet(self, event: dict[str, Any]) -> bool:
-        quiet = event.get("quiet_until")
-        if not quiet:
-            return False
-        try:
-            return datetime.fromisoformat(str(quiet)) > datetime.now(timezone.utc)
-        except ValueError:
-            return False
-
     def _notify(self, result: RiskResult, now: float, repeat: int) -> None:
-        if self.on_alert is None:
+        if self.on_alert is None or suppression_reason(self.storage.get_event(int(self.event_id or 0)), now):
             return
         payload = AlertPayload(
             event_id=int(self.event_id or 0),
@@ -209,11 +212,17 @@ class EpisodeRecorder:
         return path.relative_to(base).as_posix()
 
     # ------------------------------------------------------------------- acking
+    def exempt(self, event_id: int, user: str, minutes: int = 30) -> dict[str, Any]:
+        with self._lock:
+            return self.storage.exempt_event(event_id, user=user, minutes=minutes,
+                                            now=datetime.fromtimestamp(self.clock(), timezone.utc))
+
     def acknowledge(self, event_id: int, user: str, note: str = "", quiet_minutes: float = 0.0) -> dict[str, Any] | None:
-        event = self.storage.ack_event(event_id, user=user, note=note, quiet_seconds=int(quiet_minutes * 60))
-        if event and event_id == self.event_id:
-            self._last_notify = 0.0
-        return event
+        with self._lock:
+            event = self.storage.ack_event(event_id, user=user, note=note, quiet_seconds=int(quiet_minutes * 60))
+            if event and event_id == self.event_id:
+                self._last_notify = 0.0
+            return event
 
 
 def snapshot_path(storage_root: Path, relative: str) -> Path | None:

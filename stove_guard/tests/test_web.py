@@ -205,6 +205,25 @@ def test_post_without_csrf_is_rejected(site):
     assert client.get("/").status == 303
 
 
+def test_exemption_form_and_api_state_for_regular_user(site):
+    client, storage = site["client"], site["storage"]
+    client.login("viewer", "Viewer12345")
+    event_id = _open_event(storage)
+    page = client.get(f"/events/{event_id}")
+    assert page.status == 200 and 'name="minutes"' in page.text
+    endpoint = f"/events/{event_id}/exempt"
+    assert client.post(endpoint, form={"minutes": "10"}).status == 403
+    assert client.post(endpoint, form={"csrf": client.csrf, "minutes": "5"}).status == 400
+    result = client.post(endpoint, form={"csrf": client.csrf, "minutes": "30"})
+    assert result.status == 303
+    active = client.get("/api/state").json()["active_events"][0]
+    assert active["suppression_reason"] == "限时豁免"
+    assert active["exempt_until"] and active["repeat_count"] == 0
+    assert not storage.get_event(event_id)["acked_at"]
+    storage.close_event(event_id, ended_at=utc_now(), end_reason="test")
+    assert client.post(endpoint, form={"csrf": client.csrf}).status == 409
+
+
 def test_events_pages_and_ack_api(site):
     client = site["client"]
     client.login("admin", "Admin12345")

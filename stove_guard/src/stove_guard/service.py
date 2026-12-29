@@ -557,6 +557,14 @@ class MonitorService:
             return b""
         return runtime.preview.get()[0]
 
+    def exempt(self, event_id: int, user: str, minutes: int = 30) -> dict[str, Any]:
+        with self._lock:
+            runtimes = list(self._runtimes.values())
+        for runtime in runtimes:
+            if runtime.recorder is not None and runtime.recorder.event_id == event_id:
+                return runtime.recorder.exempt(event_id, user, minutes)
+        return self.storage.exempt_event(event_id, user=user, minutes=minutes)
+
     def acknowledge(self, event_id: int, user: str, note: str = "", quiet_minutes: float | None = None) -> dict[str, Any] | None:
         quiet = self._settings["quiet_minutes"] if quiet_minutes is None else quiet_minutes
         for runtime in list(self._runtimes.values()):

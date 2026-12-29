@@ -187,8 +187,8 @@
       var echo = node("span","ack-feedback","已确认 · 请处理现场风险"); echo.setAttribute("aria-hidden","true"); card.appendChild(echo);
       setTimeout(function () { echo.remove(); },motionOK() ? 960 : 0);
     });
-    announce("已记录确认，持续风险仍需现场处理，紧急提醒按原规则继续。");
-    if (latestData) updateBanner(latestData); lastPartialAt = 0;
+    announce("已记录确认，静默期内暂停提醒，风险继续计时分级。");
+    refresh(); lastPartialAt = 0;
   }
   function loading(form,enabled,submitter) {
     form.dataset.submitting = enabled ? "true" : "false";
@@ -212,17 +212,24 @@
     if (form.dataset.submitting === "true") { event.preventDefault(); return; }
     if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
     var submitter = event.submitter || form.querySelector('[type="submit"]');
-    if (form.matches(".ack-form") || form.dataset.partialForm) {
+    if (form.matches(".ack-form,.exempt-form") || form.dataset.partialForm) {
       event.preventDefault(); loading(form,true,submitter);
       try {
-        if (form.matches(".ack-form")) {
+        if (form.matches(".ack-form,.exempt-form")) {
           // Same original endpoint, field names, csrf and URL-encoded POST body.
           var response = await request(form.action, { method:"POST", body:new URLSearchParams(new FormData(form)), headers:{ Accept:"text/html" } });
           if (!response.ok) throw Error("确认失败（HTTP " + response.status + "），请重试");
           var result = new DOMParser().parseFromString(await response.text(),"text/html");
           if (!result.querySelector(".toast-ok")) throw Error("尚未收到确认成功反馈，请到记录详情核对");
-          var id = new URL(form.action).pathname.split("/")[2], card = form.closest(".camera-card"); ackFeedback(id,card ? card.dataset.level : "warning");
-          if (!card) {
+          var id = new URL(form.action).pathname.split("/")[2], card = form.closest(".camera-card");
+          if (form.matches(".exempt-form")) {
+            document.querySelectorAll('.sg-toast[data-event-id="' + id + '"]').forEach(closeToast);
+            toast("ok","提醒已限时豁免","继续计时和分级，到期风险持续会补报。");
+            var status = form.parentElement.querySelector("[data-exempt-status]");
+            text(status,"提醒已豁免 " + form.elements.minutes.value + " 分钟，风险继续计时。");
+            await refresh();
+          } else ackFeedback(id,card ? card.dataset.level : "warning");
+          if (!card && form.matches(".ack-form")) {
             var confirmation = node("p","toast toast-ok","已确认 · 风险是否解除仍以现场和监测为准"); confirmation.setAttribute("role","status"); confirmation.tabIndex = -1; form.replaceWith(confirmation); confirmation.focus();
           }
         } else {
@@ -345,7 +352,25 @@
     }
     var id = camera.event_id ? String(camera.event_id) : "";
     if (id !== card.dataset.event) { card.dataset.event = id; card.dataset.acked = "false"; var old = card.querySelector(".ack-form"); if (old) old.remove(); }
-    var ackLevel = acknowledged[id], isAcked = !!ackLevel && (RANK[ackLevel] || 0) >= (RANK[level] || 0);
+    var activeEvent = ((latestData || {}).active_events || []).find(function (e) { return String(e.id) === id; });
+    var isAcked = !!(activeEvent && activeEvent.acked_at);
+    var controls = card.querySelector("[data-exempt-controls]");
+    if (controls && controls.dataset.event !== id) {
+      controls.dataset.event = id; controls.replaceChildren();
+      if (id) {
+        var exemption = node("form","inline-form exempt-form"); exemption.method = "post"; exemption.action = "/events/" + encodeURIComponent(id) + "/exempt";
+        var hidden = node("input"); hidden.type = "hidden"; hidden.name = "csrf"; hidden.value = csrf;
+        var label = node("label","","提醒豁免 "), select = node("select"); select.name = "minutes"; select.setAttribute("aria-label","提醒豁免时长");
+        [10,20,30].forEach(function (n) { var option = node("option","",n + " 分钟"); option.value = String(n); option.selected = n === 30; select.appendChild(option); });
+        label.appendChild(select); var exemptButton = node("button","btn btn-secondary","暂时不打扰"); exemptButton.type = "submit";
+        exemption.append(hidden,label,exemptButton); var exemptionStatus = node("p","muted"); exemptionStatus.dataset.exemptStatus = ""; exemptionStatus.setAttribute("role","status"); controls.append(exemption,exemptionStatus);
+      }
+    }
+    if (controls && activeEvent) {
+      var quietText = activeEvent.suppression_reason;
+      var until = quietText === "限时豁免" ? activeEvent.exempt_until : activeEvent.quiet_until;
+      text(controls.querySelector("[data-exempt-status]"),quietText ? quietText + "中，剩余 " + seconds((Date.parse(until) - serverTime) / 1000) + "；继续计时分级。" : "继续计时分级；豁免到期风险持续会补报。豁免不代表安全。");
+    }
     if (id && !card.querySelector(".ack-form") && !isAcked) {
       var form = node("form","inline-form ack-form"); form.method = "post"; form.action = "/events/" + encodeURIComponent(id) + "/ack";
       var token = node("input"); token.type = "hidden"; token.name = "csrf"; token.value = csrf;
@@ -389,6 +414,7 @@
       title = "本地图片检测模式"; detail = "无需摄像头，选择图片即可检测；不启动离人计时与告警。";
     }
     if (urgent.length && acknowledged[String(urgent[0].id)]) detail += " · 已记录确认，风险仍需处理";
+    if (urgent.length && urgent[0].suppression_reason) detail += " · " + urgent[0].suppression_reason + "中，继续计时";
     var changed = banner.dataset.level !== level || banner.querySelector("strong").textContent !== title;
     banner.dataset.level = level; text(document.getElementById("alert-title"),title); text(document.getElementById("alert-detail"),detail);
     var tone = level === "emergency" ? "danger" : level === "fault" ? "fault" : level === "ok" ? "ok" : level === "none" ? "muted" : "warn";
@@ -400,10 +426,12 @@
   }
   function beep(level) {
     if (!navigator.userActivation || !navigator.userActivation.hasBeenActive) return;
+    var volume = Math.max(0,Math.min(100,Number((latestData || {}).sound_volume === undefined ? 60 : latestData.sound_volume)));
+    if (!volume) return;
     try {
       if (!audioCtx) { var Ctor = window.AudioContext || window.webkitAudioContext; if (!Ctor) return; audioCtx = new Ctor(); }
       if (audioCtx.state !== "running") return;
-      var gain = audioCtx.createGain(); gain.gain.value = .15; gain.connect(audioCtx.destination); var start = audioCtx.currentTime;
+      var gain = audioCtx.createGain(); gain.gain.value = .25 * volume / 100; gain.connect(audioCtx.destination); var start = audioCtx.currentTime;
       (level === "emergency" ? [988,740,988] : [880,660]).forEach(function (hz,i) { var osc = audioCtx.createOscillator(); osc.frequency.value = hz; osc.connect(gain); osc.start(start + i * .22); osc.stop(start + i * .22 + .14); });
       setTimeout(function () { gain.disconnect(); },1200);
     } catch (_) { /* Visual and text alerts stay available. */ }
@@ -422,11 +450,16 @@
       updateBanner(data);
       (data.active_events || []).forEach(function (event) {
         var id = String(event.id), level = event.current_level || event.peak_level;
-        if ((RANK[level] || 0) < 2 || seen[id] === level) return;
-        seen[id] = level; if ((RANK[acknowledged[id]] || 0) >= RANK[level]) return;
+        var revision = level + ":" + (event.repeat_count || 0);
+        if (event.suppression_reason) {
+          seen[id] = revision;
+          document.querySelectorAll('.sg-toast[data-event-id="' + id + '"]').forEach(closeToast);
+          return;
+        }
+        if ((RANK[level] || 0) < 1 || seen[id] === revision) return;
+        seen[id] = revision;
         toast(level,LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + " 的离人计时已达阈值，请核对画面并到现场处置。",event.id); beep(level);
       });
-      if ((data.active_events || []).some(function (e) { return e.current_level === "emergency" || e.peak_level === "emergency"; }) && Date.now() - lastBeep > 10000) { lastBeep = Date.now(); beep("emergency"); }
       store("sg-seen",seen,sessionStorage); store("sg-acknowledged",acknowledged,sessionStorage);
       var signature = JSON.stringify([data.recent_events,data.active_events]);
       if (!hasInitialState) {

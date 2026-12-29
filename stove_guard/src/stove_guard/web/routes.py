@@ -19,7 +19,7 @@ from typing import Any, Sequence
 from urllib.parse import quote
 
 from ..detector import Zone, default_zones
-from ..notifier import AlertPayload
+from ..notifier import AlertPayload, suppression_reason
 from ..state_machine import LEVEL_LABELS, STATE_LABELS
 from ..storage import StorageError
 from . import charts
@@ -43,6 +43,18 @@ class Site:
 
 
 # --------------------------------------------------------------------- helpers
+def _exemption_form(event: dict[str, Any] | None, csrf: str) -> str:
+    if not event or event.get("ended_at"):
+        return ""
+    return f'''<form method="post" action="/events/{int(event['id'])}/exempt" class="inline-form exempt-form">
+<input type="hidden" name="csrf" value="{H.esc(csrf)}">
+<label>提醒豁免 <select name="minutes" aria-label="提醒豁免时长">
+<option value="10">10 分钟</option><option value="20">20 分钟</option>
+<option value="30" selected>30 分钟</option></select></label>
+<button class="btn btn-secondary" type="submit">暂时不打扰</button></form>
+<p class="muted" data-exempt-status>继续计时和分级，到期风险持续会补报。豁免不代表安全。</p>'''
+
+
 def _local_midnight(days_ago: int = 0) -> str:
     local_now = datetime.now().astimezone()
     midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=days_ago)
@@ -613,6 +625,7 @@ def build_router(site: Site) -> Router:
   <p class="camera-mode muted" data-mode>{H.esc(mode)}{simulated}</p>
   <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
   <div class="camera-response"><span class="hint" data-ack-status>{H.esc(ack_text)}</span>{ack_button}</div>
+  <div data-exempt-controls data-event="{H.esc(event_id)}">{_exemption_form(event, req.csrf_token)}</div>
 </section>"""
 
     # ------------------------------------------------------------------- events
@@ -723,6 +736,9 @@ def build_router(site: Site) -> Router:
   {H.field("处置说明（可选）", "note", "", hint="例如：已回到灶台、已关火、误报说明")}
   {H.submit("已查看并确认", "warn")}
 </form>"""
+        ack_form += _exemption_form(event, req.csrf_token)
+        if event.get("exempt_until"):
+            ack_form += f'<p class="toast toast-warn">提醒豁免截止 {H.fmt_time(event["exempt_until"])}，风险持续计时；到期将重新核对。</p>'
         snapshot = ""
         if event.get("snapshot_path"):
             snapshot = f'<img class="snapshot" alt="触发时的现场截图" src="/api/snapshot/{int(event_id)}">'
@@ -766,7 +782,17 @@ def build_router(site: Site) -> Router:
             raise HTTPError(404, str(exc)) from exc
         site.storage.log("ack", f"用户 {req.user['username']} 确认记录 {event_id}：{note}", level="info")
         target = f"/events/{event_id}" if updated else "/events"
-        return Response.redirect(f"{target}?flash=" + quote("已确认；非紧急提醒将在静默期内暂停"))
+        return Response.redirect(f"{target}?flash=" + quote("已确认；提醒将在静默期内暂停，风险继续计时分级"))
+
+    def event_exempt(req: Request, event_id: str) -> Response:
+        try:
+            minutes = int(req.param("minutes", default="30"))
+            site.service.exempt(int(event_id), req.user["username"], minutes)
+        except ValueError as exc:
+            raise HTTPError(400, "豁免时长只能选择 10、20、30 分钟") from exc
+        except StorageError as exc:
+            raise HTTPError(409, str(exc)) from exc
+        return Response.redirect(f"/events/{event_id}?flash=" + quote(f"提醒已豁免 {minutes} 分钟；继续计时与分级"))
 
     # -------------------------------------------------------------------- stats
     def stats_page(req: Request) -> Response:
@@ -1035,7 +1061,9 @@ def build_router(site: Site) -> Router:
         body = f"""
 {banner}
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
+<p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器提示音需先点击页面，且遵守音量与静默设置。</p>
 {H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">保存后立即应用到运行设备，请核对阈值顺序</span>{H.submit("保存设置")}</div></form>')}
+{H.card("本机语音与提醒豁免", '<p>本机通知在离人满 60 秒后的提醒轮次尝试离线中文喊话，两遍音量由设定值的 50% 升至设定值。需要 Windows 中文语音包、已启用的本机通知对象及音频输出。音量 0 或启动参数 --no-sound 会关闭本机声音。失败可在事件通知投递中查看。</p><p>总览和事件详情可选择 10、20、30 分钟提醒豁免，默认 30 分钟。期间仍显示风险、继续计时分级；有效画面确认风险持续时到期补报。重启会结束旧事件，新事件不继承豁免。</p>')}
 {H.card("本机显示偏好", '''
 <div class="display-preferences">
   <label class="preference"><input type="checkbox" data-pref="motion"><span><strong>减少动效</strong><small>关闭过渡、呼吸与数字滚动，始终遵循系统减少动态效果设置</small></span></label>
@@ -1043,13 +1071,13 @@ def build_router(site: Site) -> Router:
   <label class="preference"><input type="checkbox" data-pref="wall"><span><strong>电视墙模式</strong><small>突出视频与关键状态，隐藏次要内容；按 Esc 退出</small></span></label>
 </div><p class="hint">仅保存在当前浏览器，不修改监测阈值与服务器配置。</p>''')}
 {H.card("通知对象", H.table(["姓名", "关系", "通道", "联系方式", "最低等级", "优先级", "状态", "操作"], target_rows) + add_target,
-        subtitle="对象按等级与优先级选择；同一事件同一等级只通知一次")}
+        subtitle="按等级与优先级选择；同一提醒轮次去重，冷却结束可重复提醒")}
 {H.card("通知测试", f'''
 <form method="post" action="/settings/test" class="inline-form">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   <button class="btn btn-warn" type="submit">发送一条测试通知（轻提示）</button>
 </form>
-<p class="muted small">测试消息不会写入事件表；页面提示对象会在弹窗区看到「测试通知」。</p>''')}
+<p class="muted small">测试消息不会写入事件表；结果请查看通知投递记录。语音喊话需事件离人时长达到 60 秒。</p>''')}
 {H.card("数据维护", f'''
 <form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将按保留天数删除过期事件与截图，确定继续？">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
@@ -1365,7 +1393,10 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             )
-        active = site.storage.query("SELECT id, camera_id, started_at, current_level, peak_level FROM events WHERE ended_at IS NULL")
+        active = site.storage.query("SELECT id, camera_id, started_at, current_level, peak_level, acked_at, "
+                                    "quiet_until, exempt_until, repeat_count FROM events WHERE ended_at IS NULL")
+        for event in active:
+            event["suppression_reason"] = suppression_reason(event, time.time())
         recent = site.storage.list_events(limit=5)
         return Response.json(
             {
@@ -1382,6 +1413,7 @@ def build_router(site: Site) -> Router:
                     for row in recent
                 ],
                 "server_time": status["server_time"],
+                "sound_volume": site.service.settings.get("sound_volume", 60),
             }
         )
 
@@ -1461,6 +1493,7 @@ def build_router(site: Site) -> Router:
     router.add("GET", "/models", models_page)
     router.add("GET", r"/events/(?P<event_id>\d+)", event_detail)
     router.add("POST", r"/events/(?P<event_id>\d+)/ack", event_ack)
+    router.add("POST", r"/events/(?P<event_id>\d+)/exempt", event_exempt)
     router.add("GET", "/stats", stats_page)
     router.add("GET", "/cameras", cameras_page, admin=True)
     router.add("POST", "/cameras/add", camera_add, admin=True)

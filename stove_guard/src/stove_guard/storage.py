@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 LEVELS = ("notice", "warning", "emergency")
 ROLES = ("admin", "user")
 CHANNELS = ("local", "webhook", "email")
@@ -209,6 +209,8 @@ class Storage:
                     )
                 if version < 1:
                     self._conn.executescript(_SCHEMA)
+                if version < 2:
+                    self._conn.execute("ALTER TABLE events ADD COLUMN exempt_until TEXT")
                 self._conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._conn.commit()
             except sqlite3.Error as exc:
@@ -498,6 +500,39 @@ class Storage:
                 (event_id, iso(now), "ack", user, note),
             )
         return self.get_event(event_id)
+
+    def exempt_event(self, event_id: int, *, user: str, minutes: int = 30,
+                     now: datetime | None = None) -> dict[str, Any]:
+        if minutes not in (10, 20, 30):
+            raise ValueError("豁免时长只能选择 10、20、30 分钟")
+        moment = now or utc_now()
+        until = iso(moment + timedelta(minutes=minutes))
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE events SET exempt_until=? WHERE id=? AND ended_at IS NULL", (until, event_id)
+            )
+            if cursor.rowcount != 1:
+                raise StorageError("只能豁免尚未结束的事件")
+            conn.execute(
+                "INSERT INTO event_actions(event_id,ts,action,user_id,detail) VALUES(?,?,?,?,?)",
+                (event_id, iso(moment), "exempt", user, f"豁免 {minutes} 分钟，至 {until}；继续计时与分级"),
+            )
+        return self.get_event(event_id)
+
+    def consume_expired_exemption(self, event_id: int, now: datetime) -> bool:
+        """Consume once, only when a valid observation still confirms an active risk."""
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                "UPDATE events SET exempt_until=NULL WHERE id=? AND ended_at IS NULL "
+                "AND exempt_until IS NOT NULL AND exempt_until<=?", (event_id, iso(now)),
+            )
+            if cursor.rowcount != 1:
+                return False
+            conn.execute(
+                "INSERT INTO event_actions(event_id,ts,action,detail) VALUES(?,?,?,?)",
+                (event_id, iso(now), "exemption_expired", "豁免到期且风险持续，补报当前等级"),
+            )
+            return True
 
     def add_event_action(self, event_id: int, *, action: str, user: str = "", detail: str = "") -> None:
         self.execute(
