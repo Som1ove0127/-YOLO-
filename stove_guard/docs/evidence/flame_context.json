@@ -1,0 +1,2005 @@
+{
+  "scope": "Viewed development frames, approximate center-in-region hits at 384x216, no AP or field estimate",
+  "models": {
+    "v7": {
+      "sha256": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+      "rows": [
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 475,
+          "label": "blue",
+          "region": [
+            259,
+            168,
+            293,
+            180
+          ],
+          "boxes": [
+            [
+              877.2117919921875,
+              564.006591796875,
+              968.2071533203125,
+              590.873291015625,
+              0.6195879578590393,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 650,
+          "label": "blue",
+          "region": [
+            207,
+            175,
+            297,
+            201
+          ],
+          "boxes": [
+            [
+              683.0269775390625,
+              577.26806640625,
+              985.8243408203125,
+              675.209228515625,
+              0.6769785284996033,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 660,
+          "label": "blue",
+          "region": [
+            207,
+            175,
+            297,
+            201
+          ],
+          "boxes": [
+            [
+              677.2545166015625,
+              577.2828369140625,
+              984.7037353515625,
+              675.81103515625,
+              0.7084668874740601,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 775,
+          "label": "warm",
+          "region": [
+            235,
+            12,
+            327,
+            116
+          ],
+          "boxes": [
+            [
+              783.697265625,
+              61.54510498046875,
+              1158.373291015625,
+              363.31103515625,
+              0.6230301856994629,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 800,
+          "label": "warm",
+          "region": [
+            240,
+            20,
+            325,
+            117
+          ],
+          "boxes": [
+            [
+              850.794189453125,
+              70.97494506835938,
+              1138.261474609375,
+              364.6497497558594,
+              0.6878265142440796,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 950,
+          "label": "warm",
+          "region": [
+            152,
+            40,
+            278,
+            150
+          ],
+          "boxes": [
+            [
+              62.19403076171875,
+              362.8193359375,
+              178.57833862304688,
+              477.671142578125,
+              0.610468864440918,
+              0.0
+            ],
+            [
+              428.2628479003906,
+              139.981201171875,
+              975.3184814453125,
+              503.053466796875,
+              0.5701431632041931,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 1000,
+          "label": "warm",
+          "region": [
+            175,
+            36,
+            280,
+            146
+          ],
+          "boxes": [
+            [
+              569.39599609375,
+              229.87570190429688,
+              770.7376708984375,
+              478.4547424316406,
+              0.5914098620414734,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 2812,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "vfd",
+          "input_size": 640,
+          "idx": 4136,
+          "label": "blue",
+          "region": [
+            85,
+            197,
+            218,
+            216
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "vfd",
+          "input_size": 640,
+          "idx": 4256,
+          "label": "blue",
+          "region": [
+            85,
+            197,
+            218,
+            216
+          ],
+          "boxes": [
+            [
+              235.301025390625,
+              445.07037353515625,
+              468.74810791015625,
+              480.0,
+              0.48425790667533875,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 1860,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 2850,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3000,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3120,
+          "label": "warm",
+          "region": [
+            227,
+            59,
+            330,
+            165
+          ],
+          "boxes": [
+            [
+              767.1929931640625,
+              188.6566162109375,
+              1144.4998779296875,
+              560.02783203125,
+              0.6889588832855225,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3240,
+          "label": "warm",
+          "region": [
+            230,
+            91,
+            320,
+            158
+          ],
+          "boxes": [
+            [
+              790.562744140625,
+              276.44537353515625,
+              1055.628173828125,
+              516.2274780273438,
+              0.8031800389289856,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3330,
+          "label": "warm",
+          "region": [
+            228,
+            92,
+            320,
+            160
+          ],
+          "boxes": [
+            [
+              796.2711181640625,
+              286.2978515625,
+              1063.6527099609375,
+              512.468505859375,
+              0.7263075113296509,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3450,
+          "label": "warm",
+          "region": [
+            228,
+            69,
+            318,
+            164
+          ],
+          "boxes": [
+            [
+              778.5611572265625,
+              215.10467529296875,
+              1055.0302734375,
+              516.7230834960938,
+              0.7359440326690674,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3660,
+          "label": "warm",
+          "region": [
+            226,
+            65,
+            324,
+            158
+          ],
+          "boxes": [
+            [
+              781.83935546875,
+              207.74778747558594,
+              1102.421630859375,
+              519.9569091796875,
+              0.6223692297935486,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3780,
+          "label": "warm",
+          "region": [
+            221,
+            65,
+            325,
+            150
+          ],
+          "boxes": [
+            [
+              825.199951171875,
+              203.64076232910156,
+              1108.356689453125,
+              509.6568603515625,
+              0.7245432138442993,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "drill_70s",
+          "input_size": 640,
+          "idx": 1721,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "ankeny",
+          "input_size": 640,
+          "idx": 1798,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [
+            [
+              392.8590087890625,
+              354.169677734375,
+              561.3875732421875,
+              466.77093505859375,
+              0.7030065059661865,
+              0.0
+            ]
+          ],
+          "hit": false
+        },
+        {
+          "file": "ankeny",
+          "input_size": 640,
+          "idx": 2517,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 839,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 2517,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 3357,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 4196,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 659,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 1319,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 3237,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 4555,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 599,
+          "label": "extra_warm",
+          "region": [
+            55,
+            94,
+            122,
+            145
+          ],
+          "boxes": [
+            [
+              104.98234558105469,
+              162.33639526367188,
+              195.71519470214844,
+              235.58462524414062,
+              0.5139765739440918,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 1798,
+          "label": "extra_warm",
+          "region": [
+            105,
+            81,
+            125,
+            103
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 3566,
+          "label": "extra_warm",
+          "region": [
+            230,
+            70,
+            275,
+            128
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 4166,
+          "label": "extra_warm",
+          "region": [
+            0,
+            0,
+            254,
+            139
+          ],
+          "boxes": [],
+          "hit": false
+        }
+      ],
+      "counts": {
+        "blue": [
+          4,
+          5
+        ],
+        "warm": [
+          10,
+          10
+        ],
+        "negative": [
+          0,
+          5
+        ],
+        "extra_negative": [
+          1,
+          10
+        ],
+        "extra_warm": [
+          1,
+          4
+        ]
+      },
+      "val": {
+        "images": 4,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        },
+        "rows": [
+          [
+            "02041_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02042_00.jpg",
+            0,
+            0,
+            2
+          ],
+          [
+            "02043_00.jpg",
+            1,
+            0,
+            0
+          ],
+          [
+            "02044_00.jpg",
+            0,
+            0,
+            1
+          ]
+        ],
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 12,
+        "counts": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 7
+        },
+        "rows": [
+          [
+            "02045_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02046_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02047_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02048_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02049_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02050_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02051_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02052_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02053_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02054_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02055_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02056_00.jpg",
+            0,
+            0,
+            0
+          ]
+        ],
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "intake_eval": {
+        "photos": [
+          {
+            "id": 0,
+            "annotation": [
+              51,
+              37,
+              201,
+              99
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 1,
+            "annotation": [
+              0,
+              31,
+              240,
+              134
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 2,
+            "annotation": [
+              27,
+              9,
+              216,
+              125
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 16,
+            "annotation": [
+              92,
+              46,
+              220,
+              78
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 17,
+            "annotation": [
+              31,
+              9,
+              238,
+              113
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 20,
+            "annotation": [
+              0,
+              40,
+              240,
+              115
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 21,
+            "annotation": [
+              43,
+              18,
+              240,
+              94
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 22,
+            "annotation": [
+              76,
+              32,
+              150,
+              89
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  72.02562255859375,
+                  36.631835914860844,
+                  149.40885009765626,
+                  90.008999742457
+                ],
+                "confidence": 0.6126701235771179
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 23,
+            "annotation": [
+              27,
+              24,
+              226,
+              89
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 30,
+            "annotation": [
+              5,
+              47,
+              240,
+              123
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 35,
+            "annotation": [
+              6,
+              38,
+              240,
+              131
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 38,
+            "annotation": [
+              16,
+              49,
+              230,
+              135
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 41,
+            "annotation": [
+              11,
+              18,
+              229,
+              56
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 42,
+            "annotation": [
+              16,
+              33,
+              222,
+              87
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 43,
+            "annotation": [
+              0,
+              50,
+              240,
+              114
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 45,
+            "annotation": [
+              68,
+              48,
+              177,
+              93
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  55.421923828125,
+                  53.36472072601318,
+                  188.7831298828125,
+                  108.65226860046387
+                ],
+                "confidence": 0.46126773953437805
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 47,
+            "annotation": [
+              65,
+              80,
+              194,
+              113
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  61.35660400390625,
+                  75.49682807922363,
+                  206.0458740234375,
+                  120.09699783325195
+                ],
+                "confidence": 0.5559784173965454
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 25,
+            "annotation": [],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        ],
+        "night_negative_boxes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "counts": {
+          "tp": 3,
+          "fp": 0,
+          "fn": 14
+        }
+      }
+    },
+    "v11": {
+      "sha256": "df597cbbd54276fc9f2556bb52c1ee8ffc57cd6252c3a647ba5e32f4278c10ac",
+      "rows": [
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 475,
+          "label": "blue",
+          "region": [
+            259,
+            168,
+            293,
+            180
+          ],
+          "boxes": [
+            [
+              874.6942749023438,
+              564.7728881835938,
+              969.5656127929688,
+              590.6589965820312,
+              0.6920782327651978,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 650,
+          "label": "blue",
+          "region": [
+            207,
+            175,
+            297,
+            201
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 660,
+          "label": "blue",
+          "region": [
+            207,
+            175,
+            297,
+            201
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 775,
+          "label": "warm",
+          "region": [
+            235,
+            12,
+            327,
+            116
+          ],
+          "boxes": [
+            [
+              812.2388916015625,
+              70.0023193359375,
+              1136.1419677734375,
+              358.8228759765625,
+              0.6997568011283875,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 800,
+          "label": "warm",
+          "region": [
+            240,
+            20,
+            325,
+            117
+          ],
+          "boxes": [
+            [
+              859.0421142578125,
+              83.70166015625,
+              1133.1329345703125,
+              364.923828125,
+              0.8044443130493164,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 950,
+          "label": "warm",
+          "region": [
+            152,
+            40,
+            278,
+            150
+          ],
+          "boxes": [
+            [
+              498.2611083984375,
+              149.4761962890625,
+              916.3978271484375,
+              469.77099609375,
+              0.6456789970397949,
+              0.0
+            ],
+            [
+              66.24766540527344,
+              368.14898681640625,
+              174.30941772460938,
+              478.82208251953125,
+              0.4506741166114807,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 1000,
+          "label": "warm",
+          "region": [
+            175,
+            36,
+            280,
+            146
+          ],
+          "boxes": [
+            [
+              569.4534912109375,
+              151.19366455078125,
+              931.7744140625,
+              526.3018798828125,
+              0.5996009707450867,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "quiz_48s",
+          "input_size": 640,
+          "idx": 2812,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "vfd",
+          "input_size": 640,
+          "idx": 4136,
+          "label": "blue",
+          "region": [
+            85,
+            197,
+            218,
+            216
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "vfd",
+          "input_size": 640,
+          "idx": 4256,
+          "label": "blue",
+          "region": [
+            85,
+            197,
+            218,
+            216
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 1860,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 2850,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3000,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3120,
+          "label": "warm",
+          "region": [
+            227,
+            59,
+            330,
+            165
+          ],
+          "boxes": [
+            [
+              772.0521240234375,
+              197.3095703125,
+              1130.1263427734375,
+              548.5244750976562,
+              0.7444195747375488,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3240,
+          "label": "warm",
+          "region": [
+            230,
+            91,
+            320,
+            158
+          ],
+          "boxes": [
+            [
+              797.7225341796875,
+              284.49566650390625,
+              1062.3563232421875,
+              509.4384765625,
+              0.7858775854110718,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3330,
+          "label": "warm",
+          "region": [
+            228,
+            92,
+            320,
+            160
+          ],
+          "boxes": [
+            [
+              798.6099853515625,
+              306.549072265625,
+              1060.7498779296875,
+              509.9832763671875,
+              0.7140175700187683,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3450,
+          "label": "warm",
+          "region": [
+            228,
+            69,
+            318,
+            164
+          ],
+          "boxes": [
+            [
+              785.3631591796875,
+              220.70159912109375,
+              1062.8583984375,
+              519.060302734375,
+              0.7654539942741394,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3660,
+          "label": "warm",
+          "region": [
+            226,
+            65,
+            324,
+            158
+          ],
+          "boxes": [
+            [
+              795.0372314453125,
+              214.80967712402344,
+              1103.7552490234375,
+              515.41259765625,
+              0.7069267630577087,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "monitor_47s",
+          "input_size": 640,
+          "idx": 3780,
+          "label": "warm",
+          "region": [
+            221,
+            65,
+            325,
+            150
+          ],
+          "boxes": [
+            [
+              836.902099609375,
+              213.14813232421875,
+              1107.933837890625,
+              502.64508056640625,
+              0.7233095169067383,
+              0.0
+            ]
+          ],
+          "hit": true
+        },
+        {
+          "file": "drill_70s",
+          "input_size": 640,
+          "idx": 1721,
+          "label": "negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "ankeny",
+          "input_size": 640,
+          "idx": 1798,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [
+            [
+              394.9180908203125,
+              350.064453125,
+              560.5157470703125,
+              466.07830810546875,
+              0.7429631948471069,
+              0.0
+            ]
+          ],
+          "hit": false
+        },
+        {
+          "file": "ankeny",
+          "input_size": 640,
+          "idx": 2517,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 839,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 2517,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 3357,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "prevent",
+          "input_size": 640,
+          "idx": 4196,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 659,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 1319,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 3237,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "water",
+          "input_size": 640,
+          "idx": 4555,
+          "label": "extra_negative",
+          "region": [],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 599,
+          "label": "extra_warm",
+          "region": [
+            55,
+            94,
+            122,
+            145
+          ],
+          "boxes": [
+            [
+              104.02252197265625,
+              103.76278686523438,
+              330.15252685546875,
+              291.999267578125,
+              0.4547792077064514,
+              0.0
+            ]
+          ],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 1798,
+          "label": "extra_warm",
+          "region": [
+            105,
+            81,
+            125,
+            103
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 3566,
+          "label": "extra_warm",
+          "region": [
+            230,
+            70,
+            275,
+            128
+          ],
+          "boxes": [],
+          "hit": false
+        },
+        {
+          "file": "grease",
+          "input_size": 640,
+          "idx": 4166,
+          "label": "extra_warm",
+          "region": [
+            0,
+            0,
+            254,
+            139
+          ],
+          "boxes": [],
+          "hit": false
+        }
+      ],
+      "counts": {
+        "blue": [
+          1,
+          5
+        ],
+        "warm": [
+          10,
+          10
+        ],
+        "negative": [
+          0,
+          5
+        ],
+        "extra_negative": [
+          1,
+          10
+        ],
+        "extra_warm": [
+          0,
+          4
+        ]
+      },
+      "val": {
+        "images": 4,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        },
+        "rows": [
+          [
+            "02041_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02042_00.jpg",
+            0,
+            0,
+            2
+          ],
+          [
+            "02043_00.jpg",
+            1,
+            0,
+            0
+          ],
+          [
+            "02044_00.jpg",
+            0,
+            0,
+            1
+          ]
+        ],
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 12,
+        "counts": {
+          "tp": 0,
+          "fp": 6,
+          "fn": 7
+        },
+        "rows": [
+          [
+            "02045_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02046_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02047_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02048_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02049_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02050_00.jpg",
+            0,
+            1,
+            1
+          ],
+          [
+            "02051_00.jpg",
+            0,
+            0,
+            1
+          ],
+          [
+            "02052_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02053_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02054_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02055_00.jpg",
+            0,
+            0,
+            0
+          ],
+          [
+            "02056_00.jpg",
+            0,
+            0,
+            0
+          ]
+        ],
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "intake_eval": {
+        "photos": [
+          {
+            "id": 0,
+            "annotation": [
+              51,
+              37,
+              201,
+              99
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 1,
+            "annotation": [
+              0,
+              31,
+              240,
+              134
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 2,
+            "annotation": [
+              27,
+              9,
+              216,
+              125
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 16,
+            "annotation": [
+              92,
+              46,
+              220,
+              78
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 17,
+            "annotation": [
+              31,
+              9,
+              238,
+              113
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 20,
+            "annotation": [
+              0,
+              40,
+              240,
+              115
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 21,
+            "annotation": [
+              43,
+              18,
+              240,
+              94
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 22,
+            "annotation": [
+              76,
+              32,
+              150,
+              89
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  74.79293212890624,
+                  38.04504405850827,
+                  152.92705078125,
+                  91.99006575858911
+                ],
+                "confidence": 0.6546375751495361
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 23,
+            "annotation": [
+              27,
+              24,
+              226,
+              89
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  35.06830749511719,
+                  12.736811397337418,
+                  211.04658203125,
+                  103.30070654079539
+                ],
+                "confidence": 0.5066552758216858
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 30,
+            "annotation": [
+              5,
+              47,
+              240,
+              123
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 35,
+            "annotation": [
+              6,
+              38,
+              240,
+              131
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  12.031831359863281,
+                  36.71863374710083,
+                  180.37044677734374,
+                  124.10644798278808
+                ],
+                "confidence": 0.4798048138618469
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 38,
+            "annotation": [
+              16,
+              49,
+              230,
+              135
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 41,
+            "annotation": [
+              11,
+              18,
+              229,
+              56
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  10.192451477050781,
+                  20.036400681490584,
+                  172.76671142578124,
+                  53.295775391492285
+                ],
+                "confidence": 0.5422099828720093
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 42,
+            "annotation": [
+              16,
+              33,
+              222,
+              87
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  15.075096130371094,
+                  0.0,
+                  186.7162353515625,
+                  94.98968811035157
+                ],
+                "confidence": 0.552176296710968
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 43,
+            "annotation": [
+              0,
+              50,
+              240,
+              114
+            ],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 1
+          },
+          {
+            "id": 45,
+            "annotation": [
+              68,
+              48,
+              177,
+              93
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  60.7089111328125,
+                  54.91824245452881,
+                  188.26943359375,
+                  109.73443565368652
+                ],
+                "confidence": 0.7179411053657532
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 47,
+            "annotation": [
+              65,
+              80,
+              194,
+              113
+            ],
+            "predictions": [
+              {
+                "xyxy": [
+                  49.11257629394531,
+                  76.17401161193848,
+                  204.30150146484374,
+                  121.82807579040528
+                ],
+                "confidence": 0.504339337348938
+              }
+            ],
+            "tp": 1,
+            "fp": 0,
+            "fn": 0
+          },
+          {
+            "id": 25,
+            "annotation": [],
+            "predictions": [],
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        ],
+        "night_negative_boxes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "counts": {
+          "tp": 7,
+          "fp": 0,
+          "fn": 10
+        }
+      }
+    }
+  },
+  "extra_video_sha256": {
+    "ankeny": "4d5e2ee0d9887e5141f537fefa891423a020158242ad0d19bf61fce0add34780",
+    "prevent": "4449cbcfb73437bcf8009719132b998bdcf1c52ba8f4d11b8e7c85ad231df282",
+    "water": "48096bf8ec2703cd37e6059dc6d065c938046766c75ccd0be7eaa43280340250",
+    "grease": "56e96bebd23c15dafb6cc41cd6739868144c5199170338976e27f086ea4a6edd"
+  },
+  "derived_train": 144
+}

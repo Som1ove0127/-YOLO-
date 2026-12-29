@@ -23,10 +23,10 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, POT, default_flame, model_key
+from .profiles import FLAME, IMAGE_TRIAL, POT, default_flame, model_key
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
-from .storage import Storage
+from .storage import Storage, source_kind
 from .temporal import Observation, TemporalConfig, TemporalFilter, overlay
 
 SETTING_DEFAULTS: dict[str, Any] = {
@@ -67,7 +67,7 @@ SETTING_LABELS = {
     "sound_volume": "提示音音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默时长（分钟）",
-    "retention_days": "截图保留天数",
+    "retention_days": "截图与健康日志保留天数",
     "inference_fps": "推理帧率",
     "preview_fps": "预览帧率",
     "weights_path": "自定义权重路径（可选）",
@@ -140,7 +140,6 @@ class MonitorService:
         self._replay_thresholds: Thresholds | None = None
         self._replay_start_seconds = 0.0
         self._settings = self.load_settings()
-        self._last_health_write: dict[str, float] = {}
         self._last_retention = 0.0
         self._image_lock = threading.Lock()
         self._image_detector: StoveDetector | None = None
@@ -335,7 +334,8 @@ class MonitorService:
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
             rule_version=str(self._settings["rule_version"]) + ("-replay-" + "-".join(f"{x:g}" for x in (self._replay_thresholds.notice_seconds, self._replay_thresholds.warning_seconds, self._replay_thresholds.emergency_seconds)) if self._replay_thresholds else "-replay-configured" if self._replay_camera_id else ""),
-            model_version=("synthetic" if str(row.get("source")).startswith("synthetic") or isinstance(row.get("source"), dict)
+            source_kind=source_kind(row.get("source")),
+            model_version=("synthetic" if source_kind(row.get("source")) == "demo"
                            else f"flame-{model_key(detector.config.weights, FLAME)}+pot-{model_key(detector.config.cookware_weights, POT)}+{Path(detector.config.coco_model).stem}"),
             zone_version=str(self._settings["zone_version"]),
         )
@@ -394,6 +394,12 @@ class MonitorService:
 
     # ------------------------------------------------------------------- worker
     def _worker(self, runtime: CameraRuntime) -> None:
+        try:
+            self._run_camera(runtime)
+        finally:
+            self.storage.flush_health(runtime.camera_id)
+
+    def _run_camera(self, runtime: CameraRuntime) -> None:
         try:
             source = source_from_spec(runtime.row.get("source") or "0")
             if self._replay_camera_id == runtime.camera_id and source.kind == "file":
@@ -587,11 +593,10 @@ class MonitorService:
         return state
 
     def _maybe_write_health(self, runtime: CameraRuntime, result: RiskResult, observation: Observation) -> None:
-        last = self._last_health_write.get(runtime.camera_id, 0.0)
-        now = time.time()
-        if now - last < 15.0 and result.state is not RiskState.FAULT:
+        # During recovery the state machine still reports FAULT on valid
+        # frames. Only log recovery once it actually returns to a healthy state.
+        if observation.valid and result.state is RiskState.FAULT:
             return
-        self._last_health_write[runtime.camera_id] = now
         if observation.valid:
             kind = result.state.value
             detail = f"帧龄 {max(0.0, observation.frame_age):.2f}s"
@@ -600,8 +605,12 @@ class MonitorService:
             detail = result.fault_detail or "画面不可用"
         if observation.simulated:
             detail += "（模拟画面）"
+        self._log_health(runtime, kind, detail)
+
+    def _log_health(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
         try:
-            self.storage.record_health(runtime.camera_id, kind, detail)
+            self.storage.record_health(runtime.camera_id, kind, detail,
+                                       retention_days=int(self._settings["retention_days"]))
         except Exception:  # noqa: BLE001 - health logging must never kill a worker
             pass
 
@@ -625,7 +634,7 @@ class MonitorService:
             "updated_at": _now_iso(),
             "running": runtime.is_running(),
         }
-        self.storage.record_health(runtime.camera_id, "fault:" + kind, detail)
+        self._log_health(runtime, "fault:" + kind, detail)
 
     def _degrade(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
         runtime.latest = {
@@ -637,7 +646,7 @@ class MonitorService:
             "updated_at": _now_iso(),
             "running": False,
         }
-        self.storage.record_health(runtime.camera_id, "fault:" + kind, detail)
+        self._log_health(runtime, "fault:" + kind, detail)
 
     # ---------------------------------------------------------------- detectors
     def _detector_config(self, row: dict[str, Any], *, project_root: Path | None = None) -> DetectorConfig:
@@ -683,14 +692,16 @@ class MonitorService:
         return HealthConfig()
 
     # --------------------------------------------------------------------- APIs
-    def detect_image(self, frame: np.ndarray) -> dict[str, Any]:
+    def detect_image(self, frame: np.ndarray, *, trial: bool = False) -> dict[str, Any]:
         """Stateless whole-image inference, isolated from camera/event state."""
         import cv2
 
         if not self._image_lock.acquire(blocking=False):
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
-            config = self._detector_config({})
+            if trial and not (Path(__file__).resolve().parents[2] / IMAGE_TRIAL).is_file():
+                raise RuntimeError("本机未安装 V11 图片实验权重，请切回当前配置")
+            config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {})
             if self._image_detector is None or self._image_config != config:
                 self._image_detector = StoveDetector(config)
                 self._image_config = config
@@ -698,6 +709,8 @@ class MonitorService:
             result = self._image_detector.detect(frame, self.clock())
             elapsed = (time.perf_counter() - started) * 1000
             status = self._image_detector.status()
+            if trial and (status["mode"] != "custom" or "flame" not in status["class_names"]):
+                raise RuntimeError("V11 加载失败，未使用其他模型代替")
             from .visualization import draw_boxes
             canvas = draw_boxes(frame, result.boxes)
             boxes = []
@@ -708,6 +721,8 @@ class MonitorService:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
             return {
+                "flame_model": ("V11 · 图片实验" if trial else model_key(config.weights, FLAME).upper()
+                                if status["mode"] == "custom" else "未加载火焰权重"),
                 "jpeg": encoded.tobytes(), "boxes": boxes, "elapsed_ms": round(elapsed, 1),
                 "width": frame.shape[1], "height": frame.shape[0],
                 "flame": result.flame_present, "person": result.person_present, "pot": result.pot_present,
@@ -824,7 +839,8 @@ class MonitorService:
                 continue
         sessions = self.storage.purge_expired_sessions()
         self._last_retention = time.time()
-        return {"snapshots_removed": removed, "sessions_removed": sessions}
+        return {"snapshots_removed": removed, "sessions_removed": sessions,
+                "health_removed": self.storage.prune_health(days)}
 
 
 def _same_source(old: dict[str, Any], new: dict[str, Any]) -> bool:

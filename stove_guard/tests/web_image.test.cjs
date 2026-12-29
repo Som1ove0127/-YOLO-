@@ -18,7 +18,7 @@ function harness() {
   }; }
   ['detection-file','image-detection-preview','image-placeholder','image-detection-status','image-detection-results'].forEach(id=>elements.set(id,element()));
   const file=elements.get('detection-file'); file.files=[];
-  const form={action:'/api/detect-image',dataset:{}};
+  const form={action:'/api/detect-image',dataset:{},querySelector(){return null;}};
   let serial=0;
   const context={ document:{getElementById:id=>elements.get(id)},window:{addEventListener(){}},
     URL:{createObjectURL:()=>`blob:${++serial}`,revokeObjectURL:url=>revoked.push(url)},
@@ -78,4 +78,13 @@ test('double submission is ignored while the first request is pending',async()=>
 test('damaged preview is hidden with a useful message',()=>{
   const h=harness();h.select();const preview=h.elements.get('image-detection-preview');preview.onerror();
   assert.equal(preview.hidden,true);assert.match(h.status(),/无法预览/);
+});
+
+test('experimental selection affects only the requested still image',async()=>{
+  const h=harness(), chooser={value:'v11'};
+  h.form.querySelector=()=>chooser; h.select(); await h.detect();
+  assert.equal(JSON.parse(h.requests[0].options.body).image_model,'v11');
+  assert.equal(chooser.disabled,false);
+  chooser.value='current'; await h.detect();
+  assert.equal(JSON.parse(h.requests[1].options.body).image_model,'current');
 });

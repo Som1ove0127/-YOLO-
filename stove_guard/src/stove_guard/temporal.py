@@ -95,6 +95,7 @@ class TemporalFilter:
         self._flame_vote = VoteWindow(self.config.flame_window, self.config.flame_ratio, self.config.min_samples)
         self._person_vote = VoteWindow(self.config.person_window, self.config.person_ratio, self.config.min_samples)
         self._pending: tuple[Box, float, int] | None = None
+        self._streak_start = 0.0
         self._trim = 0.04  # ignore the border band when measuring brightness
         self._script_sequence: tuple[int, float] | None = None
 
@@ -121,6 +122,8 @@ class TemporalFilter:
             intersection = ix * iy
             if 0 < ts - last <= gap and intersection >= .25 * (old.area + box.area - intersection):
                 count = streak + 1
+        if count == 1:
+            self._streak_start = ts
         self._pending = box, ts, count
         return count >= 3
 
@@ -242,7 +245,21 @@ class TemporalFilter:
         interval = float(meta.get("sample_interval", self.config.sample_interval)) * speed
         gap = max(1.0, interval * 1.25)
         candidate = raw.local_candidate
-        if self._confirm_local(candidate, vote_time, max(0.6, interval * 1.25)):
+        # A strong in-zone detection between two secondary detections is
+        # positive evidence at that location, not a break in the streak.
+        evidence = candidate
+        if not simulated and raw.flame_present and isinstance(self.detector, StoveDetector) and self.detector.config.stove_zoom:
+            evidence = max(
+                (b for b in raw.boxes if b.label.casefold() in {"flame", "gas-stove-flame", "flame-under-pot"}
+                 and self.detector._flame_in_stove_zone(b, width, height)),
+                key=lambda b: b.confidence, default=None,
+            )
+        confirmed = self._confirm_local(evidence, vote_time, max(0.6, interval * 1.25))
+        if confirmed and raw.flame_present:
+            # The primary model corroborates the same uninterrupted run.
+            # Do not backdate alerts, fill missing frames or redraw old boxes.
+            self._flame_vote.confirm_since(self._streak_start)
+        if candidate is not None and confirmed:
             raw = replace(raw, flame_present=True, flame_confidence=candidate.confidence, boxes=raw.boxes + (candidate,))
             flame_source = "stove_zoom"
         flame = self._flame_vote.update(raw.flame_present, vote_time, sparse_gap=gap)

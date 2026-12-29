@@ -154,3 +154,13 @@ def test_pending_clearance_suppresses_repeats_and_faults_recur(env):
     actions = storage.event_actions(opened["event_id"])
     assert sum(a["action"] == "fault" for a in actions) == 2
     assert len(payloads) == 1
+
+
+@pytest.mark.parametrize("source, simulated, expected", [
+    ("live", False, "live"), ("video", False, "video"), ("live", True, "demo")
+])
+def test_capture_source_is_frozen_at_trigger(env, source, simulated, expected):
+    db, recorder, _, root = env
+    recorder.policy = EpisodePolicy(source_kind=source).with_snapshot_dir(root)
+    opened = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation(simulated=simulated))
+    assert db.get_event(opened["event_id"])["source_kind"] == expected

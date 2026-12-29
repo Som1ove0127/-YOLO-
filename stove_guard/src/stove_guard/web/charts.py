@@ -97,12 +97,12 @@ def donut_chart(
             f'<circle cx="{center[0]}" cy="{center[1]}" r="{radius}" fill="none" stroke="{color}" '
             f'stroke-width="{stroke}" stroke-dasharray="{length - 2:.2f} {circumference - length + 2:.2f}" '
             f'stroke-dashoffset="{-offset:.2f}" transform="rotate(-90 {center[0]} {center[1]})">'
-            f"<title>{escape(label)}：{_fmt(value)}（{value / total * 100:.0f}%）</title></circle>"
+            f"<title>{escape(label)}：{_fmt(value)}（{_fmt(value / total * 100)}%）</title></circle>"
         )
         offset += length
     legend = "".join(
         f'<li><span class="dot" style="background:{color}"></span><span class="legend-label">{escape(label)}</span>'
-        f'<span class="legend-value">{_fmt(float(value))}（{float(value) / total * 100:.0f}%）</span></li>'
+        f'<span class="legend-value">{_fmt(float(value))}（{_fmt(float(value) / total * 100)}%）</span></li>'
         for label, value, color in parts
         if float(value) > 0
     )

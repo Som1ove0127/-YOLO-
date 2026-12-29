@@ -22,7 +22,7 @@ from urllib.parse import quote
 from ..detector import Zone, default_zones
 from ..notifier import AlertPayload, suppression_reason
 from ..state_machine import LEVEL_LABELS, STATE_LABELS
-from ..storage import StorageError
+from ..storage import EVENT_SOURCES, StorageError
 from . import charts
 from . import html as H
 from .http import HTTPError, Request, Response, Router
@@ -30,6 +30,27 @@ from .http import HTTPError, Request, Response, Router
 LEVEL_TONES = {"notice": "warn", "warning": "warn", "emergency": "danger"}
 MAX_PAGE_SIZE = 50
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+SOURCE_OPTIONS = [*EVENT_SOURCES.items(), ("all", "全部来源（含演示）")]
+
+
+def _ack_rate(totals: dict[str, Any]) -> str:
+    if not totals["events"]:
+        return "—"
+    ratio = 100 * totals["acked"] / totals["events"]
+    if 99.99 < ratio < 100:
+        return "＞99.99%"
+    if 0 < ratio < 0.01:
+        return "＜0.01%"
+    return f"{ratio:.2f}".rstrip("0").rstrip(".") + "%"
+
+
+def _source_filter(req: Request, default: str) -> str | None:
+    value = req.param("source", default=default)
+    if value == "all":
+        return None
+    if value not in EVENT_SOURCES:
+        raise HTTPError(400, "事件来源无效")
+    return value
 
 
 class Site:
@@ -234,12 +255,18 @@ def build_router(site: Site) -> Router:
 
     # ----------------------------------------------------------------- overview
     def image_page(req: Request) -> Response:
+        trial = ""
+        if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
+            trial = H.field("本次火焰模型", "image_model", "current", kind="select",
+                            options=[("current", "当前监测配置"), ("v11", "V11 · 图片实验")],
+                            hint="只影响本次图片。可对同一张图片切换模型后再次检测，视频监测配置保持不变。")
         body = f'''
 <section class="hero"><div><h1>本地图片检测</h1><p class="muted">选择电脑中的厨房图片，查看火焰、人体与锅具检测框，无需启动摄像头。</p></div></section>
 <form id="image-detection-form" class="card stack" action="/api/detect-image" method="post">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   <label class="field"><span>选择图片</span><input id="detection-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" required aria-describedby="image-file-help"></label>
   <p id="image-file-help" class="hint">支持 JPG、PNG、WebP，最大 10 MB、2000 万像素。长边超过 1600 像素会等比例缩小。图片仅在本地服务内存中处理，默认不保存。</p>
+  {trial}
   <div><button type="submit" class="btn btn-primary">开始检测</button></div>
   <p id="image-detection-status" role="status" aria-live="polite">请选择一张图片。首次检测需要加载模型，耗时会较长。</p>
   <noscript><p>图片检测需要启用浏览器 JavaScript。</p></noscript>
@@ -280,7 +307,10 @@ def build_router(site: Site) -> Router:
         except (ValueError, OSError, binascii.Error, UnidentifiedImageError, Image.DecompressionBombWarning, Image.DecompressionBombError):
             return Response.json({"error": "图片无效、格式不支持或尺寸过大，请重新选择 JPG、PNG 或 WebP"}, 400)
         try:
-            result = site.service.detect_image(frame)
+            choice = req.param("image_model", default="current")
+            if choice not in {"current", "v11"}:
+                return Response.json({"error": "图片模型选项无效"}, 400)
+            result = site.service.detect_image(frame, trial=True) if choice == "v11" else site.service.detect_image(frame)
         except RuntimeError as exc:
             return Response.json({"error": str(exc)}, 409)
         except Exception:
@@ -351,7 +381,7 @@ def build_router(site: Site) -> Router:
         status = site.service.status()
         active_rows = site.storage.query("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC")
         active_by_camera = {str(row["camera_id"]): row for row in active_rows}
-        today = site.storage.summarize_events(start=_local_midnight(0))
+        today = site.storage.summarize_events(start=_local_midnight(0), source_kind="live")
         recent = site.storage.list_events(limit=8)
 
         camera_cards = []
@@ -398,10 +428,10 @@ def build_router(site: Site) -> Router:
                 classes="metric-card",
             )
             for label, value, sub in (
-                ("今日预警", totals["events"], f'<p class="muted">轻提示 {totals["notice"]} · 警示 {totals["warning"]} · 紧急 {totals["emergency"]}</p>'),
-                ("已确认", f'{(totals["ack_rate"] or 0) * 100:.0f}%', f'<p class="muted">确认 {totals["acked"]} / {totals["events"]}</p>'),
-                ("平均持续", H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—", '<p class="muted">从触发到结束</p>'),
-                ("未结束", len(active_rows), '<p class="muted">尚未结束的规则事件</p>'),
+                ("今日预警 · 实时摄像头", totals["events"], f'<p class="muted">轻提示 {totals["notice"]} · 警示 {totals["warning"]} · 紧急 {totals["emergency"]}</p>'),
+                ("已确认", _ack_rate(totals), f'<p class="muted">确认 {totals["acked"]} / {totals["events"]}</p>'),
+                ("平均持续", H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—", '<p class="muted">从离人开始到结束</p>'),
+                ("未结束", sum(r["source_kind"] == "live" for r in active_rows), '<p class="muted">实时摄像头的规则事件</p>'),
             )
         )
 
@@ -417,7 +447,7 @@ def build_router(site: Site) -> Router:
 </section>
 <section class="grid grid-cameras monitor-workspace" aria-label="实时摄像头">{"".join(camera_cards)}</section>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
-<div id="recent-events">{H.card("最近记录", _events_table(recent, compact=True, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}</div>
+<div id="recent-events">{H.card("最近记录", _events_table(recent, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="全部来源 · 最近 8 条", actions=H.link("全部记录", "/events"))}</div>
 <section class="card boundary-note"><h2>现场说明</h2>
 <p class="muted">视觉系统不能证明锅内已干烧，只能提示「有火且作业区无人达到阈值」。合成演示源（synthetic）用于展示流程和答辩演示，不是真实厨房数据，不能用于报告精度。</p></section>
 """
@@ -425,7 +455,7 @@ def build_router(site: Site) -> Router:
 
     # ---------------------------------------------------------- models / data
     from .model_panel import panel, resources
-    from ..profiles import FLAME, POT
+    from ..profiles import FLAME, IMAGE_TRIAL, POT
 
     def select_models(req: Request) -> Response:
         try:
@@ -808,8 +838,8 @@ def build_router(site: Site) -> Router:
         base = "/events?" + "&".join(f"{quote(k)}={quote(v)}" for k, v in query.items() if v)
         pager = ""
         if pages > 1:
-            prev_link = f'{base}{"&" if query else ""}page={page - 1}'
-            next_link = f'{base}{"&" if query else ""}page={page + 1}'
+            prev_link = f'{base}{"&" if not base.endswith("?") else ""}page={page - 1}'
+            next_link = f'{base}{"&" if not base.endswith("?") else ""}page={page + 1}'
             pager = (
                 '<div class="pager">'
                 + (H.link("上一页", prev_link) if page > 1 else '<span class="link disabled">上一页</span>')
@@ -823,12 +853,13 @@ def build_router(site: Site) -> Router:
   {H.field("结束日期", "end", req.query.get("end", ""), kind="date")}
   {H.field("等级", "level", req.query.get("level", ""), kind="select", options=level_options)}
   {H.field("摄像头", "camera", req.query.get("camera", ""), kind="select", options=camera_options)}
+  {H.field("来源", "source", filters["source_kind"] or "all", kind="select", options=SOURCE_OPTIONS)}
   {H.field("确认", "acked", req.query.get("acked", ""), kind="select", options=acked_options)}
   <div class="filter-actions">{H.submit("筛选", "primary")}{H.link("重置", "/events")}
   {H.link("导出 CSV", "/api/export/events.csv?" + "&".join(f"{quote(k)}={quote(v)}" for k, v in req.query.items() if k))}</div>
 </form>"""
         body = f"""
-<section class="hero"><div><h1>预警记录</h1><p class="muted">按时间、等级、摄像头与确认状态检索；截图只保存在本机 outputs 目录。</p></div></section>
+<section class="hero"><div><h1>预警记录</h1><p class="muted">可按来源、时间、等级、摄像头与确认状态检索。默认展示全部来源，正式统计只计实时摄像头。</p></div></section>
 {H.card("筛选条件", search_form, classes="filters-card")}
 <div id="events-results">{H.card("记录列表", _events_table(rows, camera_names=dict(camera_options)) + pager, subtitle=f"共 {total} 条")}</div>
 """
@@ -841,11 +872,12 @@ def build_router(site: Site) -> Router:
             "level": req.param("level") or None,
             "camera_id": req.param("camera") or None,
             "acked": _bool_param(req.param("acked")),
+            "source_kind": _source_filter(req, "all"),
         }
         return filters
 
     def _events_table(
-        rows: Sequence[dict[str, Any]], compact: bool = False, camera_names: dict[str, str] | None = None
+        rows: Sequence[dict[str, Any]], camera_names: dict[str, str] | None = None
     ) -> str:
         table_rows = []
         for event in rows:
@@ -855,7 +887,8 @@ def build_router(site: Site) -> Router:
             table_rows.append(
                 [
                     H.fmt_time(event.get("started_at")),
-                    H.esc((camera_names or {}).get(str(event.get("camera_id")), "已移除设备")),
+                    "<span>" + H.esc((camera_names or {}).get(str(event.get("camera_id")), "已移除设备")) + "</span>",
+                    H.pill(EVENT_SOURCES[event["source_kind"]], "muted"),
                     H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level")))),
                     _duration(event),
                     H.pill(status, ended_tone),
@@ -863,9 +896,7 @@ def build_router(site: Site) -> Router:
                     H.link("详情", f"/events/{int(event['id'])}"),
                 ]
             )
-        headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", "操作"]
-        if compact:
-            headers = ["开始时间", "摄像头", "最高等级", "持续", "状态", "确认", "操作"]
+        headers = ["开始时间", "摄像头", "来源", "最高等级", "持续", "状态", "确认", "操作"]
         return H.table(headers, table_rows, classes="events-table")
 
     def event_detail(req: Request, event_id: str) -> Response:
@@ -911,6 +942,7 @@ def build_router(site: Site) -> Router:
             ["项目", "内容"],
             [
                 ["记录编号", int(event["id"])],
+                ["事件来源", EVENT_SOURCES[event["source_kind"]]],
                 ["摄像头", f'<span data-camera-name="{H.esc(event.get("camera_id"))}">设备 #{H.esc(event.get("camera_id"))}（名称同步中）</span>'],
                 ["开始时间", H.fmt_time(event.get("started_at"))],
                 ["结束时间", H.fmt_time(event.get("ended_at")) if event.get("ended_at") else "进行中"],
@@ -964,7 +996,9 @@ def build_router(site: Site) -> Router:
         if bucket not in {"day", "week", "month"}:
             bucket = "day"
         start = _local_midnight(days - 1)
-        summary = site.storage.summarize_events(start=start, bucket=bucket)
+        source = _source_filter(req, "live")
+        label = dict(SOURCE_OPTIONS)[source or "all"]
+        summary = site.storage.summarize_events(start=start, bucket=bucket, source_kind=source)
         rows = summary["buckets"]
         totals = summary["totals"]
         bar = charts.bar_chart(
@@ -981,7 +1015,7 @@ def build_router(site: Site) -> Router:
             title="等级分布",
         )
         camera_counts: dict[str, int] = {}
-        for event in site.storage.all_events_in_range(start=start):
+        for event in site.storage.all_events_in_range(start=start, end=summary["end"], source_kind=source):
             key = str(event.get("camera_id"))
             camera_counts[key] = camera_counts.get(key, 0) + 1
         cameras = {str(cam["id"]): cam.get("name") or str(cam["id"]) for cam in site.storage.list_cameras()}
@@ -989,26 +1023,32 @@ def build_router(site: Site) -> Router:
             [H.esc(cameras.get(cid, cid)), count, f"{count / max(1, totals['events']) * 100:.0f}%"]
             for cid, count in sorted(camera_counts.items(), key=lambda item: -item[1])
         ]
-        failed = [row for row in site.storage.deliveries(limit=30) if row.get("status") != "sent"][:10]
+        failed = site.storage.query(
+            "SELECT d.* FROM notification_deliveries d JOIN events e ON e.id=d.event_id "
+            "WHERE e.started_at BETWEEN ? AND ? AND (? IS NULL OR e.source_kind=?) "
+            "AND d.status!='sent' ORDER BY d.id DESC LIMIT 10", (start, summary["end"], source, source)
+        )
         failed_rows = [
             [H.fmt_time(row.get("created_at")), H.esc(row.get("channel")), H.esc(row.get("error") or row.get("status"))]
             for row in failed
         ]
         selector = f"""
 <form method="get" action="/stats" class="filters" data-partial-form="stats-results">
+  {H.field("来源", "source", source or "all", kind="select", options=SOURCE_OPTIONS)}
   {H.field("统计范围", "days", str(days), kind="select", options=[("7", "最近 7 天"), ("30", "最近 30 天"), ("90", "最近 90 天")])}
   {H.field("时间粒度", "bucket", bucket, kind="select", options=[("day", "按天"), ("week", "按周"), ("month", "按月")])}
-  <div class="filter-actions">{H.submit("刷新", "primary")}{H.link("导出统计 CSV", f"/api/export/stats.csv?days={days}&bucket={bucket}")}</div>
+  <div class="filter-actions">{H.submit("刷新", "primary")}{H.link("导出统计 CSV", f"/api/export/stats.csv?days={days}&bucket={bucket}&source={source or 'all'}")}</div>
 </form>"""
         body = f"""
-<section class="hero"><div><h1>统计分析</h1><p class="muted">统计口径：{H.esc(summary["start"][:10])} 起共 {days} 天，按事件首次触发时间归入时间桶；分母为该范围内的事件数。</p></div></section>
+<section class="hero"><div><h1>统计分析</h1><p class="muted">默认仅统计实时摄像头。按离人开始时间归类，同一事件升级不重复计数。</p></div></section>
 {H.card("筛选", selector, classes="filters-card")}
 <div id="stats-results">
+<p class="hint" role="status">当前统计 · {H.esc(label)} · 最近 {days} 天 · {"正式统计" if source == "live" else "非正式统计，勿作现场数据"}</p>
 <section class="grid grid-4">
 {H.card("事件总数", f'<p class="metric">{totals["events"]}</p>', classes="metric-card")}
-{H.card("确认率", f'<p class="metric">{(totals["ack_rate"] or 0) * 100:.0f}%</p><p class="muted">确认 {totals["acked"]} 条</p>', classes="metric-card")}
+{H.card("确认率", f'<p class="metric">{_ack_rate(totals)}</p><p class="muted">确认 {totals["acked"]} 条</p>', classes="metric-card")}
 {H.card("平均持续", f'<p class="metric">{H.fmt_seconds(totals["avg_duration_seconds"]) if totals["avg_duration_seconds"] is not None else "—"}</p>', classes="metric-card")}
-{H.card("每小时次数", f'<p class="metric">{totals["events_per_hour"]}</p><p class="muted">事件数 / 监控小时</p>', classes="metric-card")}
+{H.card("每小时次数", f'<p class="metric">{totals["events_per_hour"]}</p><p class="muted">事件数 / 区间小时</p>', classes="metric-card")}
 </section>
 <section class="grid grid-2">
 {H.card("趋势", bar, subtitle="柱高为每个时间桶内的事件数")}
@@ -1025,14 +1065,12 @@ def build_router(site: Site) -> Router:
     def cameras_page(req: Request) -> Response:
         rows = site.storage.list_cameras()
         cards = []
-        health_by_camera: dict[str, list[dict[str, Any]]] = {}
-        for log in site.storage.health_logs(limit=200):
-            health_by_camera.setdefault(str(log.get("camera_id")), []).append(log)
         for row in rows:
             cid = str(row["id"])
-            logs = health_by_camera.get(cid, [])[:5]
+            logs = site.storage.health_logs(camera_id=cid, limit=5)
             health_rows = [
-                [H.fmt_time(log.get("ts")), H.esc(log.get("kind")), H.esc(log.get("detail") or "—")] for log in logs
+                [H.fmt_time(log["ts"]), H.fmt_time(log["last_seen"] or log["ts"]),
+                 H.esc(log["kind"]), log["occurrences"], H.esc(log.get("detail") or "—")] for log in logs
             ]
             enabled = bool(row.get("enabled"))
             cards.append(
@@ -1061,7 +1099,7 @@ def build_router(site: Site) -> Router:
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   <button class="btn btn-danger" type="submit">删除</button>
 </form>
-<details open><summary>最近健康事件</summary>{H.table(["时间", "类型", "说明"], health_rows) if health_rows else '<p class="muted">暂无</p>'}</details>
+<details open><summary>最近健康事件</summary>{H.table(["首次", "最近", "类型", "观测次数", "最近说明"], health_rows) if health_rows else '<p class="muted">暂无</p>'}</details>
 <details><summary>修改</summary>
 <form method="post" action="/cameras/{cid}/update" class="stack">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
@@ -1253,7 +1291,7 @@ def build_router(site: Site) -> Router:
 <p class="muted small">测试仅发给已启用且接收轻提示的对象，不写入预警事件。通道接受不代表收件人已读。若仍在等待，请稍后刷新本页。</p>''')}
 {H.card("最近测试结果", H.table(["时间", "对象", "通道", "投递状态", "原因"], test_rows) if test_rows else '<p class="muted">暂无测试记录</p>')}
 {H.card("数据维护", f'''
-<form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将按保留天数删除过期事件与截图，确定继续？">
+<form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将清理过期截图、健康日志和会话，保留预警事件。确定继续？">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   <button class="btn" type="submit">清理过期数据（{H.esc(settings.get("retention_days"))} 天前）</button>
 </form>''')}
@@ -1364,7 +1402,7 @@ def build_router(site: Site) -> Router:
 
     def settings_cleanup(req: Request) -> Response:
         result = site.service.cleanup()
-        return Response.redirect("/settings?flash=" + quote(f"已清理事件 {result.get('events', 0)} 条"))
+        return Response.redirect("/settings?flash=" + quote(f"已清理截图 {result['snapshots_removed']} 张，健康日志 {result['health_removed']} 条，过期会话 {result['sessions_removed']} 条"))
 
     # -------------------------------------------------------------------- users
     def users_page(req: Request) -> Response:
@@ -1576,9 +1614,10 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             )
-        active = site.storage.query("SELECT id, camera_id, started_at, current_level, peak_level, acked_at, "
+        active = site.storage.query("SELECT id, camera_id, source_kind, started_at, current_level, peak_level, acked_at, "
                                     "quiet_until, exempt_until, repeat_count FROM events WHERE ended_at IS NULL")
         for event in active:
+            event["source_label"] = EVENT_SOURCES[event["source_kind"]]
             event["suppression_reason"] = suppression_reason(event, time.time())
         recent = site.storage.list_events(limit=5)
         return Response.json(
@@ -1591,6 +1630,7 @@ def build_router(site: Site) -> Router:
                         "id": row["id"],
                         "camera_id": row["camera_id"],
                         "started_at": row["started_at"],
+                        "source_kind": row["source_kind"],
                         "peak_level": row["peak_level"],
                         "acked_at": row.get("acked_at"),
                     }
@@ -1642,14 +1682,15 @@ def build_router(site: Site) -> Router:
 
     def export_events(req: Request) -> Response:
         filters = _event_filters(req)
-        rows = site.storage.list_events(**filters, limit=5000)
-        header = ["编号", "摄像头", "开始时间", "结束时间", "触发时间", "最高等级", "持续(秒)", "确认人", "确认时间", "结束原因", "规则版本", "模型版本", "区域版本"]
+        rows = reversed(site.storage.all_events_in_range(**filters))
+        header = ["编号", "摄像头", "事件来源", "开始时间", "结束时间", "触发时间", "最高等级", "持续(秒)", "确认人", "确认时间", "结束原因", "规则版本", "模型版本", "区域版本"]
         data = []
         for row in rows:
             data.append(
                 [
                     row["id"],
                     row.get("camera_id"),
+                    EVENT_SOURCES[row["source_kind"]],
                     row.get("started_at"),
                     row.get("ended_at") or "",
                     row.get("triggered_at") or "",
@@ -1670,10 +1711,11 @@ def build_router(site: Site) -> Router:
     def export_stats(req: Request) -> Response:
         days = max(1, min(365, req.int_param("days", 7)))
         bucket = req.param("bucket", default="day")
-        summary = site.storage.summarize_events(start=_local_midnight(days - 1), bucket=bucket if bucket in {"day", "week", "month"} else "day")
-        header = ["时间桶", "事件数", "轻提示", "警示", "紧急", "已确认", "确认率"]
+        source = _source_filter(req, "live")
+        summary = site.storage.summarize_events(start=_local_midnight(days - 1), source_kind=source, bucket=bucket if bucket in {"day", "week", "month"} else "day")
+        header = ["事件来源", "时间桶", "事件数", "轻提示", "警示", "紧急", "已确认", "确认率"]
         data = [
-            [row["bucket"], row["events"], row["notice"], row["warning"], row["emergency"], row["acked"], row.get("ack_rate") or 0]
+            [dict(SOURCE_OPTIONS)[source or "all"], row["bucket"], row["events"], row["notice"], row["warning"], row["emergency"], row["acked"], row["ack_rate"] if row["ack_rate"] is not None else ""]
             for row in summary["buckets"]
         ]
         return _csv_response(header, data, "stove_guard_stats.csv")
@@ -1740,7 +1782,7 @@ _SETTING_LABELS = {
     "sound_volume": "提示音音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默（分钟）",
-    "retention_days": "截图与记录保留（天）",
+    "retention_days": "截图与健康日志保留（天）",
     "inference_fps": "推理帧率",
     "preview_fps": "预览帧率",
     "weights_path": "自定义权重路径",

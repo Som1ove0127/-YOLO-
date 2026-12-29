@@ -129,3 +129,21 @@ def test_failed_auxiliary_does_not_retry_each_frame():
     assert d.status()["blue_failed"]
     assert d.detect(FRAME, 1).local_candidate
     assert d.status()["blue_calls"] == 1
+
+
+def test_primary_corroborates_same_local_run_without_filling_gaps():
+    d = setup_detector()
+    filt = TemporalFilter(d)
+    for i in range(2):
+        assert not filt.process(FramePacket(FRAME, i / 5, i), i / 5).flame
+    d._backend.full = [(0, 0.8, (110, 60, 140, 90))]
+    assert filt.process(FramePacket(FRAME, 0.4, 2), 0.4).flame
+    filt.reset()
+    d._backend.full = []
+    for i in range(2):
+        filt.process(FramePacket(FRAME, i / 5, i), i / 5)
+    d._backend.full = [(0, 0.8, (160, 60, 190, 90))]
+    assert not filt.process(FramePacket(FRAME, 0.4, 2), 0.4).flame
+    d._backend.full = []
+    d._backend.crop = []
+    assert not filt.process(FramePacket(FRAME, 0.6, 3), 0.6).boxes

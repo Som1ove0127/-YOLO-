@@ -14,7 +14,43 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
+EVENT_SOURCES = {"live": "实时摄像头", "video": "本地视频", "demo": "模拟演示", "unknown": "来源待核实"}
+HEALTH_GAP = 45
+HEALTH_FLUSH = 15
+
+
+def source_kind(spec: Any) -> str:
+    """Classify the captured source, never the display name or model label."""
+    if isinstance(spec, dict):
+        kind = str(spec.get("kind", "")).lower()
+        if kind in {"sim", "synthetic", "simulated"}:
+            return "demo"
+        if kind in {"camera", "usb", "http", "mjpeg", "url"}:
+            return "live"
+        return "video" if kind == "file" else "unknown"
+    text = str(spec if spec is not None else "").strip().casefold()
+    if text.startswith("synthetic"):
+        return "demo"
+    if text.isdigit() or text.startswith(("http://", "https://", "rtsp://")):
+        return "live"
+    if text.startswith(("file:", "fileonce:")) or "/" in text or chr(92) in text or "." in text:
+        return "video"
+    return "unknown"
+
+
+def _legacy_source(event: sqlite3.Row) -> str:
+    if event["model_version"] in {"synthetic", "selftest"} or event["rule_version"].startswith("demo-rules-"):
+        return "demo"
+    # A later camera edit could have changed the input. Never assume it was live.
+    if not event["updated_at"] or event["updated_at"] > event["started_at"]:
+        return "unknown"
+    kind = source_kind(event["source"])
+    if "-replay-" in event["rule_version"] and kind == "live":
+        return "unknown"
+    return kind
+
+
 LEVELS = ("notice", "warning", "emergency")
 ROLES = ("admin", "user")
 CHANNELS = ("local", "webhook", "email")
@@ -196,6 +232,8 @@ class Storage:
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._conn.execute("PRAGMA busy_timeout=5000")
         self._lock = __import__("threading").RLock()
+        self._health: dict[str, dict[str, Any]] = {}
+        self._next_prune = 0.0
         self._migrate()
 
     # ------------------------------------------------------------------ plumbing
@@ -209,11 +247,27 @@ class Storage:
                     )
                 if version < 1:
                     self._conn.executescript(_SCHEMA)
+                self._conn.execute("BEGIN IMMEDIATE")
                 if version < 2:
                     self._conn.execute("ALTER TABLE events ADD COLUMN exempt_until TEXT")
+                if version < 3:
+                    self._conn.execute("ALTER TABLE events ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'unknown' "
+                                       "CHECK (source_kind IN ('live','video','demo','unknown'))")
+                    rows = self._conn.execute(
+                        "SELECT e.id, e.started_at, e.rule_version, e.model_version, c.source, c.updated_at "
+                        "FROM events e LEFT JOIN cameras c ON CAST(c.id AS TEXT)=e.camera_id"
+                    ).fetchall()
+                    self._conn.executemany("UPDATE events SET source_kind=? WHERE id=?",
+                                           [(_legacy_source(r), r["id"]) for r in rows])
+                    self._conn.execute("CREATE INDEX idx_events_source ON events(source_kind, started_at)")
+                    self._conn.execute("ALTER TABLE camera_health ADD COLUMN last_seen TEXT")
+                    self._conn.execute("ALTER TABLE camera_health ADD COLUMN occurrences INTEGER NOT NULL DEFAULT 1")
+                    self._conn.execute("CREATE INDEX idx_health_device ON camera_health(camera_id,COALESCE(last_seen,ts),id)")
+                    self._conn.execute("CREATE INDEX idx_health_last ON camera_health(COALESCE(last_seen,ts))")
                 self._conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._conn.commit()
             except sqlite3.Error as exc:
+                self._conn.rollback()
                 raise StorageError(f"数据库初始化失败：{exc}") from exc
 
     @contextmanager
@@ -242,6 +296,7 @@ class Storage:
 
     def close(self) -> None:
         with self._lock:
+            self.flush_health()
             self._conn.close()
 
     # --------------------------------------------------------------------- users
@@ -437,12 +492,13 @@ class Storage:
         model_version: str = "",
         zone_version: str = "",
         snapshot_path: str | None = None,
+        source_kind: str = "unknown",
     ) -> int:
         with self.transaction() as conn:
             cursor = conn.execute(
                 "INSERT INTO events(camera_id, started_at, current_level, peak_level, rule_version,"
-                " model_version, zone_version, snapshot_path) VALUES(?,?,?,?,?,?,?,?)",
-                (camera_id, stamp(started_at), "notice", "notice", rule_version, model_version, zone_version, snapshot_path),
+                " model_version, zone_version, snapshot_path, source_kind) VALUES(?,?,?,?,?,?,?,?,?)",
+                (camera_id, stamp(started_at), "notice", "notice", rule_version, model_version, zone_version, snapshot_path, source_kind),
             )
             return int(cursor.lastrowid)
 
@@ -554,6 +610,7 @@ class Storage:
         level: str | None = None,
         camera_id: str | None = None,
         acked: bool | None = None,
+        source_kind: str | None = None,
     ) -> tuple[str, list[Any]]:
         clauses: list[str] = []
         params: list[Any] = []
@@ -571,6 +628,11 @@ class Storage:
         if camera_id:
             clauses.append("camera_id=?")
             params.append(camera_id)
+        if source_kind is not None:
+            if source_kind not in EVENT_SOURCES:
+                raise StorageError("未知事件来源")
+            clauses.append("source_kind=?")
+            params.append(source_kind)
         if acked is True:
             clauses.append("acked_at IS NOT NULL")
         elif acked is False:
@@ -585,10 +647,11 @@ class Storage:
         level: str | None = None,
         camera_id: str | None = None,
         acked: bool | None = None,
+        source_kind: str | None = None,
         limit: int = 100,
         offset: int = 0,
     ) -> list[dict[str, Any]]:
-        where, params = self._event_filters(start=start, end=end, level=level, camera_id=camera_id, acked=acked)
+        where, params = self._event_filters(start=start, end=end, level=level, camera_id=camera_id, acked=acked, source_kind=source_kind)
         limit = max(1, min(int(limit), 500))
         offset = max(0, int(offset))
         return self.query(
@@ -604,20 +667,21 @@ class Storage:
         level: str | None = None,
         camera_id: str | None = None,
         acked: bool | None = None,
+        source_kind: str | None = None,
     ) -> int:
-        where, params = self._event_filters(start=start, end=end, level=level, camera_id=camera_id, acked=acked)
+        where, params = self._event_filters(start=start, end=end, level=level, camera_id=camera_id, acked=acked, source_kind=source_kind)
         row = self.query_one(f"SELECT COUNT(*) AS n FROM events {where}", tuple(params))
         return int(row["n"]) if row else 0
 
-    def all_events_in_range(self, *, start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
-        where, params = self._event_filters(start=start, end=end)
+    def all_events_in_range(self, *, start: str | None = None, end: str | None = None, **filters: Any) -> list[dict[str, Any]]:
+        where, params = self._event_filters(start=start, end=end, **filters)
         return self.query(f"SELECT * FROM events {where} ORDER BY started_at ASC", tuple(params))
 
-    def summarize_events(self, *, start: str | None = None, end: str | None = None, bucket: str = "day") -> dict[str, Any]:
+    def summarize_events(self, *, start: str | None = None, end: str | None = None, bucket: str = "day", source_kind: str | None = None) -> dict[str, Any]:
         """Aggregate events per time bucket; durations and ack rates are computed here."""
         if bucket not in {"day", "week", "month"}:
             raise StorageError("bucket 只能是 day/week/month")
-        events = self.all_events_in_range(start=start, end=end)
+        events = self.all_events_in_range(start=start, end=end, source_kind=source_kind)
         now = utc_now()
         begin = parse_iso(start) or (now - timedelta(days=7))
         finish = parse_iso(end) or now
@@ -793,18 +857,56 @@ class Storage:
         )
 
     # -------------------------------------------------------------- health/logs
-    def record_health(self, camera_id: str, kind: str, detail: str = "") -> None:
-        self.execute(
-            "INSERT INTO camera_health(camera_id, ts, kind, detail) VALUES(?,?,?,?)",
-            (camera_id, iso(), kind, detail),
-        )
+    def _flush_health(self, item: dict[str, Any]) -> None:
+        if item["pending"]:
+            self.execute("UPDATE camera_health SET occurrences=occurrences+?, last_seen=?, detail=? WHERE id=?",
+                         (item["pending"], iso(item["last"]), item["detail"], item["id"]))
+            item.update(pending=0, written=item["last"])
+
+    def flush_health(self, camera_id: str | None = None) -> None:
+        """End an observation run on shutdown, even if the next input has the same id."""
+        with self._lock:
+            for key in list(self._health):
+                if camera_id is None or key == str(camera_id):
+                    self._flush_health(self._health[key])
+                    del self._health[key]
+
+    def record_health(self, camera_id: str, kind: str, detail: str = "", *,
+                      retention_days: int = 30) -> None:
+        with self._lock:
+            now = utc_now()
+            key = str(camera_id)
+            item = self._health.get(key)
+            if item and item["kind"] == kind and 0 <= (now - item["last"]).total_seconds() <= HEALTH_GAP:
+                item.update(last=now, pending=item["pending"] + 1, detail=detail)
+                if (now - item["written"]).total_seconds() >= HEALTH_FLUSH:
+                    self._flush_health(item)
+            else:
+                if item:
+                    self._flush_health(item)
+                cursor = self.execute(
+                    "INSERT INTO camera_health(camera_id,ts,kind,detail,last_seen) VALUES(?,?,?,?,?)",
+                    (key, iso(now), kind, detail, iso(now)),
+                )
+                self._health[key] = dict(id=cursor.lastrowid, kind=kind, last=now, written=now,
+                                         pending=0, detail=detail)
+            if now.timestamp() >= self._next_prune:
+                removed = self.prune_health(retention_days, limit=1000)
+                self._next_prune = now.timestamp() + (60 if removed == 1000 else 3600)
+
+    def prune_health(self, days: int, *, limit: int = -1) -> int:
+        cutoff = iso(utc_now() - timedelta(days=max(1, days)))
+        return self.execute(
+            "DELETE FROM camera_health WHERE id IN (SELECT id FROM camera_health "
+            "WHERE COALESCE(last_seen,ts)<? LIMIT ?)", (cutoff, limit)
+        ).rowcount
 
     def health_logs(self, *, camera_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
         if camera_id:
             return self.query(
-                "SELECT * FROM camera_health WHERE camera_id=? ORDER BY id DESC LIMIT ?", (camera_id, limit)
+                "SELECT * FROM camera_health WHERE camera_id=? ORDER BY COALESCE(last_seen,ts) DESC, id DESC LIMIT ?", (camera_id, limit)
             )
-        return self.query("SELECT * FROM camera_health ORDER BY id DESC LIMIT ?", (limit,))
+        return self.query("SELECT * FROM camera_health ORDER BY COALESCE(last_seen,ts) DESC, id DESC LIMIT ?", (limit,))
 
     def log(self, kind: str, detail: str = "", level: str = "info") -> None:
         self.execute("INSERT INTO system_logs(ts, level, kind, detail) VALUES(?,?,?,?)", (iso(), level, kind, detail))

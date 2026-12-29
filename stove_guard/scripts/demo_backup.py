@@ -123,6 +123,7 @@ def seed(storage: Storage, root: Path) -> int:
         _snapshot(root / "snapshots" / rel, "厨房主灶（合成）", level, start)
 
         event_id = storage.open_event(
+            source_kind="demo",
             camera_id=str(camera_id),
             started_at=iso(start),
             rule_version="demo-rules-1",

@@ -127,6 +127,7 @@ def main():
             report["events"].append(
                 {
                     "id": e["id"],
+                    "source_kind": e["source_kind"],
                     "peak": e["peak_level"],
                     "acked": bool(e["acked_at"]),
                     "snapshot": bool(
@@ -142,6 +143,9 @@ def main():
         )
         assert ts >= 119 and len(report["events"]) == 1
         event = report["events"][0]
+        assert event["source_kind"] == "video"
+        assert store.summarize_events(source_kind="live")["totals"]["events"] == 0
+        assert store.summarize_events(source_kind="video")["totals"]["events"] == 1
         assert (
             event["snapshot"]
             and event["acked"]

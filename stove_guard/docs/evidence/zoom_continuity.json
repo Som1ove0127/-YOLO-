@@ -1,0 +1,2344 @@
+{
+  "scope": "Reviewed development windows. Fixed ROI per file; generic central crop on uncalibrated controls. Not AP or independent testing.",
+  "weights": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+  "blue_weights": "e578bbffc1dcfc7e782dd07dca3fc753075aaf841a8a4710c390efc4be1b8973",
+  "videos": {
+    "quiz_48s": {
+      "sha256": "f19da5ab32bc4c03d8802dca53663db4fcc0500943e25ed565b58d035267912b",
+      "zone": [
+        [
+          0.32,
+          0.08
+        ],
+        [
+          0.91,
+          0.08
+        ],
+        [
+          0.91,
+          1
+        ],
+        [
+          0.32,
+          1
+        ]
+      ]
+    },
+    "vfd": {
+      "sha256": "ed683fcdf562d5980039c798983ca416d426406de293b7600ed671f6f497635d",
+      "zone": [
+        [
+          0.08,
+          0.55
+        ],
+        [
+          0.75,
+          0.55
+        ],
+        [
+          0.75,
+          1
+        ],
+        [
+          0.08,
+          1
+        ]
+      ]
+    },
+    "monitor_47s": {
+      "sha256": "ccbda7a04d0a6663c45bd1c60273031b9cda77aec66e02af9026a63b5871350d",
+      "zone": [
+        [
+          0.57,
+          0.43
+        ],
+        [
+          0.88,
+          0.43
+        ],
+        [
+          0.88,
+          0.82
+        ],
+        [
+          0.57,
+          0.82
+        ]
+      ]
+    },
+    "drill_70s": {
+      "sha256": "62c2c05976db1daddbcdd183ccbc42268c973d8e84fdc995a2c2c601ba54ecc3",
+      "zone": [
+        [
+          0.18,
+          0.15
+        ],
+        [
+          0.82,
+          0.15
+        ],
+        [
+          0.82,
+          0.9
+        ],
+        [
+          0.18,
+          0.9
+        ]
+      ]
+    },
+    "ankeny": {
+      "sha256": "4d5e2ee0d9887e5141f537fefa891423a020158242ad0d19bf61fce0add34780",
+      "zone": [
+        [
+          0.18,
+          0.15
+        ],
+        [
+          0.82,
+          0.15
+        ],
+        [
+          0.82,
+          0.9
+        ],
+        [
+          0.18,
+          0.9
+        ]
+      ]
+    },
+    "prevent": {
+      "sha256": "4449cbcfb73437bcf8009719132b998bdcf1c52ba8f4d11b8e7c85ad231df282",
+      "zone": [
+        [
+          0.18,
+          0.15
+        ],
+        [
+          0.82,
+          0.15
+        ],
+        [
+          0.82,
+          0.9
+        ],
+        [
+          0.18,
+          0.9
+        ]
+      ]
+    },
+    "water": {
+      "sha256": "48096bf8ec2703cd37e6059dc6d065c938046766c75ccd0be7eaa43280340250",
+      "zone": [
+        [
+          0.18,
+          0.15
+        ],
+        [
+          0.82,
+          0.15
+        ],
+        [
+          0.82,
+          0.9
+        ],
+        [
+          0.18,
+          0.9
+        ]
+      ]
+    },
+    "grease": {
+      "sha256": "56e96bebd23c15dafb6cc41cd6739868144c5199170338976e27f086ea4a6edd",
+      "zone": [
+        [
+          0.18,
+          0.15
+        ],
+        [
+          0.82,
+          0.15
+        ],
+        [
+          0.82,
+          0.9
+        ],
+        [
+          0.18,
+          0.9
+        ]
+      ]
+    }
+  },
+  "rows": [
+    {
+      "file": "quiz_48s",
+      "sec": 19,
+      "label": "blue",
+      "region": [
+        259,
+        168,
+        293,
+        180
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            276.812841796875,
+            173.231982421875
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            276.812841796875,
+            173.231982421875
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 26,
+      "label": "blue",
+      "region": [
+        207,
+        175,
+        297,
+        201
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            250.32769775390625,
+            187.87159423828126
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          1,
+          2,
+          3
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "local",
+          "local",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 2,
+        "centers": [
+          [
+            250.32769775390625,
+            187.87159423828126
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 26.4,
+      "label": "blue",
+      "region": [
+        207,
+        175,
+        297,
+        201
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            249.29373779296876,
+            187.96408081054688
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            249.29373779296876,
+            187.96408081054688
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 31,
+      "label": "warm",
+      "region": [
+        235,
+        12,
+        327,
+        116
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            291.3105834960937,
+            63.72842102050781
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          0,
+          1
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            291.3105834960937,
+            63.72842102050781
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 32,
+      "label": "warm",
+      "region": [
+        240,
+        20,
+        325,
+        117
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            298.358349609375,
+            65.34370422363281
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            298.358349609375,
+            65.34370422363281
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 38,
+      "label": "warm",
+      "region": [
+        152,
+        40,
+        278,
+        150
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            210.53719940185547,
+            96.4552001953125
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          0,
+          1
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            210.53719940185547,
+            96.4552001953125
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 40,
+      "label": "warm",
+      "region": [
+        175,
+        36,
+        280,
+        146
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            201.02005004882812,
+            106.24956665039062
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            201.02005004882812,
+            106.24956665039062
+          ]
+        ]
+      }
+    },
+    {
+      "file": "quiz_48s",
+      "sec": 112.48,
+      "label": "negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "vfd",
+      "sec": 69,
+      "label": "blue",
+      "region": [
+        85,
+        197,
+        218,
+        216
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "local",
+          "local",
+          "local"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 3,
+        "centers": [
+          [
+            193.79998765002927,
+            208.37108001708984
+          ]
+        ]
+      }
+    },
+    {
+      "file": "vfd",
+      "sec": 71,
+      "label": "blue",
+      "region": [
+        85,
+        197,
+        218,
+        216
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            158.28739296692038,
+            208.14083404541014
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          0,
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "local",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 1,
+        "centers": [
+          [
+            158.28739296692038,
+            208.14083404541014
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 62,
+      "label": "negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 95,
+      "label": "negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 100,
+      "label": "negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 104,
+      "label": "warm",
+      "region": [
+        227,
+        59,
+        330,
+        165
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            286.7539306640625,
+            112.30266723632812
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            286.7539306640625,
+            112.30266723632812
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 108,
+      "label": "warm",
+      "region": [
+        230,
+        91,
+        320,
+        158
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            276.9286376953125,
+            118.900927734375
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            276.9286376953125,
+            118.900927734375
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 111,
+      "label": "warm",
+      "region": [
+        228,
+        92,
+        320,
+        160
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            278.98857421875,
+            119.81495361328125
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            278.98857421875,
+            119.81495361328125
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 115,
+      "label": "warm",
+      "region": [
+        228,
+        69,
+        318,
+        164
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            275.03871459960936,
+            109.77416381835937
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            275.03871459960936,
+            109.77416381835937
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 122,
+      "label": "warm",
+      "region": [
+        226,
+        65,
+        324,
+        158
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            282.63914794921874,
+            109.15570449829102
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "displayed_boxes": [
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            282.63914794921874,
+            109.15570449829102
+          ]
+        ]
+      }
+    },
+    {
+      "file": "monitor_47s",
+      "sec": 126,
+      "label": "warm",
+      "region": [
+        221,
+        65,
+        325,
+        150
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            290.03349609375,
+            106.99464340209961
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          1,
+          2,
+          3,
+          0,
+          1,
+          2
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "primary",
+          "primary",
+          "none",
+          "primary",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            290.03349609375,
+            106.99464340209961
+          ]
+        ]
+      }
+    },
+    {
+      "file": "drill_70s",
+      "sec": 57.366,
+      "label": "negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "ankeny",
+      "sec": 60,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            214.53787324355972,
+            184.71163787841797
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "none",
+          "none",
+          "none",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": false,
+        "local_frames": 0,
+        "centers": [
+          [
+            214.53787324355972,
+            184.71163787841797
+          ]
+        ]
+      }
+    },
+    {
+      "file": "ankeny",
+      "sec": 84,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "prevent",
+      "sec": 28,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "prevent",
+      "sec": 84,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "prevent",
+      "sec": 112,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "prevent",
+      "sec": 140,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "water",
+      "sec": 11,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "water",
+      "sec": 22,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "water",
+      "sec": 54,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "water",
+      "sec": 76,
+      "label": "extra_negative",
+      "region": [],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "grease",
+      "sec": 20,
+      "label": "extra_warm",
+      "region": [
+        55,
+        94,
+        122,
+        145
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "none",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            90.20926208496094,
+            119.37630615234374
+          ]
+        ]
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          1,
+          0,
+          1,
+          2,
+          0,
+          1
+        ],
+        "displayed_boxes": [
+          "none",
+          "primary",
+          "none",
+          "primary",
+          "primary",
+          "none",
+          "primary"
+        ],
+        "localized": true,
+        "vote": true,
+        "local_frames": 0,
+        "centers": [
+          [
+            90.20926208496094,
+            119.37630615234374
+          ]
+        ]
+      }
+    },
+    {
+      "file": "grease",
+      "sec": 60,
+      "label": "extra_warm",
+      "region": [
+        105,
+        81,
+        125,
+        103
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "grease",
+      "sec": 119,
+      "label": "extra_warm",
+      "region": [
+        230,
+        70,
+        275,
+        128
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    },
+    {
+      "file": "grease",
+      "sec": 139,
+      "label": "extra_warm",
+      "region": [
+        0,
+        0,
+        254,
+        139
+      ],
+      "base": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      },
+      "zoom": {
+        "valid": true,
+        "consistent_detection_streak": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "displayed_boxes": [
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none",
+          "none"
+        ],
+        "localized": false,
+        "vote": false,
+        "local_frames": 0,
+        "centers": []
+      }
+    }
+  ],
+  "calls": 157,
+  "blue_calls": 36,
+  "errors": 0
+}

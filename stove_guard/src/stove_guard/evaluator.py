@@ -35,6 +35,7 @@ class EpisodePolicy:
     rule_version: str = "v1"
     model_version: str = "unversioned"
     zone_version: str = "v1"
+    source_kind: str = "unknown"
 
     def with_snapshot_dir(self, path: Path) -> "EpisodePolicy":
         return EpisodePolicy(
@@ -43,6 +44,7 @@ class EpisodePolicy:
             rule_version=self.rule_version,
             model_version=self.model_version,
             zone_version=self.zone_version,
+            source_kind=self.source_kind,
         )
 
 
@@ -109,6 +111,7 @@ class EpisodeRecorder:
                 model_version=self.policy.model_version,
                 zone_version=self.policy.zone_version,
                 snapshot_path=snapshot,
+                source_kind="demo" if observation.simulated else self.policy.source_kind,
             )
             self.storage.mark_event_triggered(
                 event_id,

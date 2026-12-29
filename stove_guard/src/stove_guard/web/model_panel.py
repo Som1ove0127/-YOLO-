@@ -147,6 +147,11 @@ def comparison(root):
                         f"{int(counts['negative'][0]) + int(counts['extra_negative'][0])} / 15",
                     ]
                 )
+        context = load("flame_context")["models"]["v11"]
+        counts = context["counts"]
+        detail_rows.append(["V11 · 图片实验", "640", f"{counts['blue'][0]} / 5",
+                            f"{counts['warm'][0] + counts['extra_warm'][0]} / 14",
+                            f"{counts['negative'][0] + counts['extra_negative'][0]} / 15"])
         pots = load("pot_refinement")["models"]
         pot_rows = []
         for label, run in [
@@ -190,11 +195,11 @@ def comparison(root):
             + "<p>每组取 best 权重。新增 5 张实拍，合成组另加 72 张训练图。评估使用 18 张留出的真实照片和旧样本。蓝火帧命中提高，但无火误报增加，俯视仍未改善。保留 V7。</p>",
         )
         + H.card(
-            "火焰 · 高分辨率微调",
+            "火焰 · 分辨率与局部训练对照",
             H.table(
                 ["模型", "推理尺寸", "蓝火命中", "明火命中", "无火误框帧"], detail_rows
             )
-            + "<p>同一组 34 个视频检查点，仅比较单帧模型。V10 在 832 下训练，蓝火表现未超过 V7。</p>",
+            + "<p>同一组 34 个视频检查点，仅比较单帧模型。V10 在 832 下训练。V11 在照片中匹配 7/17 个粗标目标，V7 为 3/17，但 V11 视频蓝火漏检更多，俯视仍为 0/7。仅供图片页切换对比。</p>",
         )
         + H.card(
             "模型复测 · 固定阈值与平均精度",
@@ -271,7 +276,7 @@ def panel(req, root, config, requested=False):
         if config.blue_weights
         else "仅局部放大，V9 辅助未配置。"
     )
-    summary += f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}连续 3 帧位置吻合再参与投票。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
+    summary += f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
     state = "开启" if config.low_light else "未生效" if requested else "关闭"
     summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"
     return (

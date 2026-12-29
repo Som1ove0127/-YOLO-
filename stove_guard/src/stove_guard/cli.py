@@ -316,6 +316,7 @@ def cmd_selftest(args: argparse.Namespace) -> int:
                 zone_work=work,
             )
             event_id = storage.open_event(
+                source_kind="demo",
                 camera_id=str(camera_id),
                 started_at="2026-01-01T00:00:00+00:00",
                 rule_version="rules-v1",

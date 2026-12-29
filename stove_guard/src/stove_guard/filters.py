@@ -61,6 +61,15 @@ class VoteWindow:
         hits = sum(1 for _, value in self._samples if value)
         return hits / len(self._samples) >= self.ratio
 
+    def confirm_since(self, first_ts: float) -> None:
+        """Promote only observed samples in a verified contiguous candidate run."""
+        for index in range(len(self._samples) - 1, -1, -1):
+            ts, hit = self._samples[index]
+            if ts < first_ts:
+                break
+            if not hit:
+                self._samples[index] = (ts, True)
+
     @property
     def sample_count(self) -> int:
         return len(self._samples)

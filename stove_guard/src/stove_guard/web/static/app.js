@@ -424,6 +424,11 @@
         target.querySelectorAll("[data-event-id]").forEach(function (row) { if (!known.has(row.dataset.eventId)) row.classList.add("row-arrived"); });
         target.classList.remove("partial-arrived"); requestAnimationFrame(function () { target.classList.add("partial-arrived"); });
       });
+      if (push) {
+        var selector = '.filters a[href^="/api/export/"]';
+        var link = document.querySelector(selector), next = parsed.querySelector(selector);
+        if (link && next) link.setAttribute("href",next.getAttribute("href"));
+      }
       if (push) { history.pushState(null,"",url); announce("筛选结果已更新"); }
       lastPartialAt = Date.now();
     } finally { partialBusy = false; targets.forEach(function (target) { target.removeAttribute("aria-busy"); }); }
@@ -732,7 +737,7 @@
     var urgent = events.filter(function (e) { return (RANK[e.current_level] || RANK[e.peak_level] || 0) >= 2; }).sort(function (a,b) { return (RANK[b.current_level] || RANK[b.peak_level]) - (RANK[a.current_level] || RANK[a.peak_level]); });
     var banner = document.getElementById("alert-banner"); if (!banner) return;
     var level = urgent.length ? (urgent[0].current_level || urgent[0].peak_level) : faults ? "fault" : running ? "ok" : "none";
-    var title = urgent.length ? (LABEL[level] || "警示") + " · 请查看现场" : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
+    var title = urgent.length ? (urgent[0].source_label || "预警") + " · " + (LABEL[level] || "警示") + (urgent[0].source_kind === "live" ? " · 请查看现场" : " · 请核对画面") : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
     var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "监测处于待机，需开启时请进入监测开关页面。";
     if (data.monitor && data.monitor.state === "stopped" && !urgent.length) {
       level = "none"; title = "监测已停止 · 待机";
@@ -795,7 +800,7 @@
         }
         if ((RANK[level] || 0) < 1 || seen[id] === revision) return;
         seen[id] = revision;
-        toast(level,LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + " 的离人计时已达阈值，请核对画面并到现场处置。",event.id); beep(level);
+        toast(level,(event.source_label || "预警") + " · " + LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + (event.source_kind === "live" ? " 的离人计时已达阈值，请核对画面并到现场处置。" : " 的离人计时已达阈值，请核对画面。"),event.id); beep(level);
       });
       store("sg-seen",seen,sessionStorage); store("sg-acknowledged",acknowledged,sessionStorage);
       var signature = JSON.stringify([data.recent_events,data.active_events]);
@@ -878,6 +883,8 @@
     if (form.dataset.submitting === "true") return;
     var validation = imageInputError(file);
     if (validation) { text(status, validation); return; }
+    var chooser = form.querySelector('[name="image_model"]');
+    if (chooser) chooser.disabled = true;
     loading(form, true, button); imageFile.disabled = true;
     var originalPreview = document.getElementById("image-detection-preview");
     originalPreview.onerror = null;
@@ -891,13 +898,14 @@
         reader.onerror = function () { reject(Error("无法读取本地图片")); }; reader.readAsDataURL(file);
       });
       var response = await fetch(form.action, { method:"POST", credentials:"same-origin", cache:"no-store", signal:controller.signal,
-        headers:{ "Content-Type":"application/json", "X-Csrf":csrf }, body:JSON.stringify({ image_base64:encoded }) });
+        headers:{ "Content-Type":"application/json", "X-Csrf":csrf }, body:JSON.stringify({ image_base64:encoded, image_model:chooser ? chooser.value : "current" }) });
       if (response.redirected) throw Error("登录已过期，请重新登录");
       var result = await response.json();
       if (!response.ok) throw Error(result.error || "检测失败，请重试");
       var preview = document.getElementById("image-detection-preview"), host = document.getElementById("image-detection-results");
       preview.src = result.image; preview.alt = "模型检测结果，含目标框和置信度"; preview.hidden = false;
       host.replaceChildren();
+      if (result.flame_model) host.appendChild(node("p","hint","本次火焰模型 · " + result.flame_model));
       [["火焰", "flame", result.flame], ["人体", "person", result.person], ["锅具", "cookware", result.pot]].forEach(function (item) {
         var capability = result.capabilities[item[1]], known = capability === "模型已加载" || capability === "颜色先验兜底";
         var description = !known || item[2] === null || result.error ? "结果未知" : item[2] ? "检测到" : "未检测到";
@@ -921,7 +929,7 @@
       text(status, message);
       document.getElementById("image-detection-results").replaceChildren(node("p", "fault-line", "本次检测失败，未产生有效结果。" + message));
     }
-    finally { clearTimeout(timer); imageFile.disabled = false; loading(form, false, button); }
+    finally { clearTimeout(timer); imageFile.disabled = false; if (chooser) chooser.disabled = false; loading(form, false, button); }
   }
   var videoImport = document.getElementById("video-import-form");
   if (videoImport) videoImport.addEventListener("submit",async function (event) {

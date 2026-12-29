@@ -67,7 +67,10 @@ def main(folder):
             for zoom in (False, True):
                 detector.config = detector.config.copy(stove_zoom=zoom)
                 filt = TemporalFilter(detector)
-                obs = [filt.process(p, p.ts) for p in images]
+                obs, evidence = [], []
+                for p in images:
+                    obs.append(filt.process(p, p.ts))
+                    evidence.append(filt._pending[2] if filt._pending else 0)
                 last = obs[-1]
                 h, w = image.shape[:2]
                 centers = [
@@ -85,6 +88,10 @@ def main(folder):
                 )
                 row["zoom" if zoom else "base"] = {
                     "valid": last.valid,
+                    "consistent_detection_streak": evidence,
+                    "displayed_boxes": ["local" if o.flame_source == "stove_zoom" else "primary"
+                                 if any(b.label == "flame" and detector._flame_in_stove_zone(b,w,h)
+                                        for b in o.boxes) else "none" for o in obs],
                     "localized": hit,
                     "vote": last.flame,
                     "local_frames": sum(o.flame_source == "stove_zoom" for o in obs),

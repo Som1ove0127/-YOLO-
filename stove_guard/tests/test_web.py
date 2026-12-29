@@ -944,3 +944,54 @@ def test_overview_separates_demo_cover_from_real_camera(site):
     for asset in ("sage.webp", "kitchen-cover.webp"):
         response = client.get("/static/" + asset)
         assert response.status == 200 and response.body[8:12] == b"WEBP"
+
+
+def test_source_isolation_summary_exports_and_active_labels(site):
+    import csv
+    db, client = site["storage"], site["client"]
+    client.login("admin", "Admin12345")
+    for kind in ["live","video","demo","unknown","demo"]:
+        db.open_event(camera_id="1", started_at=utc_now(), source_kind=kind, rule_version="test-"+kind)
+    def csv_rows(path):
+        response = client.get(path)
+        assert response.status == 200
+        return list(csv.DictReader(io.StringIO(response.body.decode("utf-8-sig"))))
+    for query, total in [("",1),("?source=live",1),("?source=demo",2),("?source=all",5),("?source=unknown",1)]:
+        rows = csv_rows("/api/export/stats.csv" + query)
+        assert sum(int(r["事件数"]) for r in rows) == total
+        page = client.get("/stats"+query)
+        assert page.status == 200 and f'<p class="metric">{total}</p>' in page.text
+    assert "当前统计 · 实时摄像头" in client.get("/stats").text
+    assert "当前统计 · 本地视频" in client.get("/stats?source=video").text
+    assert client.get("/stats?source=other").status == 400
+    demo = client.get("/events?source=demo").text
+    assert "共 2 条" in demo and ">来源</th>" in demo
+    assert "&lt;span" not in demo and "&lt;br" not in demo
+    assert web_routes._ack_rate({"acked":1, "events":242}) == "0.41%"
+    assert web_routes._ack_rate({"acked":0, "events":0}) == "—"
+    assert "本地视频" in client.get("/events/2").text
+    assert len(csv_rows("/api/export/events.csv")) == 5
+    assert [r["事件来源"] for r in csv_rows("/api/export/events.csv?source=live")] == ["实时摄像头"]
+    assert {r["source_kind"] for r in client.get("/api/state").json()["active_events"]} == {"demo","video","live","unknown"}
+    assert "今日预警 · 实时摄像头" in client.get("/").text
+    for _ in range(501):
+        db.open_event(camera_id="2", started_at=utc_now(), source_kind="video")
+    assert len(csv_rows("/api/export/events.csv?source=video&camera=2")) == 501
+
+
+def test_image_trial_is_per_request(site, monkeypatch):
+    from PIL import Image
+    client = site["client"]
+    client.login("viewer","Viewer12345")
+    called = []
+    def fake(frame, *, trial=False):
+        called.append(trial)
+        return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
+    monkeypatch.setattr(site["service"], "detect_image", fake)
+    data = io.BytesIO()
+    Image.new("RGB", (90, 90)).save(data, format="PNG")
+    payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
+    for choice, status in [("v11",200),("current",200),("invalid",400)]:
+        assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
+    assert called == [True,False]
+    assert site["storage"].count_events() == 0
