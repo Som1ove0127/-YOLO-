@@ -347,6 +347,10 @@
       text(frame.shell.querySelector("[data-live-label]"),"回放已结束"); return;
     }
     if (!frame.running) { frameUnavailable(frame,"off","设备未启动 · 暂无监控画面"); return; }
+    if (frame.camera && frame.camera.playback_paused && frame.hasFrame) {
+      frame.shell.dataset.frameState = "ready";
+      text(frame.shell.querySelector("[data-live-label]"),"回放已暂停 · 检测与计时暂停"); return;
+    }
     if (!frame.hasFrame) return;
     if (frame.stamp && Date.now() - frame.stamp > 6000) { frameUnavailable(frame,"stale","画面已过期，请核对视频源"); return; }
     if (frame.stateAt && Date.now() - frame.stateAt > 6000) { frameUnavailable(frame,"stale","状态尚未同步，画面仅供参考"); return; }
@@ -360,7 +364,7 @@
   }
   function scheduleFrame(frame,delay) {
     clearTimeout(frame.timer); frame.timer = 0;
-    if (document.hidden || disposed || !frame.running || !frame.camera) return;
+    if (document.hidden || disposed || !frame.running || !frame.camera || (frame.camera.playback_paused && frame.hasFrame)) return;
     frame.timer = setTimeout(async function () {
       frame.timer = 0; var started = Date.now();
       await loadFrame(frame); age(frame);
@@ -405,6 +409,7 @@
     }
   }
   function age(frame) {
+    if (frame.camera && frame.camera.playback_paused && frame.hasFrame) return;
     var label = frame.shell.querySelector("[data-frame-age]");
     if (!frame.running) { text(label,"尚无画面"); return; }
     if (!frame.stamp) { text(label,"等待首帧"); return; }
@@ -567,7 +572,9 @@
       if (body.dataset.page === "defense") {
         var replay = data.monitor || {}, replayCamera = (data.cameras || []).find(function (c) { return String(c.camera_id) === String(replay.camera_id); });
         text(document.querySelector("[data-replay-status]"),replayCamera && replayCamera.playback_ended ? "视频播放结束 · 可从头重新演示" : replay.mode === "replay" ? "单源回放中 · 未连接其他摄像头" : "回放待机 · 不自动启动");
-        text(document.querySelector("[data-replay-thresholds]"),replay.mode === "replay" ? (replay.compressed ? "本次阈值 8 / 16 / 24 秒 · 正式设计 60 / 120 / 240 秒" : "使用设置中的阈值") : "");
+        var thresholds = data.replay_thresholds || {};
+        text(document.querySelector("[data-replay-thresholds]"),replay.mode === "replay" ? "本次阈值 " + thresholds.notice_seconds + " / " + thresholds.warning_seconds + " / " + thresholds.emergency_seconds + " 秒" : "");
+        document.dispatchEvent(new CustomEvent("stove:replay-state",{detail:data}));
       }
       (data.cameras || []).forEach(function (c) { cameraNames.set(String(c.camera_id),c.name || "未命名设备"); });
       // Seed only real acknowledgement evidence from server-rendered recent records.
@@ -719,20 +726,54 @@
     event.preventDefault();
     if (videoImport.dataset.busy === "true") return;
     var input = document.getElementById("video-file"), file = input.files[0], status = document.getElementById("video-import-status"), button = videoImport.querySelector("button");
-    if (!file || !file.size || file.size > 64 * 1024 * 1024) { text(status,"请选择非空、64 MB 以内的视频。"); return; }
+    if (!file || !file.size || file.size > 256 * 1024 * 1024) { text(status,"请选择非空、256 MB 以内的视频。"); return; }
     videoImport.dataset.busy = "true"; input.disabled = true; loading(videoImport,true,button);
     text(status,"正在传入本机服务并检查视频，完成后不会自动播放。");
-    var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); },120000);
+    var progress = document.getElementById("video-upload-progress"); progress.hidden = false; progress.value = 0;
     try {
-      var response = await fetch("/api/videos/import",{method:"POST",credentials:"same-origin",signal:controller.signal,
-        headers:{"Content-Type":"application/octet-stream","X-Csrf":csrf,"X-Video-Name":encodeURIComponent(file.name)},body:file});
-      if (response.redirected) throw Error("登录已过期，请重新登录");
-      var result;
-      try { result = await response.json(); } catch (_) { throw Error("视频导入失败，请检查文件大小、登录状态与本机服务"); }
-      if (!response.ok) throw Error(result.error || "视频导入失败");
+      var result = await new Promise(function (resolve,reject) {
+        var xhr = new XMLHttpRequest(); xhr.open("POST","/api/videos/import"); xhr.timeout = 300000;
+        xhr.setRequestHeader("Content-Type","application/octet-stream"); xhr.setRequestHeader("X-Csrf",csrf); xhr.setRequestHeader("X-Video-Name",encodeURIComponent(file.name));
+        xhr.upload.onprogress = function (event) { if (event.lengthComputable) { progress.value = Math.round(event.loaded / event.total * 100); text(status,"视频传输 " + progress.value + "% · 完成传输后还需解码检查"); } };
+        xhr.upload.onload = function () { text(status,"已传入本机，正在检查解码，请稍候。"); progress.removeAttribute("value"); };
+        xhr.onload = function () { try { var body = JSON.parse(xhr.responseText); if (xhr.status < 200 || xhr.status >= 300) reject(Error(body.error || "导入失败")); else resolve(body); } catch (_) { reject(Error("导入失败，请检查登录状态与本机服务")); } };
+        xhr.onerror = function () { reject(Error("无法连接本机服务")); }; xhr.ontimeout = function () { reject(Error("导入超时，请重试")); }; xhr.send(file);
+      });
       window.location.assign(result.next);
-    } catch (error) { text(status,error.name === "AbortError" ? "视频导入超时，可重新尝试。" : error.message); }
-    finally { clearTimeout(timer); videoImport.dataset.busy = "false"; input.disabled = false; loading(videoImport,false,button); }
+    } catch (error) { text(status,error.message); progress.hidden = true; }
+    finally { videoImport.dataset.busy = "false"; input.disabled = false; loading(videoImport,false,button); }
   });
   preferences(); firstDraw(); markRows(document); schedule(0);
+})();
+
+(function () {
+  "use strict";
+  var host = document.querySelector("[data-host-resources]");
+  if (!host) return;
+  var timer, busy = false;
+  async function sample() {
+    clearTimeout(timer);
+    if (document.hidden || busy) return;
+    busy = true;
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 4000);
+    try {
+      var response = await fetch("/api/resources", {cache:"no-store", signal:controller.signal});
+      if (!response.ok) throw new Error();
+      var data = await response.json();
+      host.replaceChildren();
+      [["CPU",data.cpu],["内存",data.ram],["GPU",data.gpu],["显存",data.used]].forEach(function (pair) {
+        var item = document.createElement("strong");
+        item.textContent = pair[0]+" · "+(pair[1] == null ? "不可用" : pair[1]+(pair[0]==="显存" ? " / "+data.total+" MiB" : "%"));
+        host.appendChild(item);
+      });
+    } catch (_) { host.textContent = "暂时无法读取主机资源"; }
+    finally {
+      clearTimeout(timeout);
+      busy = false;
+      if (!document.hidden) timer = setTimeout(sample,5000);
+    }
+  }
+  document.addEventListener("visibilitychange",sample);
+  sample();
 })();

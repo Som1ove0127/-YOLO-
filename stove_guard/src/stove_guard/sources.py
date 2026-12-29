@@ -131,6 +131,29 @@ class FileSource(FrameSource):
         self._position = 0.0
         self.ended = False
         self.label = f"视频文件 {self.path.name}"
+        self.speed = 1.0
+        self.start_seconds = 0.0
+        self.paused = False
+        self._anchor_position = 0.0
+        self._control_lock = threading.RLock()
+
+    def sync_after_load(self) -> None:
+        """Do not skip the opening seconds while lazy model loading runs."""
+        with self._control_lock:
+            self._started = time.monotonic()
+            self._anchor_position = self._position
+
+    def control(self, *, paused: bool | None = None, speed: float | None = None) -> None:
+        with self._control_lock:
+            now = time.monotonic()
+            self._anchor_position += (0 if self.paused else max(0, now - self._started) * self.speed)
+            self._started = now
+            if paused is not None:
+                self.paused = paused
+            if speed is not None:
+                if speed not in {.5, 1, 1.5, 2}:
+                    raise ValueError("倍速仅支持 0.5、1、1.5、2")
+                self.speed = speed
 
     def open(self) -> None:
         if not self.path.exists():
@@ -144,13 +167,17 @@ class FileSource(FrameSource):
         self._cap = cap
         self._frame_count = int(cap.get(7) or 0)
         self._started = time.monotonic()
+        self._anchor_position = self.start_seconds
+        self._position = self.start_seconds
+        self._seq = 0
         self.ended = False
 
     def read(self) -> FramePacket | None:
         if self._cap is None:
             return None
         if self.realtime:
-            elapsed = max(0.0, time.monotonic() - self._started)
+            with self._control_lock:
+                elapsed = self._anchor_position + (0 if self.paused else max(0.0, time.monotonic() - self._started) * self.speed)
             target = int(elapsed * self.fps + 1e-6)
             if self._frame_count > 0 and target >= self._frame_count:
                 if not self.loop:
@@ -158,10 +185,16 @@ class FileSource(FrameSource):
                     self._position = self._frame_count / self.fps
                     return None
                 target %= self._frame_count
-                self._started = time.monotonic() - target / self.fps
+                self._anchor_position = target / self.fps
+                self._started = time.monotonic()
             # Skip frames when inference runs below the encoded video rate.
             # Never stretch a 25 fps clip to five times its duration at 5 Hz.
-            if abs(int(self._cap.get(1)) - target) > 1:
+            gap = target - int(self._cap.get(1))
+            if 0 < gap <= 12 and hasattr(self._cap, "grab"):
+                for _ in range(gap):
+                    if not self._cap.grab():
+                        return None
+            elif gap != 0:
                 self._cap.set(1, target)
         ok, frame = self._cap.read()
         if not ok or frame is None:
@@ -190,7 +223,7 @@ class FileSource(FrameSource):
     def status(self) -> dict[str, Any]:
         return {"kind": self.kind, "label": self.label, "opened": self._cap is not None, "fps": self.fps,
                 "position_seconds": self._position, "duration_seconds": self._frame_count / self.fps if self.fps else 0,
-                "ended": self.ended}
+                           "ended": self.ended, "paused": self.paused, "speed": self.speed}
 
 
 class MjpegSource(FrameSource):

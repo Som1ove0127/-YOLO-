@@ -218,8 +218,10 @@ class TemporalFilter:
                 simulated=simulated,
             )
 
-        flame = self._flame_vote.update(raw.flame_present, now)
-        person = self._person_vote.update(raw.person_present, now)
+        meta = packet.meta or {}
+        vote_time = meta.get("position_seconds", now) if meta.get("replay_clock") else now
+        flame = self._flame_vote.update(raw.flame_present, vote_time)
+        person = self._person_vote.update(raw.person_present, vote_time)
         return Observation(
             ts=now,
             valid=True,

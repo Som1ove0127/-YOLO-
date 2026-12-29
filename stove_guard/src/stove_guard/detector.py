@@ -558,9 +558,7 @@ class StoveDetector:
         if zone is None:
             return True  # no calibration yet: count every person as attended
         foot_x, foot_y = box.foot_point
-        if zone.contains_pixel(foot_x, foot_y, width, height):
-            return True
-        return zone.overlap_ratio(box, width, height) >= 0.35
+        return zone.contains_pixel(foot_x, foot_y, width, height)
 
     def _flame_in_stove_zone(self, box: Box, width: int, height: int) -> bool:
         zone = self.stove_zone

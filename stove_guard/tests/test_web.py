@@ -225,6 +225,92 @@ def test_defense_replay_isolates_sources_and_never_saves_compressed_thresholds(s
     assert service.status()["settings"]["notice_seconds"] == original["notice_seconds"]
 
 
+def test_video_library_calibration_guard_and_removal_preserves_file(site, tmp_path, monkeypatch):
+    from test_video_replay import make_video
+    from stove_guard.web.defense_media import video_path
+    client, service = site["client"], site["service"]
+    client.login("admin", "Admin12345")
+    imported = client.post("/api/videos/import", raw=make_video(tmp_path/"library.avi"), headers={"Content-Type":"application/octet-stream", "X-Csrf":client.csrf,"X-Video-Name":"library.avi"})
+    cid = imported.json()["camera_id"]
+    base = f"/defense/videos/{cid}"
+    path = video_path(site["storage"].get_camera(cid))
+    assert client.get(base+"/cover").status == 200
+    assert client.get(base+"/cover?t=nan").status == 400
+    response = client.post("/defense/start", form={"csrf":client.csrf,"camera":cid,"profile":"demo"})
+    assert "err=" in response.headers["location"]
+    form = {"csrf":client.csrf,"name":"新素材名称","zone_stove":json.dumps(STOVE_ZONE),"zone_work":json.dumps(WORK_ZONE)}
+    assert client.post(base+"/save", form={**form,"csrf":"bad"}).status == 403
+    assert client.post(base+"/save", form=form).status == 303
+    row = site["storage"].get_camera(cid)
+    assert row["name"] == "新素材名称" and row["zone_work"] == WORK_ZONE
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
+    response = client.post("/defense/start", form={"csrf":client.csrf,"camera":cid,"profile":"demo","notice":1,"warning":2,"emergency":3})
+    assert "err=" not in response.headers["location"]
+    assert service.status()["settings"]["emergency_seconds"] == 3
+    assert client.get("/api/state").json()["replay_thresholds"] == {"notice_seconds":1,"warning_seconds":2,"emergency_seconds":3}
+    assert service.settings["emergency_seconds"] == 240
+    assert client.post("/defense/seek",form={"csrf":client.csrf,"seconds":1}).status == 303
+    assert service._replay_start_seconds == 1
+    assert not service._runtimes[str(cid)].replay_summary["processed_frames"]
+    assert client.post(base+"/remove",form={"csrf":client.csrf}).status == 303
+    assert site["storage"].get_camera(cid), "运行中的素材不能移出"
+    service.pause()
+    client.post(base+"/remove",form={"csrf":client.csrf})
+    assert not site["storage"].get_camera(cid)
+    assert path.is_file()
+
+
+def test_video_controls_auth_and_custom_threshold_validation(site):
+    client=site["client"]
+    client.login("viewer", "Viewer12345")
+    for path in ("/defense/control", "/defense/seek", "/defense/videos/1/save", "/defense/videos/1/remove"):
+        assert client.post(path,form={"csrf":client.csrf}).status == 403
+    client.login("admin", "Admin12345")
+    assert client.post("/defense/control",form={"action":"pause"}).status == 403
+    assert client.post("/defense/control",form={"csrf":client.csrf,"action":"pause"}).status == 400
+    for n,w,e in ((0,2,3),(3,2,1),(1,1,1),("nan",2,3)):
+        response=client.post("/defense/start",form={"csrf":client.csrf,"camera":1,"profile":"demo","notice":n,"warning":w,"emergency":e})
+        assert "err=" in response.headers["location"]
+
+
+def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations(site, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    import numpy as np
+    from stove_guard.sources import FramePacket, FrameSource
+    from stove_guard.temporal import Observation
+
+    class Clip(FrameSource):
+        kind = "file"
+        speed = 2
+        paused = False
+        ended = False
+        index = 0
+
+        def read(self):
+            if self.index == 4:
+                self.ended = True
+                return None
+            position = self.index * 2
+            self.index += 1
+            return FramePacket(np.zeros((20,20,3),dtype=np.uint8),time.time(),self.index,meta={"position_seconds":position,"source":"file"})
+
+    service = site["service"]
+    monkeypatch.setattr(service,"_start_runtime",lambda runtime: None)
+    service.start_replay(1,compressed=True)
+    runtime=service._runtimes["1"]
+    runtime.temporal=SimpleNamespace(process=lambda packet,now: Observation(ts=now,valid=True,flame=True,person=False,pot=True))
+    monkeypatch.setattr("stove_guard.service.source_from_spec",lambda spec: Clip())
+    monkeypatch.setattr(service,"_encode",lambda *args: b"")
+    monkeypatch.setattr(service,"_maybe_write_health",lambda *args: None)
+    service._worker(runtime)
+    summary=runtime.latest["replay_summary"]
+    assert summary["processed_frames"] == summary["valid_frames"] == 4
+    assert summary["flame_frames"] == summary["pot_frames"] == 4
+    assert summary["person_frames"] == 0
+    assert summary["max_away_seconds"] == 6, "四次快速处理不能按处理耗时计时"
+
+
 def test_eof_closes_event_with_explicit_reason_without_acknowledging_risk(site):
     from stove_guard.sources import FileSource
     service, storage = site["service"], site["storage"]
@@ -736,3 +822,33 @@ def test_settings_page_validates_threshold_chain(site):
     assert rejected.status == 400
     assert "轻提示" in rejected.text
     assert service.thresholds().notice_seconds == 30, "校验失败不得写入"
+
+def test_model_selection_and_diagnostics(site):
+    client = site["client"]
+    assert client.get("/api/resources").status != 200
+    client.login("admin", "Admin12345")
+    sample = client.get("/api/resources").json()
+    assert set(sample) <= {"gpu", "cpu", "ram", "used", "total"}
+    assert all(isinstance(value, (int, float)) and value >= 0 for value in sample.values())
+    assert "全局检测配置" in client.get("/models").text
+    assert client.post("/models/select", form={}).status == 403
+    form = dict(csrf=client.csrf, weights_path="../x.pt", cookware_weights_path="keep", confidence="0.50")
+    client.post("/models/select", form=form)
+    assert site["service"].settings["cookware_confidence"] == .35
+    form["weights_path"]="auto"
+    client.post("/models/select", form=form)
+    assert site["service"]._detector_config({}).cookware_conf == .50
+
+
+def test_regular_user_cannot_change_profile(site):
+    client = site["client"]
+    client.login("viewer", "Viewer12345")
+    assert client.post("/models/select", form={"csrf":client.csrf}).status == 403
+
+
+def test_person_presence_depends_on_feet():
+    from stove_guard.detector import Box, StoveDetector, Zone
+    zone = Zone.from_dict([[0,0],[1,0],[1,.6],[0,.6]])
+    detector = StoveDetector(work_zone=zone)
+    assert detector._person_in_work_zone(Box(20,1,80,50),100,100)
+    assert not detector._person_in_work_zone(Box(20,1,80,90),100,100)

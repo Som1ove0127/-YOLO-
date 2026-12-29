@@ -1,0 +1,33 @@
+"""Local model choices shared by diagnostics, still images and live workers."""
+
+from pathlib import Path
+
+FLAME = {
+    "v7": "models/runs/flame_v7/weights/best.pt",
+    "baseline": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
+    "v6": "models/runs/flame_v6/weights/last.pt",
+}
+POT = {
+    "v2": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+    "v3": "models/runs/pot_v3/weights/last.pt",
+}
+
+
+def default_flame(root: Path) -> Path | None:
+    return next(
+        (root / FLAME[k] for k in ("v7", "baseline") if (root / FLAME[k]).is_file()),
+        None,
+    )
+
+
+def model_key(weights, catalog):
+    if not weights:
+        return "none"
+    return next(
+        (
+            key
+            for key, path in catalog.items()
+            if Path(weights).as_posix().endswith(path)
+        ),
+        "custom",
+    )

@@ -1,0 +1,454 @@
+{
+  "purpose": "Real inference evidence on sampled frames. No ground truth, no accuracy or continuous-event validation.",
+  "regions": "whole image, uncalibrated, no away-timer validation",
+  "sampling": "uniform encoded-frame indices",
+  "video_sha256": "9881b622f3910199e129fc20f982b2570195607bb7c9c665b699db7c9fa683bf",
+  "models": [
+    {
+      "file": "best.pt",
+      "sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc"
+    },
+    {
+      "file": "best.pt",
+      "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+    },
+    {
+      "file": "yolo11n.pt",
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+    }
+  ],
+  "thresholds": {
+    "flame": 0.45,
+    "person": 0.4,
+    "pot": 0.35
+  },
+  "device": "0",
+  "detector": {
+    "mode": "custom",
+    "loaded": true,
+    "error": "",
+    "weights": "models\\runs\\gc_kitchen_v6_baseline_10ep_noamp\\weights\\best.pt",
+    "coco_model": "models\\pretrained\\yolo11n.pt",
+    "person_backend_loaded": true,
+    "cookware_weights": "models\\runs\\kitchen_safety_pot_v2_grouped_30ep_noamp\\weights\\best.pt",
+    "cookware_backend_loaded": true,
+    "cookware_class_names": [
+      "cookware"
+    ],
+    "cookware_error": "",
+    "class_names": [
+      "flame",
+      "flame-reflection",
+      "no-flame"
+    ],
+    "frames": 24,
+    "flame_hits": 0,
+    "stove_zone": null,
+    "work_zone": null
+  },
+  "samples": [
+    {
+      "frame": 0,
+      "seconds": 0.0,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 3031.52,
+      "boxes": []
+    },
+    {
+      "frame": 194,
+      "seconds": 8.083,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 45.59,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.6384,
+          "xyxy": [
+            819.4,
+            142.2,
+            1079.8,
+            426.1
+          ]
+        },
+        {
+          "label": "person",
+          "confidence": 0.5197,
+          "xyxy": [
+            0.0,
+            302.1,
+            243.8,
+            420.2
+          ]
+        },
+        {
+          "label": "person",
+          "confidence": 0.421,
+          "xyxy": [
+            571.8,
+            143.3,
+            1078.5,
+            477.3
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 389,
+      "seconds": 16.208,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 31.44,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.7554,
+          "xyxy": [
+            724.1,
+            217.1,
+            1078.9,
+            438.0
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 583,
+      "seconds": 24.292,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 31.87,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.4998,
+          "xyxy": [
+            0.3,
+            330.6,
+            214.7,
+            410.9
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 777,
+      "seconds": 32.375,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 29.57,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.7327,
+          "xyxy": [
+            60.7,
+            195.7,
+            172.2,
+            370.7
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 971,
+      "seconds": 40.458,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 30.05,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.7826,
+          "xyxy": [
+            73.4,
+            197.1,
+            199.2,
+            299.3
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 1166,
+      "seconds": 48.583,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 28.9,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.8635,
+          "xyxy": [
+            60.4,
+            207.4,
+            197.2,
+            395.8
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 1360,
+      "seconds": 56.667,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 30.5,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.7416,
+          "xyxy": [
+            61.1,
+            183.6,
+            247.1,
+            398.3
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 1554,
+      "seconds": 64.75,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 29.98,
+      "boxes": []
+    },
+    {
+      "frame": 1748,
+      "seconds": 72.833,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 30.77,
+      "boxes": []
+    },
+    {
+      "frame": 1943,
+      "seconds": 80.958,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 28.52,
+      "boxes": []
+    },
+    {
+      "frame": 2137,
+      "seconds": 89.042,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 28.45,
+      "boxes": []
+    },
+    {
+      "frame": 2331,
+      "seconds": 97.125,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 33.12,
+      "boxes": []
+    },
+    {
+      "frame": 2525,
+      "seconds": 105.208,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 34.59,
+      "boxes": []
+    },
+    {
+      "frame": 2720,
+      "seconds": 113.333,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 31.17,
+      "boxes": []
+    },
+    {
+      "frame": 2914,
+      "seconds": 121.417,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 32.28,
+      "boxes": []
+    },
+    {
+      "frame": 3108,
+      "seconds": 129.5,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 31.73,
+      "boxes": []
+    },
+    {
+      "frame": 3302,
+      "seconds": 137.583,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 30.01,
+      "boxes": []
+    },
+    {
+      "frame": 3497,
+      "seconds": 145.708,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 29.39,
+      "boxes": []
+    },
+    {
+      "frame": 3691,
+      "seconds": 153.792,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 29.06,
+      "boxes": []
+    },
+    {
+      "frame": 3885,
+      "seconds": 161.875,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 27.87,
+      "boxes": []
+    },
+    {
+      "frame": 4079,
+      "seconds": 169.958,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 28.46,
+      "boxes": []
+    },
+    {
+      "frame": 4274,
+      "seconds": 178.083,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": true,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 30.54,
+      "boxes": [
+        {
+          "label": "person",
+          "confidence": 0.8339,
+          "xyxy": [
+            442.6,
+            122.4,
+            611.3,
+            442.5
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 4468,
+      "seconds": 186.167,
+      "valid": true,
+      "error": "",
+      "flame": false,
+      "person": false,
+      "pot": false,
+      "source": "custom",
+      "elapsed_ms_including_first_load": 28.55,
+      "boxes": []
+    }
+  ],
+  "summary": {
+    "sampled_frames": 24,
+    "valid_frames": 24,
+    "flame_positive_samples": 0,
+    "person_positive_samples": 8,
+    "pot_positive_samples": 0
+  }
+}

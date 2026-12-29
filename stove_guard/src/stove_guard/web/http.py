@@ -189,9 +189,9 @@ class App:
         except ValueError:
             length = 0
         video_upload = environ.get("PATH_INFO") == "/api/videos/import"
-        limit = (64 if video_upload else 16) * 1024 * 1024
+        limit = (256 if video_upload else 16) * 1024 * 1024
         if length < 0 or length > limit:
-            raise HTTPError(413, "视频文件请控制在 64 MB 以内" if video_upload else "请求过大，图片文件请控制在 10 MB 以内")
+            raise HTTPError(413, "视频文件请控制在 256 MB 以内" if video_upload else "请求过大，图片文件请控制在 10 MB 以内")
         body = environ["wsgi.input"].read(length) if length > 0 else b""
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         raw_path = str(environ.get("PATH_INFO") or "/")

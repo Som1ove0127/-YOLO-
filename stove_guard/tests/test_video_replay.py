@@ -72,3 +72,39 @@ def test_decoder_failure_is_not_reported_as_successful_end(tmp_path):
     source._frame_count = 20
     assert source.read() is None
     assert not source.ended
+
+
+def test_pause_and_speed_preserve_media_clock(tmp_path, monkeypatch):
+    path = tmp_path / "clock.avi"
+    make_video(path, frames=100)
+    now = [10.0]
+    monkeypatch.setattr("stove_guard.sources.time.monotonic", lambda: now[0])
+    source = FileSource(path, loop=False)
+    source.open()
+    try:
+        now[0] = 11
+        source.control(paused=True)
+        now[0] = 30
+        assert source.read().meta["position_seconds"] == pytest.approx(1, abs=.1)
+        source.control(paused=False, speed=2)
+        now[0] = 31
+        assert source.read().meta["position_seconds"] == pytest.approx(3, abs=.1)
+        with pytest.raises(ValueError):
+            source.control(speed=100)
+    finally:
+        source.close()
+
+
+@pytest.mark.parametrize("points", [[], [[0,0],[1,1],[1,0],[0,1]], [[0,0],[.5,.5],[1,1]], [[0,0],[1,0],[1,0]], [[0,0],[2,0],[1,1]]])
+def test_polygon_rejects_empty_crossed_degenerate_or_invalid_coordinates(points):
+    import json
+    from stove_guard.web.defense_media import parse_polygon
+    with pytest.raises(ValueError):
+        parse_polygon(json.dumps(points))
+
+
+def test_polygon_accepts_ordered_concave_region():
+    import json
+    from stove_guard.web.defense_media import parse_polygon
+    points = [[0,0],[1,0],[.5,.5],[1,1],[0,1]]
+    assert parse_polygon(json.dumps(points)) == points

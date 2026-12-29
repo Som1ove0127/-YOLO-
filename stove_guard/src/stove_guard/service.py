@@ -21,6 +21,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
+from .profiles import FLAME, POT, default_flame, model_key
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage
@@ -99,6 +100,8 @@ class CameraRuntime:
     started_at: float = 0.0
     frames: int = 0
     last_frame_ts: float = 0.0
+    replay_lock: Any = field(default_factory=threading.RLock)
+    replay_summary: dict[str, Any] = field(default_factory=dict)
 
     def is_running(self) -> bool:
         return self.thread is not None and self.thread.is_alive()
@@ -129,6 +132,7 @@ class MonitorService:
         self._pausing = False
         self._replay_camera_id: str | None = None
         self._replay_thresholds: Thresholds | None = None
+        self._replay_start_seconds = 0.0
         self._settings = self.load_settings()
         self._last_health_write: dict[str, float] = {}
         self._last_retention = 0.0
@@ -155,6 +159,19 @@ class MonitorService:
             emergency_seconds=float(s["emergency_seconds"]),
             recovery_healthy_seconds=float(s["recovery_healthy_seconds"]),
         )
+
+    def select_models(self, changes):
+        with self._lifecycle_lock:
+            if not self._stopped or self._pausing or any(r.is_running() for r in self._runtimes.values()):
+                raise ValueError("请先停止监测或回放再切换模型")
+            if not self._image_lock.acquire(blocking=False):
+                raise ValueError("图片检测中，请稍后再切换")
+            try:
+                self.update_settings(changes)
+                self._image_detector = None
+                self._image_config = None
+            finally:
+                self._image_lock.release()
 
     def update_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
         validated = validate_settings(changes)
@@ -185,19 +202,38 @@ class MonitorService:
             self._stopped = False
             self.reload_cameras()
 
-    def start_replay(self, camera_id: int, *, compressed: bool, user: str = "") -> None:
+    def start_replay(self, camera_id: int, *, compressed: bool, user: str = "",
+                     thresholds: Thresholds | None = None, start_seconds: float = 0) -> None:
         """Run one file/simulation, using temporary thresholds and no USB cameras."""
         with self._lifecycle_lock:
             row = self.storage.get_camera(camera_id)
             if not row or not str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic")):
                 raise ValueError("请选择登记的本地视频或明确标注的合成演示源")
+            if not math.isfinite(start_seconds) or start_seconds < 0:
+                raise ValueError("跳转时间无效")
             self.pause(user=user)
             self._replay_camera_id = str(camera_id)
             self._replay_thresholds = Thresholds(notice_seconds=8, warning_seconds=16, emergency_seconds=24,
                                                 recovery_healthy_seconds=3) if compressed else None
+            if thresholds is not None:
+                self._replay_thresholds = thresholds
+            self._replay_start_seconds = start_seconds
             self._stopped = False
             self.reload_cameras()
             self.storage.log("defense_replay", f"{user} 启动单源回放 {camera_id}，演示阈值={compressed}")
+
+    def control_replay(self, *, paused: bool | None = None, speed: float | None = None) -> None:
+        with self._lifecycle_lock:
+            runtime = self._runtimes.get(self._replay_camera_id or "")
+            if not runtime or not runtime.is_running() or runtime.source is None or runtime.source.kind != "file":
+                raise ValueError("请先启动本地视频，模拟流程不支持播放器控制")
+            with runtime.replay_lock:
+                source = runtime.source
+                if source is None or source.ended:
+                    raise ValueError("回放已经结束")
+                source.control(paused=paused, speed=speed)
+                runtime.latest["playback_paused"] = source.paused
+                runtime.latest["source_meta"] = {"source": "file", **source.status()}
 
     def pause(self, user: str = "") -> None:
         """Release camera workers while keeping the web console available."""
@@ -280,8 +316,9 @@ class MonitorService:
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
-            rule_version=str(self._settings["rule_version"]) + ("-replay-8-16-24" if self._replay_thresholds else "-replay-configured" if self._replay_camera_id else ""),
-            model_version=str(self._settings["model_version"]),
+            rule_version=str(self._settings["rule_version"]) + ("-replay-" + "-".join(f"{x:g}" for x in (self._replay_thresholds.notice_seconds, self._replay_thresholds.warning_seconds, self._replay_thresholds.emergency_seconds)) if self._replay_thresholds else "-replay-configured" if self._replay_camera_id else ""),
+            model_version=("synthetic" if str(row.get("source")).startswith("synthetic") or isinstance(row.get("source"), dict)
+                           else f"flame-{model_key(detector.config.weights, FLAME)}+pot-{model_key(detector.config.cookware_weights, POT)}+{Path(detector.config.coco_model).stem}"),
             zone_version=str(self._settings["zone_version"]),
         )
         recorder = EpisodeRecorder(
@@ -293,6 +330,9 @@ class MonitorService:
             clock=self.clock,
         )
         runtime = CameraRuntime(camera_id=camera_id, name=name, row=row)
+        runtime.replay_summary = {"processed_frames": 0, "valid_frames": 0, "flame_frames": 0,
+                                  "person_frames": 0, "pot_frames": 0, "max_away_seconds": 0,
+                                  "event_ids": [], "simulated": False}
         runtime.detector = detector
         runtime.temporal = temporal
         runtime.machine = machine
@@ -338,6 +378,9 @@ class MonitorService:
     def _worker(self, runtime: CameraRuntime) -> None:
         try:
             source = source_from_spec(runtime.row.get("source") or "0")
+            if self._replay_camera_id == runtime.camera_id and source.kind == "file":
+                source.start_seconds = self._replay_start_seconds
+                source.loop = False
             source.open()
             runtime.source = source
             if runtime.stop.is_set() or self._stopped:
@@ -358,6 +401,9 @@ class MonitorService:
         consecutive_failures = 0
 
         while not runtime.stop.is_set() and not self._stopped:
+            if getattr(source, "paused", False):
+                runtime.stop.wait(.1)
+                continue
             loop_start = time.time()
             try:
                 packet = source.read()
@@ -383,11 +429,18 @@ class MonitorService:
             if runtime.temporal is None:
                 break
 
+            if source.kind == "file" and self._replay_camera_id == runtime.camera_id and packet.meta:
+                packet.meta["replay_clock"] = True
             observation = runtime.temporal.process(packet, now=packet.ts)
+            if runtime.frames == 0 and self._replay_camera_id == runtime.camera_id and hasattr(source, "sync_after_load"):
+                source.sync_after_load()
             ts = max(observation.ts, last_ts + 1e-3)
             last_ts = ts
+            # Recorded-file timers follow media time. Pause never adds away time,
+            # speed affects presentation only. A seek always starts a new segment.
+            risk_ts = float((packet.meta or {}).get("position_seconds", ts)) if self._replay_camera_id == runtime.camera_id and source.kind == "file" else ts
             tick = Tick(
-                ts=ts,
+                ts=risk_ts,
                 flame=observation.flame,
                 person=observation.person,
                 healthy=observation.valid,
@@ -410,8 +463,28 @@ class MonitorService:
             if runtime.stop.is_set() or self._stopped:
                 break
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
-            runtime.latest = self._latest_state(runtime, result, observation, effects)
-            runtime.latest["source_meta"] = dict(packet.meta or {})
+            if self._replay_camera_id == runtime.camera_id and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
+                self.storage.add_event_action(effects["event_id"], action="replay_position",
+                    detail=f"回放位置 {risk_ts:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
+            latest = self._latest_state(runtime, result, observation, effects)
+            latest["source_meta"] = dict(packet.meta or {})
+            summary = runtime.replay_summary
+            if self._replay_camera_id == runtime.camera_id:
+                summary["processed_frames"] += 1
+                summary["valid_frames"] += int(observation.valid)
+                for label, present in (("flame", observation.flame), ("person", observation.person), ("pot", observation.pot)):
+                    summary[label + "_frames"] += int(observation.valid and bool(present))
+                summary["max_away_seconds"] = round(max(summary["max_away_seconds"], result.elapsed_seconds), 2)
+                summary["simulated"] = observation.simulated
+                if effects.get("event_id") and effects["event_id"] not in summary["event_ids"]:
+                    summary["event_ids"].append(effects["event_id"])
+            with runtime.replay_lock:
+                if source.kind == "file":
+                    latest["playback_paused"] = source.paused
+                    latest["source_meta"].update(paused=source.paused, speed=source.speed)
+                if self._replay_camera_id == runtime.camera_id:
+                    latest["replay_summary"] = {**summary, "event_ids": list(summary["event_ids"])}
+                runtime.latest = latest
             runtime.frames += 1
             runtime.last_frame_ts = packet.ts
             self._maybe_write_health(runtime, result, observation)
@@ -432,7 +505,7 @@ class MonitorService:
             self.storage.add_event_action(event_id, action="video_ended", detail="视频播放结束，停止观察；不代表现场风险解除")
             self.storage.close_event(event_id, ended_at=_now_iso(), end_reason="video_ended")
             runtime.recorder.event_id = None
-        runtime.latest.update({"playback_ended": True, "running": False,
+        runtime.latest.update({"playback_ended": True, "running": False, "alert_active": False, "playback_paused": False,
                                "reason": "视频播放结束，停止检测；不代表风险解除，可重新开始",
                                "source_meta": {"source": source.kind, **source.status(), "ended": True}})
 
@@ -482,6 +555,7 @@ class MonitorService:
                 "mode": runtime.detector.mode if runtime.detector else "none",
                 "updated_at": _now_iso(),
                 "running": True,
+                "boxes": [{"label": box.label, "confidence": round(box.confidence, 4), "xyxy": box.as_list()} for box in observation.boxes],
             }
         )
         return state
@@ -508,7 +582,8 @@ class MonitorService:
     def _on_fault(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
         if runtime.machine is not None:
             try:
-                runtime.machine.update(Tick(ts=self.clock(), flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
+                clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0)) + .001 if self._replay_camera_id == runtime.camera_id and str(runtime.row.get("source", "")).startswith(("file:", "fileonce:")) else self.clock()
+                runtime.machine.update(Tick(ts=clock, flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
             except Exception:  # noqa: BLE001
                 pass
         runtime.latest = {
@@ -520,7 +595,7 @@ class MonitorService:
             "updated_at": _now_iso(),
             "running": runtime.is_running(),
         }
-        self.storage.record_health(runtime.camera_id, _now_iso(), False, "fault", 0.0, detail, simulated=False)
+        self.storage.record_health(runtime.camera_id, "fault:" + kind, detail)
 
     def _degrade(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
         runtime.latest = {
@@ -535,9 +610,9 @@ class MonitorService:
         self.storage.record_health(runtime.camera_id, _now_iso(), False, "fault", 0.0, detail)
 
     # ---------------------------------------------------------------- detectors
-    def _detector_config(self, row: dict[str, Any]) -> DetectorConfig:
+    def _detector_config(self, row: dict[str, Any], *, project_root: Path | None = None) -> DetectorConfig:
         s = self._settings
-        project_root = Path(__file__).resolve().parents[2]
+        project_root = project_root or Path(__file__).resolve().parents[2]
 
         def resolved_model_path(raw: Any) -> str:
             value = str(raw or "").strip()
@@ -548,12 +623,10 @@ class MonitorService:
 
         weights = resolved_model_path(row.get("weights") or s.get("weights_path"))
         if not weights:
-            default_flame = project_root / "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt"
-            if default_flame.is_file():
-                weights = str(default_flame)
+            weights = str(default_flame(project_root) or "")
         cookware_weights = resolved_model_path(s.get("cookware_weights_path"))
         if not cookware_weights:
-            default_cookware = project_root / "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt"
+            default_cookware = project_root / POT["v2"]
             if default_cookware.is_file():
                 cookware_weights = str(default_cookware)
         return DetectorConfig(
@@ -638,7 +711,9 @@ class MonitorService:
         monitor_state = "running" if not self._stopped else "stopping" if self._pausing or any(r.is_running() for r in runtimes) else "stopped"
         settings = self.settings
         if self._replay_thresholds:
-            settings.update(notice_seconds=8, warning_seconds=16, emergency_seconds=24)
+            settings.update(notice_seconds=self._replay_thresholds.notice_seconds,
+                            warning_seconds=self._replay_thresholds.warning_seconds,
+                            emergency_seconds=self._replay_thresholds.emergency_seconds)
         return {"cameras": cameras, "settings": settings, "server_time": _now_iso(),
                 "monitor": {"state": monitor_state, "enabled": not self._stopped,
                             "mode": "replay" if self._replay_camera_id else "monitor",
