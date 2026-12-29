@@ -920,3 +920,22 @@ def test_manual_delivery_reports_actual_outcome(site, monkeypatch):
     assert "最近测试结果" in page and "本地声音已关闭" in page
     assert not db.list_events()
     assert len({row["event_id"] for row in db.deliveries()}) == 2
+
+
+def test_overview_separates_demo_cover_from_real_camera(site):
+    client = site["client"]
+    site["storage"].add_camera(name="厨房 2", source="0")
+    client.login("viewer", "Viewer12345")
+    page = client.get("/")
+    assert page.status == 200
+    assert 'data-simulated="true"' in page.text and 'data-simulated="false"' in page.text
+    assert page.text.count("三维演示封面 · 未启动") == 1
+    assert page.text.count("设备未启动 · 暂无监控画面") == 1
+    assert 'src="/api/frame/' not in page.text
+    assert 'data-monitor-start' not in page.text and 'href="/users"' not in page.text
+    assert 'data-view="demo"' in page.text and 'data-view="real"' in page.text
+    for key in ("notice_seconds", "warning_seconds", "emergency_seconds"):
+        assert page.text.count(f'data-limit="{key}"') == 2
+    for asset in ("sage.webp", "kitchen-cover.webp"):
+        response = client.get("/static/" + asset)
+        assert response.status == 200 and response.body[8:12] == b"WEBP"

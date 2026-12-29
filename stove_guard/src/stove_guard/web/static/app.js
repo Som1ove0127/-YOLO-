@@ -77,7 +77,9 @@
   }
   function setPref(key, enabled) {
     body.dataset[key] = key === "theme" ? (enabled ? "dark" : "light") : key === "motion" ? (enabled ? "off" : "on") : (enabled ? "on" : "off");
-    store("sg-" + key, body.dataset[key], localStorage); preferences();
+    /* The theme key is versioned: a skin change must not be hidden by a stale choice. */
+    store(key === "theme" ? "sg-theme-v3" : "sg-" + key, body.dataset[key], localStorage);
+    preferences();
     if (key === "wall" && enabled && body.dataset.page !== "overview") announce("电视墙模式已保存，请进入总览查看。");
   }
   document.addEventListener("click", function (e) {
@@ -88,8 +90,8 @@
   document.addEventListener("change", function (e) { if (e.target.matches("[data-pref]")) setPref(e.target.dataset.pref, e.target.checked); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && body.dataset.wall === "on") setPref("wall", false); });
   window.addEventListener("storage", function (e) {
-    if (!["sg-motion", "sg-theme", "sg-wall"].includes(e.key)) return;
-    var key = e.key.slice(3); body.dataset[key] = e.newValue || (key === "theme" ? "light" : key === "motion" ? "on" : "off"); preferences();
+    if (!["sg-motion", "sg-theme-v3", "sg-wall"].includes(e.key)) return;
+    var key = e.key === "sg-theme-v3" ? "theme" : e.key.slice(3); body.dataset[key] = e.newValue || (key === "theme" ? "light" : key === "motion" ? "on" : "off"); preferences();
   });
   reduced.addEventListener("change", preferences);
   function countUp(el) {
@@ -302,6 +304,65 @@
     } catch (error) { toast("warning","刷新未完成",error.message); }
   });
   window.addEventListener("popstate",function () { window.location.reload(); });
+  function updateReadout(card, elapsed, healthy, limits) {
+    var clock = card.querySelector("[data-clock]");
+    if (!clock) return;
+    var remaining = "";
+    card.querySelectorAll("[data-limit]").forEach(function (el) {
+      var value = Number(limits[el.dataset.limit]);
+      if (!value) return;
+      text(el,value + " 秒");
+      if (!remaining && elapsed < value) {
+        remaining = "距" + el.previousElementSibling.textContent + " " + Math.ceil(value - elapsed) + " 秒";
+      }
+    });
+    function pad(v) { return String(Math.floor(v)).padStart(2,"0"); }
+    text(clock,healthy ? pad(elapsed / 60) + ":" + pad(elapsed % 60) : "—");
+    text(card.querySelector("[data-next]"),healthy ? (elapsed ? remaining || "已达紧急阈值" : "未开始计时") : "暂无判定");
+    var history = card.querySelector("[data-history]");
+    var records = latestData.recent_events.filter(function (e) {
+      return String(e.camera_id) === card.dataset.camera;
+    }).slice(0,2);
+    var key = JSON.stringify(records);
+    if (history.dataset.key === key) return;
+    history.dataset.key = key;
+    history.replaceChildren();
+    if (!records.length) text(history,"最近 5 条预警中暂无此设备记录");
+    records.forEach(function (e) {
+      var link = node("a");
+      link.href = "/events/" + encodeURIComponent(e.id);
+      link.append(node("time","",new Date(e.started_at).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false})),
+        node("span","",(LABEL[e.peak_level] || "预警") + (e.acked_at ? " · 已确认" : " · 待确认")));
+      history.appendChild(link);
+    });
+  }
+  function initSourceSwitch() {
+    var group = document.querySelector(".source-switch");
+    if (!group) return;
+    var cards = Array.from(document.querySelectorAll(".camera-card"));
+    var mixed = new Set(cards.map(function (card) { return card.dataset.simulated; })).size > 1;
+    if (!mixed) return;
+    group.hidden = false;
+    var wall = document.querySelector("[data-wall-toggle]");
+    if (wall) wall.addEventListener("click",function () { group.querySelector('[data-view="all"]').click(); });
+    group.addEventListener("click",function (e) {
+      var choice = e.target.closest("[data-view]");
+      if (!choice) return;
+      group.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed",String(b === choice)); });
+      cards.forEach(function (card) {
+        if (card.classList.contains("is-expanded")) setCameraExpanded(card,false);
+        card.hidden = choice.dataset.view !== "all" && (choice.dataset.view === "demo") !== (card.dataset.simulated === "true");
+      });
+    });
+  }
+  initSourceSwitch();
+  var menu = document.querySelector(".manage");
+  if (menu) {
+    document.addEventListener("click",function (e) { if (!menu.contains(e.target)) menu.open = false; });
+    menu.addEventListener("keydown",function (e) {
+      if (e.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); }
+    });
+  }
   function initFrame(card) {
     var shell = card.querySelector(".preview-shell"), images = Array.from(shell.querySelectorAll(".frame-layer"));
     var frame = { card:card,shell:shell,images:images,index:0,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false,hasFrame:false,timer:0,interval:200,camera:null,stateAt:0,clockOffset:0,etag:null };
@@ -346,7 +407,7 @@
       frameUnavailable(frame,"off","视频播放结束 · 停止检测，不代表风险解除");
       text(frame.shell.querySelector("[data-live-label]"),"回放已结束"); return;
     }
-    if (!frame.running) { frameUnavailable(frame,"off","设备未启动 · 暂无监控画面"); return; }
+    if (!frame.running) { frameUnavailable(frame,"off",frame.card?.dataset.simulated === "true" && frame.card.querySelector("[data-clock]") ? "三维演示封面 · 未启动" : "设备未启动 · 暂无监控画面"); return; }
     if (frame.camera && frame.camera.playback_paused && frame.hasFrame) {
       frame.shell.dataset.frameState = "ready";
       text(frame.shell.querySelector("[data-live-label]"),"回放已暂停 · 检测与计时暂停"); return;
@@ -364,7 +425,7 @@
   }
   function scheduleFrame(frame,delay) {
     clearTimeout(frame.timer); frame.timer = 0;
-    if (document.hidden || disposed || !frame.running || !frame.camera || (frame.camera.playback_paused && frame.hasFrame)) return;
+    if (document.hidden || disposed || frame.card?.hidden || !frame.running || !frame.camera || (frame.camera.playback_paused && frame.hasFrame)) return;
     frame.timer = setTimeout(async function () {
       frame.timer = 0; var started = Date.now();
       await loadFrame(frame); age(frame);
@@ -471,7 +532,9 @@
     var ack = card.querySelector(".ack-form"); if (ack) ack.hidden = isAcked || !id;
     card.dataset.acked = String(isAcked); text(card.querySelector("[data-ack-status]"),isAcked ? "已确认 · 持续风险仍需现场处理" : "确认仅记录处置，不代表风险解除");
     pill(card.querySelector("[data-state-pill]"),!camera.running && state === "init" ? "未启动" : STATE[state] || "状态待核对",TONE[state] || "muted");
-    pill(card.querySelector("[data-level-pill]"),LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
+    pill(card.querySelector("[data-level-pill]"),level === "none" ? "无预警" : LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
+    var limits = latestData.replay_thresholds || {};
+    if (limits.emergency_seconds) card.dataset.threshold = limits.emergency_seconds;
     var elapsed = camera.running ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
     text(card.querySelector("[data-elapsed]"),camera.running ? seconds(elapsed) : "—");
     var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
@@ -479,6 +542,8 @@
     card.querySelector(".ring-value").style.strokeDashoffset = String(100 - ratio * 100); text(card.querySelector("[data-ring-percent]"),Math.round(ratio * 100) + "%");
     card.querySelector(".threshold-ring").setAttribute("aria-label","距紧急阈值 " + seconds(threshold) + "，已离人 " + seconds(elapsed));
     var healthy = camera.running && state !== "fault" && state !== "init";
+    updateReadout(card,elapsed,healthy,limits);
+    text(card.querySelector("[data-threshold-label]"),threshold + " 秒");
     text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");
     text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
     var detectorStatus = camera.detector || {}, cookwareText;
@@ -490,7 +555,7 @@
     else cookwareText = "锅具模型未配置";
     text(card.querySelector("[data-pot]"),cookwareText);
     var mode = (camera.detector || {}).mode || camera.mode || "none";
-    text(card.querySelector("[data-mode]"),camera.simulated ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
+    text(card.querySelector("[data-mode]"),card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var meta = camera.source_meta || {};
     text(card.querySelector("[data-demo-note]"),meta.note || "按演示脚本运行");

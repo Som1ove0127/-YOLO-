@@ -4,10 +4,22 @@ from __future__ import annotations
 
 from datetime import datetime
 from html import escape as _escape
+from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+_STATIC = Path(__file__).resolve().parent / "static"
+
+
+def asset(name: str) -> str:
+    """Static URL carrying the file's stamp, so a redeploy is never served from cache."""
+    try:
+        stamp = (_STATIC / name).stat()
+        return f"/static/{name}?v={int(stamp.st_mtime):x}{stamp.st_size:x}"
+    except OSError:  # pragma: no cover - packaging without the file
+        return f"/static/{name}"
+
 NAV = (
-    ("/", "总览", "overview"),
+    ("/", "监控总览", "overview"),
     ("/monitor", "监测开关", "monitor"),
     ("/images", "图片检测", "images"),
     ("/defense", "答辩演示", "defense"),
@@ -27,7 +39,6 @@ STATE_TONES = {
     "fault": "fault",
 }
 LEVEL_TONES = {"none": "muted", "notice": "warn", "warning": "warn", "emergency": "danger"}
-
 
 def esc(value: Any) -> str:
     return _escape("" if value is None else str(value), quote=True)
@@ -170,13 +181,17 @@ def page(
     refresh: int = 0,
     extra_head: str = "",
 ) -> str:
-    nav = []
+    nav, management = [], []
     for href, label, key in NAV:
         if key == "users" and not (user and user.get("role") == "admin"):
             continue
-        cls = "nav-item active" if key == active else "nav-item"
         current = ' aria-current="page"' if key == active else ""
-        nav.append(f'<a class="{cls}" href="{esc(href)}"{current}>{esc(label)}</a>')
+        cls = "nav-item active" if current else "nav-item"
+        links = management if key in {"cameras", "settings", "models", "users"} else nav
+        links.append(f'<a class="{cls}" href="{esc(href)}"{current}>{esc(label)}</a>')
+    management.append('<a class="nav-item" href="/help">使用说明</a>')
+    selected = " active" if active in {"cameras", "settings", "models", "users", "help"} else ""
+    menu = f'<details class="manage"><summary class="nav-item{selected}">系统管理</summary><div class="menu-panel">{"".join(management)}</div></details>'
     user_block = ""
     if user:
         account = '<a class="link" href="/account">账号</a>'
@@ -206,6 +221,7 @@ def page(
 </div>
 <div class="alert-slot"><div id="alert-banner" class="alert-banner" data-level="none" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icon">{icon("info")}</span><strong id="alert-title">等待监控状态</strong><span id="alert-detail">正在连接本机服务</span><a class="link" href="/events">查看记录</a></div></div>
 </div>'''
+    theme_js = '(localStorage.getItem("sg-theme-v3") === "dark") ? "dark" : "light"'
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -214,23 +230,25 @@ def page(
 {refresh_meta}
 {csrf_meta}
 <title>{esc(title)} · 灶台守护</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="{asset('app.css')}">
 {extra_head}
 </head>
 <body data-page="{esc(active)}" data-authenticated="{"true" if user else "false"}">
+<div class="bg" aria-hidden="true"></div>
 <script>
 /* Apply local display choices before the first visible element is parsed. */
 document.documentElement.classList.add("js");
 try {{
   document.body.dataset.motion = localStorage.getItem("sg-motion") === "off" ? "off" : "on";
-  document.body.dataset.theme = localStorage.getItem("sg-theme") === "dark" ? "dark" : "light";
+  document.body.dataset.theme = {theme_js};
   document.body.dataset.wall = localStorage.getItem("sg-wall") === "on" ? "on" : "off";
 }} catch (e) {{ /* Browser storage is optional. */ }}
 </script>
 <a class="skip-link" href="#main">跳到主要内容</a>
 <header class="topbar">
-  <a class="brand" href="/"><span class="brand-mark">灶</span><span class="brand-text">灶台守护<small>StoveGuard</small></span></a>
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"><i></i></span><span class="brand-text">灶安<small>StoveGuard</small></span></a>
   <nav class="nav" aria-label="主导航">{"".join(nav) if user else ""}</nav>
+  {menu if user else ""}
   {user_block}
 </header>
 {monitor_bar}
@@ -242,7 +260,7 @@ try {{
 <p id="status-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 <div id="sg-toasts" aria-label="操作反馈与预警通知"></div>
 <noscript><p class="noscript">JavaScript 已关闭，实时画面与状态不会更新。表单仍可提交，请刷新页面获取最新状态。</p></noscript>
-<script src="/static/app.js"></script>
+<script src="{asset('app.js')}"></script>
 </body>
 </html>"""
 

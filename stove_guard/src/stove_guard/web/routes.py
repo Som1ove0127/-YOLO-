@@ -192,7 +192,7 @@ def build_router(site: Site) -> Router:
         body = f"""
 <div class="login-shell">
   <div class="login-card">
-    <div class="login-brand"><span class="brand-mark">灶</span>
+    <div class="login-brand"><span class="brand-mark" aria-hidden="true"><i></i></span>
       <div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
     <form method="post" action="/login" class="stack" autocomplete="on">
       <input type="hidden" name="next" value="{H.esc(next_url)}">
@@ -212,7 +212,7 @@ def build_router(site: Site) -> Router:
         except Exception as exc:  # noqa: BLE001 - AuthError and friends
             body = f"""
 <div class="login-shell"><div class="login-card">
-<div class="login-brand"><span class="brand-mark">灶</span><div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
+<div class="login-brand"><span class="brand-mark" aria-hidden="true"><i></i></span><div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
 <div class="toast toast-error">{H.esc(str(exc))}</div>
 <form method="post" action="/login" class="stack">
   <input type="hidden" name="next" value="{H.esc(next_url)}">
@@ -290,7 +290,7 @@ def build_router(site: Site) -> Router:
         result["original_size"] = original_size
         return Response.json(result)
 
-    def _monitor_controls(req: Request, status: dict[str, Any], *, full: bool = False) -> str:
+    def _monitor_controls(req: Request, status: dict[str, Any], *, full: bool = False, compact: bool = False) -> str:
         state = status.get("monitor", {}).get("state", "stopped")
         running = state == "running"
         stopping = state == "stopping"
@@ -303,11 +303,17 @@ def build_router(site: Site) -> Router:
             controls = f'''<div class="monitor-switch-actions">
 <form method="post" action="/monitor/start" data-monitor-start {"hidden" if running or stopping else ""}>
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
-<button class="btn btn-primary" type="submit">开始监测</button></form>
+<button class="btn btn-primary" type="submit" title="启动所有已启用的视频源，画面筛选不影响监测范围">开始监测</button></form>
 <form method="post" action="/monitor/stop" data-monitor-stop {"" if running or stopping else "hidden"}>
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
 <button class="btn btn-secondary" type="submit">停止监测</button></form>
 {H.link("仅检测本地图片", "/images", "default")}</div>'''
+        if compact:
+            scope = '<small class="monitor-scope">启停范围为全部已启用设备</small>' if req.is_admin else ""
+            return f'''<div class="monitor-strip" data-monitor-control data-monitor-state="{H.esc(state)}">
+<span class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</span>
+<span class="hint" data-monitor-detail>{H.esc(detail)}</span>
+{controls}{scope}{H.link("监测开关说明", "/monitor")}</div>'''
         return f'''<section class="card monitor-switch" data-monitor-control data-monitor-state="{H.esc(state)}" aria-labelledby="monitor-switch-title">
 <div><h2 id="monitor-switch-title">监测开关</h2><p class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</p>
 <p class="muted" data-monitor-detail>{H.esc(detail)}</p></div>{controls}
@@ -351,7 +357,10 @@ def build_router(site: Site) -> Router:
         camera_cards = []
         runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
         camera_rows = site.storage.list_cameras()
-        for row in sorted(camera_rows, key=_synthetic_source):
+        # Keep live inputs first during monitoring. In standby show the labelled
+        # demonstration cover before inactive cameras.
+        standby = status.get("monitor", {}).get("state") == "stopped"
+        for row in sorted(camera_rows, key=_synthetic_source, reverse=standby):
             camera = runtime_by_id.get(str(row["id"]))
             if camera is None:
                 # Configured but never started: show the device, never imply safety.
@@ -371,7 +380,7 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             event = active_by_camera.get(str(camera["camera_id"]))
-            camera_cards.append(_camera_card(req, camera, event, status["settings"]))
+            camera_cards.append(_camera_card(req, camera, event, status["settings"], overview=True))
         if not camera_cards:
             camera_cards.append(
                 H.card(
@@ -397,12 +406,15 @@ def build_router(site: Site) -> Router:
         )
 
         body = f"""
-<section class="hero">
-  <div><h1>厨房实时监控</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
-  <div class="hero-actions">{H.link("上传图片检测", "/images", "primary")}{H.link("查看预警记录", "/events", "default")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
+<section class="kitchen-title">
+  <h1>厨房监控</h1>
+  {_monitor_controls(req, status, compact=True)}
+  <div class="source-switch" title="仅切换显示，开始监测将启动全部启用的设备" role="group" aria-label="筛选画面，不改变监测状态" hidden>
+    <button type="button" data-view="all" aria-pressed="true">全部</button>
+    <button type="button" data-view="real" aria-pressed="false">实时画面</button>
+    <button type="button" data-view="demo" aria-pressed="false">3D 演示</button>
+  </div>
 </section>
-{_monitor_controls(req, status)}
-<div class="monitor-toolbar"><div><strong>实时画面</strong><span class="hint">真实视频源优先 · 推理结果逐帧更新</span></div><p class="hint">未检测到目标不代表安全</p></div>
 <section class="grid grid-cameras monitor-workspace" aria-label="实时摄像头">{"".join(camera_cards)}</section>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
 <div id="recent-events">{H.card("最近记录", _events_table(recent, compact=True, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="最近 8 条", actions=H.link("全部记录", "/events"))}</div>
@@ -655,7 +667,8 @@ def build_router(site: Site) -> Router:
         return render(req, "models", "模型与数据", body)
 
     def _camera_card(
-        req: Request, camera: dict[str, Any], event: dict[str, Any] | None, settings: dict[str, Any]
+        req: Request, camera: dict[str, Any], event: dict[str, Any] | None, settings: dict[str, Any],
+        *, overview: bool = False,
     ) -> str:
         camera_id = str(camera.get("camera_id"))
         running = bool(camera.get("running"))
@@ -676,6 +689,8 @@ def build_router(site: Site) -> Router:
         ratio = min(1.0, elapsed / threshold) if running else 0.0
         initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running else ""
         preview_text = "正在接收首帧" if running else "设备未启动 · 暂无监控画面"
+        if overview and is_simulated and not running:
+            preview_text = "三维演示封面 · 未启动"
         fault = camera.get("fault_detail") or camera.get("error") or ""
         healthy = running and state not in {"fault", "init"}
         flame = ("检测到火焰" if camera.get("flame") else "未检测到火焰") if healthy else "火焰待检测"
@@ -702,6 +717,25 @@ def build_router(site: Site) -> Router:
                 f'<button class="btn btn-warn" type="submit">已查看并确认</button></form>'
             )
         ack_text = "已确认 · 风险是否解除仍以现场和监测为准" if acked else "确认仅记录处置，不代表风险解除"
+        signals = f'<div class="monitor-signals"><span data-level-pill>{H.level_pill(level, _level_label(level))}</span><span data-flame>{H.esc(flame)}</span><span data-person>{H.esc(person)}</span><span data-pot>{H.esc(cookware)}</span></div>'
+        below = steps = ""
+        if overview:
+            signals = ""
+            steps = '<div class="risk-steps">' + "".join(
+                f'<div><span>{label}</span><strong data-limit="{key}">{float(settings[key]):g} 秒</strong></div>'
+                for key, label in (("notice_seconds", "轻提示"), ("warning_seconds", "警示"), ("emergency_seconds", "紧急"))
+            ) + "</div>"
+            below = f"""
+  <section class="recognition"><header><h3>当前识别</h3><small>{"脚本模拟 · 非模型推理" if is_simulated else "连续帧判定"}</small></header>
+    <div class="signal-list">
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5-4 6-3 11-2-1-3-3-3-4-7 13 13 18 14 5 0-3-2-6-4-8 1 4-1 5-1 5 0-4-1-6-3-9Z"/></svg><span>灶台火焰<strong data-flame>{H.esc(flame)}</strong></span></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h20M4 9l1 10h14l1-10M5 6h14M10 3h4"/></svg><span>锅具<strong data-pot>{H.esc(cookware)}</strong></span></div>
+      <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>作业区人员<strong data-person>{H.esc(person)}</strong></span></div>
+    </div>
+  </section>
+  <section class="history"><header><h3>事件时间线</h3><a href="/events?camera={H.esc(camera_id)}">查看记录 ›</a></header>
+    <div data-history>等待同步记录</div>
+  </section>"""
         return f"""<section class="card camera-card state-{H.esc(state)}" data-camera="{H.esc(camera_id)}"
   data-level="{H.esc(level)}" data-running="{str(running).lower()}" data-event="{H.esc(event_id)}" data-acked="{str(acked).lower()}"
   data-threshold="{threshold:g}" data-simulated="{str(is_simulated).lower()}">
@@ -718,28 +752,35 @@ def build_router(site: Site) -> Router:
     <span class="frame-age" data-frame-age>尚无画面</span>
     <span class="demo-label" {"" if is_simulated else "hidden"}>三维脚本演示 · 框来自脚本</span>
   </div>
+  <details class="frame-settings"><summary>机位信息与区域标注</summary>
+  <p class="hint">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")}</p>
   <div class="frame-tools"><div class="detection-legend" aria-label="检测框图例"><span class="legend-flame">火焰</span><span class="legend-person">人体</span><span class="legend-pot">锅具</span></div><label><input type="checkbox" data-show-zones>显示标定区域</label></div>
   <p class="frame-explanation hint">{"SIM 框来自演示脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
+  </details>
   <p class="playback-progress hint" data-video-progress hidden></p>
   <div class="demo-context" {"" if is_simulated else "hidden"}><strong>Blender 三维场景 · 预渲染状态回放</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不运行 YOLO，不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
   </div>
-  <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>持续状态与处置</h3><p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
+  <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>{"离人监测" if overview else "持续状态与处置"}</h3>
+  {f'<span data-level-pill>{H.level_pill(level, _level_label(level))}</span>' if overview else ""}<p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
   <div class="monitor-readout">
     <div class="threshold-ring" role="img" aria-label="距紧急阈值 {threshold:g} 秒，已离人 {elapsed:g} 秒">
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"/><circle class="ring-value" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:{100-ratio*100:.2f}"/></svg>
+      {'<div class="ring-clock">离人时长<strong data-clock>—</strong><span data-next>等待同步</span></div>' if overview else ""}
       <span data-ring-percent>{ratio*100:.0f}%</span>
     </div>
     <div class="away-readout"><span class="muted">离人时长</span><strong data-elapsed>{H.fmt_seconds(elapsed) if running else "—"}</strong>
       <div class="threshold-track" role="progressbar" aria-label="离人时长占紧急阈值" aria-valuemin="0" aria-valuemax="{threshold:g}" aria-valuenow="{min(elapsed, threshold):g}"><span style="transform:scaleX({ratio:.4f})"></span></div>
       <span class="hint">紧急阈值 <span data-threshold-label>{threshold:g} 秒</span></span>
     </div>
-    <div class="monitor-signals"><span data-level-pill>{H.level_pill(level, _level_label(level))}</span><span data-flame>{H.esc(flame)}</span><span data-person>{H.esc(person)}</span><span data-pot>{H.esc(cookware)}</span></div>
+    {signals}
   </div>
+  {steps}
   <p class="camera-mode muted" data-mode>{H.esc(mode)}{simulated}</p>
   <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
   <div class="camera-response"><span class="hint" data-ack-status>{H.esc(ack_text)}</span>{ack_button}</div>
   <div data-exempt-controls data-event="{H.esc(event_id)}">{_exemption_form(event, req.csrf_token)}</div>
   </aside>
+  {below}
 </section>"""
 
     # ------------------------------------------------------------------- events
