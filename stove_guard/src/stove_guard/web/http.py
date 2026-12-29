@@ -188,6 +188,8 @@ class App:
             length = int(environ.get("CONTENT_LENGTH") or 0)
         except ValueError:
             length = 0
+        if length < 0 or length > 16 * 1024 * 1024:
+            raise HTTPError(413, "请求过大，图片文件请控制在 10 MB 以内")
         body = environ["wsgi.input"].read(length) if length > 0 else b""
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         raw_path = str(environ.get("PATH_INFO") or "/")
@@ -301,6 +303,8 @@ _REASONS = {
     404: "Not Found",
     405: "Method Not Allowed",
     409: "Conflict",
+    413: "Payload Too Large",
+    503: "Service Unavailable",
     500: "Internal Server Error",
 }
 

@@ -128,6 +128,9 @@ class MonitorService:
         self._settings = self.load_settings()
         self._last_health_write: dict[str, float] = {}
         self._last_retention = 0.0
+        self._image_lock = threading.Lock()
+        self._image_detector: StoveDetector | None = None
+        self._image_config: DetectorConfig | None = None
 
     # ----------------------------------------------------------------- settings
     def load_settings(self) -> dict[str, Any]:
@@ -479,6 +482,52 @@ class MonitorService:
         return HealthConfig()
 
     # --------------------------------------------------------------------- APIs
+    def detect_image(self, frame: np.ndarray) -> dict[str, Any]:
+        """Stateless whole-image inference, isolated from camera/event state."""
+        import cv2
+
+        if not self._image_lock.acquire(blocking=False):
+            raise RuntimeError("图片检测正在进行，请稍后重试")
+        try:
+            config = self._detector_config({})
+            if not config.weights:
+                baseline = Path(__file__).resolve().parents[2] / "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt"
+                if baseline.is_file():
+                    config = config.copy(weights=str(baseline))
+            if self._image_detector is None or self._image_config != config:
+                self._image_detector = StoveDetector(config)
+                self._image_config = config
+            started = time.perf_counter()
+            result = self._image_detector.detect(frame, self.clock())
+            elapsed = (time.perf_counter() - started) * 1000
+            status = self._image_detector.status()
+            canvas = frame.copy()
+            boxes = []
+            for box in result.boxes:
+                colour = (60, 150, 50) if box.label in {"cookware", "person"} else (30, 120, 220)
+                x1, y1, x2, y2 = [int(v) for v in box.as_list()]
+                cv2.rectangle(canvas, (x1, y1), (x2, y2), colour, 2)
+                cv2.putText(canvas, f"{box.label} {box.confidence:.2f}", (max(0, x1), max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, .55, colour, 2)
+                boxes.append({"label": box.label, "confidence": round(box.confidence, 4), "xyxy": box.as_list()})
+            ok, encoded = cv2.imencode(".jpg", canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+            if not ok:
+                raise ValueError("检测结果图像编码失败")
+            names = {str(name).casefold() for name in status["class_names"]}
+            return {
+                "jpeg": encoded.tobytes(), "boxes": boxes, "elapsed_ms": round(elapsed, 1),
+                "width": frame.shape[1], "height": frame.shape[0],
+                "flame": result.flame_present, "person": result.person_present, "pot": result.pot_present,
+                "flame_source": result.source, "error": result.error,
+                "capabilities": {
+                    "flame": "模型已加载" if status["mode"] == "custom" and "flame" in names else "颜色先验兜底",
+                    "person": "模型已加载" if status["person_backend_loaded"] or "person" in names else "不可用",
+                    "cookware": "模型故障" if status["cookware_error"] else "模型已加载" if status["cookware_backend_loaded"] else "未配置",
+                },
+                "warnings": [str(value) for value in (result.error, status["error"], status["cookware_error"]) if value],
+            }
+        finally:
+            self._image_lock.release()
+
     def status(self) -> dict[str, Any]:
         with self._lock:
             runtimes = list(self._runtimes.values())

@@ -8,6 +8,7 @@ from typing import Any, Iterable, Sequence
 
 NAV = (
     ("/", "总览", "overview"),
+    ("/images", "图片检测", "images"),
     ("/events", "预警记录", "events"),
     ("/stats", "统计分析", "stats"),
     ("/cameras", "设备管理", "cameras"),

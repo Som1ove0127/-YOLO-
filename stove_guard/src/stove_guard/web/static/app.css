@@ -293,6 +293,13 @@ body[data-wall="on"][data-page="overview"] .grid-cameras { grid-template-columns
   body { background:#fff; color:#111; }
   .card { break-inside:avoid; }
 }
+/* Local image inference workspace. */
+.image-workspace { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr); gap:20px; margin-block:20px; }
+.image-workspace > .card { min-width:0; }
+.image-detection-preview { display:flex; align-items:center; justify-content:center; min-height:260px; background:var(--surface-2); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.image-detection-preview img { display:block; max-width:100%; max-height:70vh; object-fit:contain; }
+.image-signal { padding-block:10px; border-bottom:1px solid var(--line); font-weight:600; }
+@media(max-width:900px) { .image-workspace { grid-template-columns:minmax(0,1fr); } }
 /* Motion — state, information and feedback only. */
 :root { --dur-1:120ms; --dur-2:200ms; --dur-3:320ms; --ease:cubic-bezier(.2,.7,.2,1); --ease-out:cubic-bezier(.16,1,.3,1); }
 .btn,.link,.nav-item,summary { transition:transform var(--dur-1) var(--ease),opacity var(--dur-1) var(--ease); }

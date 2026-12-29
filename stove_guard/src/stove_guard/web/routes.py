@@ -8,6 +8,8 @@ without internet access.
 from __future__ import annotations
 
 import csv
+import base64
+import binascii
 from datetime import datetime, timedelta, timezone
 import io
 import json
@@ -211,6 +213,63 @@ def build_router(site: Site) -> Router:
         return response
 
     # ----------------------------------------------------------------- overview
+    def image_page(req: Request) -> Response:
+        body = f'''
+<section class="hero"><div><h1>本地图片检测</h1><p class="muted">选择电脑中的厨房图片，查看火焰、人体与锅具检测框，无需启动摄像头。</p></div></section>
+<form id="image-detection-form" class="card stack" action="/api/detect-image" method="post">
+  <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+  <label class="field"><span>选择图片</span><input id="detection-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" required aria-describedby="image-file-help"></label>
+  <p id="image-file-help" class="hint">支持 JPG、PNG、WebP，最大 10 MB、2000 万像素。长边超过 1600 像素会等比例缩小。图片仅在本地服务内存中处理，默认不保存。</p>
+  <div><button type="submit" class="btn btn-primary">开始检测</button></div>
+  <p id="image-detection-status" role="status" aria-live="polite">请选择一张图片。首次检测需要加载模型，耗时会较长。</p>
+  <noscript><p>图片检测需要启用浏览器 JavaScript。</p></noscript>
+</form>
+<div class="image-workspace">
+  <section class="card"><h2>图片与检测框</h2><div class="image-detection-preview"><p id="image-placeholder">选择图片后在这里预览</p><img id="image-detection-preview" alt="所选图片预览" hidden></div></section>
+  <section class="card"><h2>检测结果</h2><div id="image-detection-results" aria-live="polite"><p class="muted">等待检测。结果针对整张图片，不套用摄像头区域标定。</p></div></section>
+</div>
+<section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p></section>'''
+        return render(req, "images", "本地图片检测", body)
+
+    def detect_image(req: Request) -> Response:
+        import warnings
+        import cv2
+        import numpy as np
+        from PIL import Image, ImageOps, UnidentifiedImageError
+
+        raw = req.form.get("image_base64")
+        if not isinstance(raw, str) or not raw:
+            return Response.json({"error": "请选择图片后再检测"}, 400)
+        if len(raw) > 14 * 1024 * 1024:
+            return Response.json({"error": "图片不能超过 10 MB"}, 413)
+        try:
+            data = base64.b64decode(raw, validate=True)
+            if len(data) > 10 * 1024 * 1024:
+                return Response.json({"error": "图片不能超过 10 MB"}, 413)
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(data)) as image:
+                    if image.format not in {"JPEG", "PNG", "WEBP"}:
+                        raise ValueError("仅支持 JPG、PNG 和 WebP 图片")
+                    if image.width * image.height > 20_000_000:
+                        raise ValueError("图片不能超过 2000 万像素")
+                    original_size = list(image.size)
+                    image = ImageOps.exif_transpose(image).convert("RGB")
+                    image.thumbnail((1600, 1600))
+                    frame = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+        except (ValueError, OSError, binascii.Error, UnidentifiedImageError, Image.DecompressionBombWarning, Image.DecompressionBombError):
+            return Response.json({"error": "图片无效、格式不支持或尺寸过大，请重新选择 JPG、PNG 或 WebP"}, 400)
+        try:
+            result = site.service.detect_image(frame)
+        except RuntimeError as exc:
+            return Response.json({"error": str(exc)}, 409)
+        except Exception:
+            return Response.json({"error": "模型检测失败，请检查本地模型配置后重试"}, 503)
+        jpeg = result.pop("jpeg")
+        result["image"] = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+        result["original_size"] = original_size
+        return Response.json(result)
+
     def overview(req: Request) -> Response:
         status = site.service.status()
         active_rows = site.storage.query("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC")
@@ -269,7 +328,7 @@ def build_router(site: Site) -> Router:
         body = f"""
 <section class="hero">
   <div><h1>厨房实时监控</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
-  <div class="hero-actions">{H.link("查看预警记录", "/events", "primary")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
+  <div class="hero-actions">{H.link("上传图片检测", "/images", "primary")}{H.link("查看预警记录", "/events", "default")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
 </section>
 <section class="grid grid-cameras" aria-label="实时摄像头">{"".join(camera_cards)}</section>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
@@ -1395,6 +1454,8 @@ def build_router(site: Site) -> Router:
     router.add("POST", "/login", login_submit, public=True)
     router.add("POST", "/logout", logout)
     router.add("GET", "/", overview)
+    router.add("GET", "/images", image_page)
+    router.add("POST", "/api/detect-image", detect_image)
     router.add("GET", "/help", help_page)
     router.add("GET", "/events", events_page)
     router.add("GET", "/models", models_page)

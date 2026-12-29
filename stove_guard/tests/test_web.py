@@ -1,6 +1,8 @@
 """端到端 HTTP 测试：真实启动 WSGI 服务，用 http.client 走登录、CSRF、导出与截图。"""
 
 import hashlib
+import base64
+import io
 import http.client
 import json
 import threading
@@ -282,11 +284,73 @@ def test_all_pages_render_for_admin(site):
     client = site["client"]
     client.login("admin", "Admin12345")
     _open_event(site["storage"])
-    for path in ("/", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
+    for path in ("/", "/images", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
         page = client.get(path)
         assert page.status == 200, f"{path} 渲染失败"
         assert "服务器内部错误" not in page.text
     assert client.get("/api/state").status == 200
+
+
+def test_image_detection_requires_auth_and_csrf(site):
+    client = site["client"]
+    assert client.get("/images").status == 303
+    assert client.post("/api/detect-image", payload={}).status == 303
+    client.login("viewer", "Viewer12345")
+    assert client.get("/images").status == 200
+    assert client.post("/api/detect-image", payload={}).status == 403
+
+
+@pytest.mark.parametrize("length", [-1, 16 * 1024 * 1024 + 1])
+def test_http_rejects_oversized_body_before_reading(site, length):
+    from stove_guard.web.http import App, HTTPError
+    with pytest.raises(HTTPError) as exc:
+        App._build_request(None, {"CONTENT_LENGTH": str(length)})
+    assert exc.value.status == 413
+
+
+@pytest.mark.parametrize("image", ["", "not base64!", base64.b64encode(b"not an image").decode()])
+def test_image_detection_rejects_invalid_input(site, image):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    result = client.post("/api/detect-image", payload={"csrf": client.csrf, "image_base64": image})
+    assert result.status == 400
+    assert "error" in result.json()
+
+
+def test_image_detection_returns_boxes_without_creating_events(site, monkeypatch):
+    from PIL import Image
+    client = site["client"]
+    client.login("viewer", "Viewer12345")
+    buffer = io.BytesIO()
+    Image.new("RGB", (2000, 1000), "white").save(buffer, format="PNG")
+    seen = {}
+
+    def infer(frame):
+        seen["shape"] = frame.shape
+        return {"jpeg": b"jpeg", "boxes": [{"label": "cookware", "confidence": .8, "xyxy": [1, 2, 3, 4]}]}
+
+    monkeypatch.setattr(site["service"], "detect_image", infer)
+    before = site["storage"].count_events()
+    result = client.post("/api/detect-image", payload={"csrf": client.csrf, "image_base64": base64.b64encode(buffer.getvalue()).decode()})
+    assert result.status == 200
+    assert seen["shape"] == (800, 1600, 3)
+    assert result.json()["boxes"][0]["label"] == "cookware"
+    assert result.json()["original_size"] == [2000, 1000]
+    assert result.json()["image"].startswith("data:image/jpeg;base64,")
+    assert site["storage"].count_events() == before
+
+
+def test_image_detection_reports_busy(site, monkeypatch):
+    from PIL import Image
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buffer, format="PNG")
+    def busy(frame):
+        raise RuntimeError("图片检测正在进行，请稍后重试")
+    monkeypatch.setattr(site["service"], "detect_image", busy)
+    response = client.post("/api/detect-image", payload={"csrf": client.csrf, "image_base64": base64.b64encode(buffer.getvalue()).decode()})
+    assert response.status == 409
 
 
 def test_models_page_reports_missing_local_dataset_without_claiming_model_metrics(site, tmp_path, monkeypatch):

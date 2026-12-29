@@ -4,6 +4,8 @@
 
 ## 先跑起来
 
+答辩以本地图片展示模型效果时，登录后进入“图片检测”（`/images`），选择 JPG、PNG 或 WebP 并点击“开始检测”。无需连接摄像头，可查看检测框、置信度与火焰/人体/锅具各后端状态。输入限制、模型加载规则和演示边界见 `docs/图片检测与答辩演示.md`。
+
 ```powershell
 .\.venv\Scripts\python.exe -m stove_guard selftest          # 应输出 SELFTEST PASS：8/8
 .\.venv\Scripts\python.exe -m stove_guard demo --port 8080  # 合成演示，自动开浏览器

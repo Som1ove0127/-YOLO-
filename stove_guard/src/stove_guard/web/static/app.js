@@ -204,6 +204,11 @@
   document.addEventListener("submit",async function (event) {
     var form = event.target;
     if (event.defaultPrevented) return;
+    if (form.id === "image-detection-form") {
+      event.preventDefault();
+      if (form.dataset.submitting === "true") return;
+      await detectLocalImage(form, event.submitter); return;
+    }
     if (form.dataset.submitting === "true") { event.preventDefault(); return; }
     if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) { event.preventDefault(); return; }
     var submitter = event.submitter || form.querySelector('[type="submit"]');
@@ -380,6 +385,9 @@
     var level = urgent.length ? (urgent[0].current_level || urgent[0].peak_level) : faults ? "fault" : running ? "ok" : "none";
     var title = urgent.length ? (LABEL[level] || "警示") + " · 请查看现场" : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
     var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "未获取有效监测结果，请检查设备与服务";
+    if (body.dataset.page === "images" && !urgent.length && !faults && !running) {
+      title = "本地图片检测模式"; detail = "无需摄像头，选择图片即可检测；不启动离人计时与告警。";
+    }
     if (urgent.length && acknowledged[String(urgent[0].id)]) detail += " · 已记录确认，风险仍需处理";
     var changed = banner.dataset.level !== level || banner.querySelector("strong").textContent !== title;
     banner.dataset.level = level; text(document.getElementById("alert-title"),title); text(document.getElementById("alert-detail"),detail);
@@ -454,5 +462,62 @@
     if (card.dataset.acked === "true" && card.dataset.event) acknowledged[card.dataset.event] = card.dataset.level;
     initFrame(card);
   });
+  var imageFile = document.getElementById("detection-file"), imageURL = "";
+  if (imageFile) imageFile.addEventListener("change", function () {
+    var preview = document.getElementById("image-detection-preview");
+    if (imageURL) URL.revokeObjectURL(imageURL);
+    preview.hidden = true;
+    document.getElementById("image-placeholder").hidden = false;
+    document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "等待检测当前图片。"));
+    if (imageFile.files[0]) {
+      imageURL = URL.createObjectURL(imageFile.files[0]); preview.src = imageURL;
+      preview.alt = "原图预览"; preview.hidden = false;
+      document.getElementById("image-placeholder").hidden = true;
+    }
+    text(document.getElementById("image-detection-status"), imageFile.files[0] ? "已选择图片，点击开始检测。" : "请选择一张图片。");
+  });
+  window.addEventListener("pagehide", function () { if (imageURL) URL.revokeObjectURL(imageURL); });
+  async function detectLocalImage(form, button) {
+    var file = imageFile.files[0], status = document.getElementById("image-detection-status");
+    if (!file) { text(status, "请选择一张图片。"); return; }
+    if (file.size > 10 * 1024 * 1024) { text(status, "图片不能超过 10 MB。"); return; }
+    loading(form, true, button); imageFile.disabled = true;
+    document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "正在检测当前图片，请稍候。"));
+    text(status, "正在加载模型并检测，请稍候。首次加载可能需要更长时间。");
+    var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 120000);
+    try {
+      var encoded = await new Promise(function (resolve, reject) {
+        var reader = new FileReader(); reader.onload = function () { resolve(String(reader.result).split(",")[1]); };
+        reader.onerror = function () { reject(Error("无法读取本地图片")); }; reader.readAsDataURL(file);
+      });
+      var response = await fetch(form.action, { method:"POST", credentials:"same-origin", cache:"no-store", signal:controller.signal,
+        headers:{ "Content-Type":"application/json", "X-Csrf":csrf }, body:JSON.stringify({ image_base64:encoded }) });
+      if (response.redirected) throw Error("登录已过期，请重新登录");
+      var result = await response.json();
+      if (!response.ok) throw Error(result.error || "检测失败，请重试");
+      var preview = document.getElementById("image-detection-preview"), host = document.getElementById("image-detection-results");
+      preview.src = result.image; preview.alt = "模型检测结果，含目标框和置信度"; preview.hidden = false;
+      host.replaceChildren();
+      [["火焰", "flame", result.flame], ["人体", "person", result.person], ["锅具", "cookware", result.pot]].forEach(function (item) {
+        var capability = result.capabilities[item[1]], known = capability === "模型已加载" || capability === "颜色先验兜底";
+        var description = !known || item[2] === null || result.error ? "结果未知" : item[2] ? "检测到" : "未检测到";
+        host.appendChild(node("p", "image-signal", item[0] + " · " + description + " · " + capability));
+      });
+      host.appendChild(node("p", "hint", "处理尺寸 " + result.width + " × " + result.height + " · 推理耗时 " + result.elapsed_ms + " ms（首次含模型加载，非速度基准）"));
+      if (result.original_size[0] !== result.width || result.original_size[1] !== result.height) host.appendChild(node("p", "hint", "原图已等比例缩小或按 EXIF 方向旋转，框坐标对应处理后图片。"));
+      if (result.warnings.length) host.appendChild(node("p", "fault-line", "部分检测异常，请检查模型配置。"));
+      var table = node("table", ""), head = node("thead", ""), row = node("tr", "");
+      ["目标类别", "置信度", "框坐标 (x1,y1,x2,y2)"].forEach(function (label) { var th = node("th", "", label); th.scope = "col"; row.appendChild(th); });
+      head.appendChild(row); table.appendChild(head);
+      var tbody = node("tbody", "");
+      result.boxes.forEach(function (box) { var tr = node("tr", "");
+        [box.label, (box.confidence * 100).toFixed(1) + "%", box.xyxy.join(", ")].forEach(function (value) { tr.appendChild(node("td", "", value)); }); tbody.appendChild(tr); });
+      table.appendChild(tbody);
+      if (result.boxes.length) { var wrap = node("div", "table-wrap"); wrap.appendChild(table); host.appendChild(wrap); }
+      else host.appendChild(node("p", "muted", "当前阈值下没有目标框，这不表示画面安全。"));
+      text(status, "检测完成，共 " + result.boxes.length + " 个目标框。可重新选图或再次检测。");
+    } catch (error) { text(status, error.name === "AbortError" ? "检测超时，请稍后重试。" : error.message); }
+    finally { clearTimeout(timer); imageFile.disabled = false; loading(form, false, button); }
+  }
   preferences(); firstDraw(); markRows(document); schedule(0);
 })();
