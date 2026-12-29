@@ -111,10 +111,122 @@
     }
     entry.raf = requestAnimationFrame(tick);
   }
+  // Carry only the selected tab geometry across regular server navigations.
+  // Do not intercept links, history, authentication redirects or form posts.
+  function animateNavigation() {
+    var bar = document.querySelector(".topbar");
+    if (!bar) return;
+    var key = "sg-nav-origin";
+    var active = bar.querySelector(".nav > .active, .manage > summary.active");
+    var prior = readJSON(key,sessionStorage);
+    try { sessionStorage.removeItem(key); } catch (_) {}
+    if (active) {
+      var nav = active.closest(".nav");
+      if (nav && nav.scrollWidth > nav.clientWidth) {
+        var edge = nav.getBoundingClientRect(), tab = active.getBoundingClientRect();
+        if (tab.right > edge.right || tab.left < edge.left) {
+          nav.scrollLeft += tab.left - edge.left + (tab.width - edge.width) / 2;
+        }
+      }
+      if (motionOK() && prior && prior.path === location.pathname && Date.now() - prior.time < 5000) {
+        var box = active.getBoundingClientRect(), delta = prior.left - box.left;
+        if (Math.abs(prior.bottom - box.bottom) < 8 && box.width > 0) {
+          active.style.setProperty("--nav-x",delta + "px");
+          active.style.setProperty("--nav-scale",String(prior.width / box.width));
+        }
+        active.classList.add("tab-arrived");
+        var main = document.getElementById("main");
+        main.style.setProperty("--page-x",delta > 0 ? "-20px" : "20px");
+        main.classList.add("page-arrived");
+        main.addEventListener("animationend",function end(e) {
+          if (e.target !== main) return;
+          main.classList.remove("page-arrived");
+          main.removeEventListener("animationend",end);
+        });
+      }
+    }
+    bar.addEventListener("click",function (e) {
+      var link = e.target.closest("a");
+      if (!active || !link || !motionOK() || e.defaultPrevented || e.button ||
+          e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || link.target || link.origin !== location.origin) return;
+      var rect = active.getBoundingClientRect();
+      store(key,JSON.stringify({path:link.pathname,time:Date.now(),left:rect.left,bottom:rect.bottom,width:rect.width}),sessionStorage);
+    });
+  }
+
+  // A muted local render belongs only to an idle synthetic device. Never
+  // replace a camera frame, publish a detection, or start a monitoring job.
+  function setupKitchenPreview(video) {
+    var shell = video.closest(".preview-shell"), card = video.closest(".camera-card");
+    var control = shell.querySelector(".preview-toggle");
+    var vapour = shell.querySelector(".sim-vapour");
+    var visible = false, blocked = false, failed = false;
+    var paused = readJSON("sg-preview-paused",sessionStorage) === true;
+    var pending = false;
+    function sync() {
+      var standby = card.dataset.running === "false" && shell.dataset.frameState === "off";
+      var allowed = standby && motionOK() && !failed;
+      // The original 1280x720 render is letterboxed into the stream,
+      // which is then contained in the preview. Keep the pot rim aligned.
+      var image = shell.querySelector(".frame-layer.is-current");
+      var steaming = visible && !document.hidden && motionOK() && shell.dataset.frameState === "ready" &&
+        card.dataset.heating === "true" && image && image.naturalWidth && image.naturalHeight;
+      vapour.hidden = !steaming;
+      if (steaming) {
+        var scale = Math.min(shell.clientWidth / image.naturalWidth, shell.clientHeight / image.naturalHeight) *
+          Math.min(image.naturalWidth / 1280, image.naturalHeight / 720);
+        vapour.style.width = 1280 * scale + "px";
+        vapour.style.height = 720 * scale + "px";
+      }
+      control.hidden = !allowed;
+      var play = allowed && visible && !card.hidden && !document.hidden && !disposed && !paused && !blocked;
+      video.classList.toggle("playing",play);
+      text(control,play ? "暂停预览" : "播放预览");
+      if (!play) {
+        if (!video.paused) video.pause();
+        return;
+      }
+      if (!video.paused || pending) return;
+      if (!video.hasAttribute("src")) video.src = video.dataset.clip;
+      video.muted = true;
+      pending = true;
+      video.play().catch(function (error) {
+        if (error.name !== "AbortError") blocked = true;
+      }).finally(function () {
+        pending = false;
+        if (blocked) sync();
+      });
+    }
+    control.addEventListener("click",function () {
+      paused = !blocked && !paused;
+      blocked = false;
+      store("sg-preview-paused",paused,sessionStorage);
+      sync();
+    });
+    video.addEventListener("playing",function () { video.classList.add("has-video"); });
+    video.addEventListener("error",function () { failed = true; video.classList.remove("has-video"); sync(); });
+    var observer = new IntersectionObserver(function (entries) {
+      visible = entries[entries.length - 1].isIntersecting;
+      sync();
+    });
+    observer.observe(shell);
+    new ResizeObserver(sync).observe(shell);
+    var changes = new MutationObserver(sync);
+    changes.observe(shell,{attributes:true,attributeFilter:["data-frame-state"]});
+    changes.observe(card,{attributes:true,attributeFilter:["data-running","data-heating","hidden"]});
+    changes.observe(body,{attributes:true,attributeFilter:["data-motion"]});
+    document.addEventListener("visibilitychange",sync);
+    window.addEventListener("pagehide",function () { video.pause(); });
+    window.addEventListener("pageshow",sync);
+    reduced.addEventListener("change",sync);
+  }
+  animateNavigation();
+  document.querySelectorAll("video.kitchen-loop").forEach(setupKitchenPreview);
+
   function firstDraw() {
     document.querySelectorAll(".metric-card,.camera-card").forEach(function (el, i) {
       el.dataset.entered = "true";
-      if (motionOK()) {
+      if (motionOK() && !el.closest(".page-arrived")) {
         el.style.setProperty("--stagger", Math.min(i,8) * 40 + "ms"); el.classList.add("enter-once");
         el.addEventListener("animationend", function (e) { if (e.target === el) el.classList.remove("enter-once"); });
       }
@@ -407,7 +519,7 @@
       frameUnavailable(frame,"off","视频播放结束 · 停止检测，不代表风险解除");
       text(frame.shell.querySelector("[data-live-label]"),"回放已结束"); return;
     }
-    if (!frame.running) { frameUnavailable(frame,"off",frame.card?.dataset.simulated === "true" && frame.card.querySelector("[data-clock]") ? "三维演示封面 · 未启动" : "设备未启动 · 暂无监控画面"); return; }
+    if (!frame.running) { frameUnavailable(frame,"off",frame.card?.dataset.simulated === "true" && frame.card.querySelector("[data-clock]") ? "三维场景预览 · 监测未启动" : "设备未启动 · 暂无监控画面"); return; }
     if (frame.camera && frame.camera.playback_paused && frame.hasFrame) {
       frame.shell.dataset.frameState = "ready";
       text(frame.shell.querySelector("[data-live-label]"),"回放已暂停 · 检测与计时暂停"); return;
@@ -542,6 +654,9 @@
     card.querySelector(".ring-value").style.strokeDashoffset = String(100 - ratio * 100); text(card.querySelector("[data-ring-percent]"),Math.round(ratio * 100) + "%");
     card.querySelector(".threshold-ring").setAttribute("aria-label","距紧急阈值 " + seconds(threshold) + "，已离人 " + seconds(elapsed));
     var healthy = camera.running && state !== "fault" && state !== "init";
+    if (card.dataset.simulated === "true") {
+      card.dataset.heating = String(!!(healthy && camera.simulated && camera.flame && camera.pot && !camera.playback_paused));
+    }
     updateReadout(card,elapsed,healthy,limits);
     text(card.querySelector("[data-threshold-label]"),threshold + " 秒");
     text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");

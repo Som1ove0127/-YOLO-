@@ -689,8 +689,15 @@ def build_router(site: Site) -> Router:
         ratio = min(1.0, elapsed / threshold) if running else 0.0
         initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running else ""
         preview_text = "正在接收首帧" if running else "设备未启动 · 暂无监控画面"
-        if overview and is_simulated and not running:
-            preview_text = "三维演示封面 · 未启动"
+        scene_preview = ""
+        if overview and is_simulated:
+            if not running:
+                preview_text = "三维场景预览 · 监测未启动"
+            scene_preview = f"""
+    <video class="kitchen-loop" data-clip="{H.asset('kitchen-loop.mp4')}" muted loop playsinline
+      preload="none" aria-hidden="true" disablepictureinpicture></video>
+    <button type="button" class="preview-toggle" hidden>播放预览</button>
+    <div class="sim-vapour" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>"""
         fault = camera.get("fault_detail") or camera.get("error") or ""
         healthy = running and state not in {"fault", "init"}
         flame = ("检测到火焰" if camera.get("flame") else "未检测到火焰") if healthy else "火焰待检测"
@@ -744,6 +751,7 @@ def build_router(site: Site) -> Router:
   <div class="camera-head-actions"><span data-state-pill>{H.state_pill(state, label)}</span><button type="button" class="btn btn-secondary" data-expand-camera aria-pressed="false" aria-label="放大{H.esc(camera.get('name'))}画面">放大画面</button></div></div>
   <div class="camera-stage">
   <div class="preview-shell" data-frame-state="{"loading" if running else "off"}">
+    {scene_preview}
     <div class="frame-placeholder"><span class="frame-placeholder-icon">{H.icon()}</span><strong data-frame-message>{preview_text}</strong><span>16∶9 · 画面仅在本机处理</span></div>
     <img class="preview frame-layer is-current" data-live-frame="{H.esc(camera_id)}" alt="{H.esc(camera.get("name"))} 监控画面" width="1280" height="720"{initial_src}>
     <img class="preview frame-layer" alt="" aria-hidden="true" width="1280" height="720">

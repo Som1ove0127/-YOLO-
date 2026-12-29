@@ -2,6 +2,8 @@
 
 Run with Blender's Python, for example blender --background --python this.py --
 --output outputs/kitchen-3d --blend outputs/kitchen-3d/kitchen.blend.
+For the optional standby animation use --motion --width 960 --samples 10
+--output outputs/kitchen-motion. Copy kitchen-loop.mp4 to src/stove_guard/web/static.
 No external models, textures, fonts or network access are required.
 """
 from __future__ import annotations
@@ -20,6 +22,7 @@ def main():
     parser.add_argument("--blend", type=Path)
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--samples", type=int, default=48)
+    parser.add_argument("--motion", action="store_true", help="Render the silent standby loop only")
     parser.add_argument("--preview", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:])
     import bpy
@@ -405,6 +408,46 @@ def main():
     if args.blend:
         args.blend.parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()))
+
+    if args.motion:
+        # This camera move is exclusively a cover. Rule playback uses the
+        # locked camera and projected boxes calculated below.
+        for part in groups["person"]:
+            part.hide_render = True
+        scene.render.use_persistent_data = True
+        scene.render.fps = 20
+        scene.frame_start, scene.frame_end = 1, 160
+        scene.render.image_settings.file_format = "FFMPEG"
+        scene.render.ffmpeg.format = "MPEG4"
+        scene.render.ffmpeg.codec = "H264"
+        scene.render.ffmpeg.constant_rate_factor = "HIGH"
+        scene.render.ffmpeg.audio_codec = "NONE"
+        scene.render.filepath = str((args.output / "kitchen-loop.mp4").resolve())
+        scene.cycles.max_bounces = 4
+        camera.data.lens = 52
+        jets = [(part, part.location.z - 1.087) for part in groups["flame"]]
+
+        def pose(scene, *_):
+            phase = math.tau * (scene.frame_current - 1) / scene.frame_end
+            angle = .52 + .18 * math.sin(phase)
+            focus = Vector((px + .24, py + .04, 1.23))
+            distance = 4.25 + .51 * math.cos(phase)
+            camera.location = focus + Vector((distance * math.sin(angle),
+                                              -distance * math.cos(angle),
+                                              1.55 + .41 * math.cos(phase)))
+            camera.rotation_euler = (focus - camera.location).to_track_quat("-Z", "Y").to_euler()
+            for i, (jet, half_height) in enumerate(jets):
+                position = i // 2
+                scale = 1 + .14 * math.sin(phase * 17 + position) + .08 * math.cos(phase * 29 + position * 2)
+                jet.scale.z = scale
+                jet.location.z = 1.087 + half_height * scale
+
+        bpy.app.handlers.frame_change_pre.append(pose)
+        try:
+            bpy.ops.render.render(animation=True)
+        finally:
+            bpy.app.handlers.frame_change_pre.remove(pose)
+        return
 
     def bounds(objects):
         coordinates = [world_to_camera_view(scene, camera, obj.matrix_world @ Vector(corner))

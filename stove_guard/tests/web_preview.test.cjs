@@ -203,3 +203,83 @@ test('one event keeps one toast as it escalates and retains the focused button',
   context.reconcileEventToasts([]);
   assert.equal(closed.length,1,'Ended-event popup should leave without acknowledging the record.');
 });
+
+test('navigation carries the old tab position once, without intercepting the link', () => {
+  const data = new Map(), classes = new Set(), styles = new Map();
+  let left = 12, click;
+  const active = {
+    closest: () => null, classList: {add: x => classes.add(x)},
+    style: {setProperty: (k,v) => styles.set(k,v)},
+    getBoundingClientRect: () => ({left,bottom:50,width:70})
+  };
+  const bar = {querySelector: () => active, addEventListener: (_,fn) => {click=fn;}};
+  const context = {
+    document: {querySelector: () => bar, getElementById: () => ({...active,addEventListener(){}})},
+    sessionStorage: {removeItem: k => data.delete(k)},
+    readJSON: k => JSON.parse(data.get(k) || '{}'), store: (k,v) => data.set(k,v),
+    motionOK: () => true, location: {origin:'http://localhost',pathname:'/'}
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function animateNavigation('),source.indexOf('  function setupKitchenPreview(')),context);
+  context.animateNavigation();
+  const event = {target:{closest: () => ({origin:context.location.origin,pathname:'/images'})}};
+  click({...event,ctrlKey:true});
+  assert.equal(data.size,0);
+  click(event);
+  left = 212;
+  context.location.pathname = '/images';
+  context.animateNavigation();
+  assert.equal(styles.get('--nav-x'),'-200px');
+  assert.ok(classes.has('page-arrived'));
+  assert.equal(data.size,0);
+});
+
+test('idle kitchen preview pauses offscreen, on reduced motion and during monitoring', async () => {
+  let intersection, refresh, toggle, motion = true;
+  const card = {dataset:{running:'false'}}, button = {addEventListener(_,fn){toggle=fn;}};
+  const vapour = {}, shell = {
+    dataset:{frameState:'off'},
+    querySelector: selector => selector === '.preview-toggle' ? button :
+      selector === '.sim-vapour' ? vapour : null
+  };
+  const video = {
+    closest: selector => selector === '.preview-shell' ? shell : card,
+    classList:{toggle(){}}, dataset:{clip:'kitchen-loop.mp4'}, paused:true,
+    hasAttribute(){return !!this.src;}, addEventListener(){},
+    async play(){this.paused=false;}, pause(){this.paused=true;}
+  };
+  const context = {
+    document:{hidden:false,addEventListener(){}},window:{addEventListener(){}},
+    body:{},reduced:{addEventListener(){}},disposed:false,sessionStorage:{},readJSON:()=>false,store(){},
+    text:(el,value)=>{el.textContent=value;}, motionOK:()=>motion,
+    IntersectionObserver:class {constructor(fn){intersection=fn;} observe(){}},
+    ResizeObserver:class {observe(){}},
+    MutationObserver:class {constructor(fn){refresh=fn;} observe(){}}
+  };
+  vm.createContext(context);
+  vm.runInContext(source.slice(source.indexOf('  function setupKitchenPreview('),source.indexOf('  animateNavigation();')),context);
+  context.setupKitchenPreview(video);
+  assert.equal(video.src,undefined);
+  intersection([{isIntersecting:true}]);
+  assert.equal(video.paused,false);
+  assert.equal(video.muted,true);
+  await new Promise(resolve=>setImmediate(resolve));
+  toggle();
+  assert.equal(video.paused,true);
+  toggle();
+  assert.equal(video.paused,false);
+  await new Promise(resolve=>setImmediate(resolve));
+  intersection([{isIntersecting:false}]);
+  assert.equal(video.paused,true);
+  motion=false;
+  intersection([{isIntersecting:true}]);
+  assert.equal(video.paused,true);
+  assert.equal(button.hidden,true);
+  motion=true;
+  refresh();
+  assert.equal(video.paused,false);
+  card.dataset.running='true';
+  refresh();
+  assert.equal(video.paused,true);
+  assert.equal(button.hidden,true);
+});

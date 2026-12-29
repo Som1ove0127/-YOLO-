@@ -929,7 +929,12 @@ def test_overview_separates_demo_cover_from_real_camera(site):
     page = client.get("/")
     assert page.status == 200
     assert 'data-simulated="true"' in page.text and 'data-simulated="false"' in page.text
-    assert page.text.count("三维演示封面 · 未启动") == 1
+    assert page.text.count("三维场景预览 · 监测未启动") == 1
+    assert page.text.count('data-clip="/static/kitchen-loop.mp4?') == 1
+    assert page.text.count('class="preview-toggle"') == 1
+    assert "kitchen-loop.mp4" not in client.get("/defense").text
+    clip = client.get("/static/kitchen-loop.mp4")
+    assert clip.status == 200 and clip.body[4:8] == b"ftyp"
     assert page.text.count("设备未启动 · 暂无监控画面") == 1
     assert 'src="/api/frame/' not in page.text
     assert 'data-monitor-start' not in page.text and 'href="/users"' not in page.text
