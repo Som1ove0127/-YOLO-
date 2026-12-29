@@ -203,6 +203,7 @@ class DetectorConfig:
     low_light: bool = False
     stove_zoom: bool = False
     blue_weights: str | None = None
+    cookware_imgsz: int | None = None
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -221,6 +222,7 @@ class DetectorConfig:
             "low_light": self.low_light,
             "stove_zoom": self.stove_zoom,
             "blue_weights": self.blue_weights,
+            "cookware_imgsz": self.cookware_imgsz,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -259,7 +261,7 @@ def flame_input_size(frame: np.ndarray, size: int, low_light: bool) -> int:
 class _YoloBackend:
     """Thin wrapper around ultralytics so the heavy import stays lazy."""
 
-    def __init__(self, weights: str, imgsz: int, device: str, half: bool = False) -> None:
+    def __init__(self, weights: str, imgsz: int, device: str, half: bool = False, *, iou: float | None = None) -> None:
         from ultralytics import YOLO  # imported here: ~2s and optional dependency
 
         self._model = YOLO(weights)
@@ -268,6 +270,7 @@ class _YoloBackend:
         self.last_size = imgsz
         self._device = device
         self._half = half
+        self._iou = iou
         names = self._model.names
         self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
 
@@ -286,6 +289,7 @@ class _YoloBackend:
             conf=conf,
             device=self._device,
             half=self._half,
+            **({"iou": self._iou} if self._iou is not None else {}),
             verbose=False,
         )[0]
         rows: list[tuple[int, float, tuple[float, float, float, float]]] = []
@@ -342,7 +346,12 @@ class StoveDetector:
             cookware_weights = str(self.config.cookware_weights or "").strip()
             if cookware_weights:
                 try:
-                    candidate = _YoloBackend(cookware_weights, self.config.imgsz, self.config.device)
+                    # A shallow pan can produce overlapping rim and body detections
+                    # at high resolution. Apply stricter NMS only to HD replay cookware.
+                    candidate = _YoloBackend(
+                        cookware_weights, self.config.cookware_imgsz or self.config.imgsz,
+                        self.config.device, iou=0.35 if self.config.cookware_imgsz else None,
+                    )
                     names = self._class_names(candidate)
                     if any(name.casefold() == "cookware" for name in names.values()):
                         self._pot_backend = candidate
@@ -396,6 +405,7 @@ class StoveDetector:
             "coco_model": self.config.coco_model,
             "person_backend_loaded": self._person_backend is not None,
             "cookware_weights": self.config.cookware_weights,
+            "cookware_imgsz": self.config.cookware_imgsz or self.config.imgsz,
             "cookware_backend_loaded": self._pot_backend is not None,
             "cookware_class_names": list(self._class_names(self._pot_backend).values()) if self._pot_backend is not None else [],
             "cookware_error": self._pot_error,

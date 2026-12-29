@@ -97,12 +97,14 @@ class TemporalFilter:
         self._pending: tuple[Box, float, int] | None = None
         self._streak_start = 0.0
         self._trim = 0.04  # ignore the border band when measuring brightness
+        self._video_sequence: tuple[int, float] | None = None
         self._script_sequence: tuple[int, float] | None = None
 
     def reset(self) -> None:
         self._reset_votes()
         self.health.reset()
         self._script_sequence = None
+        self._video_sequence = None
 
     def _reset_votes(self) -> None:
         """Drop pending votes but keep the health counters (freeze detection)."""
@@ -160,7 +162,14 @@ class TemporalFilter:
             previous = self._script_sequence
             script_live = previous is None or (packet.seq > previous[0] and packet.ts > previous[1])
             self._script_sequence = (packet.seq, packet.ts)
-        verdict = self.health.check(frame, check_motion=not script_live)
+        meta = packet.meta or {}
+        advancing = False
+        if meta.get("source") == "file" and meta.get("replay_clock"):
+            position = float(meta.get("position_seconds", 0))
+            last = self._video_sequence
+            advancing = last is not None and packet.seq > last[0] and position > last[1]
+            self._video_sequence = (packet.seq, position)
+        verdict = self.health.check(frame, check_motion=not script_live, advancing_video=advancing)
         if not verdict.ok:
             self.reset()
             return Observation(

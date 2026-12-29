@@ -350,7 +350,7 @@ class MonitorService:
         runtime = CameraRuntime(camera_id=camera_id, name=name, row=row)
         runtime.replay_summary = {"processed_frames": 0, "valid_frames": 0, "flame_frames": 0,
                                   "person_frames": 0, "pot_frames": 0, "max_away_seconds": 0,
-                                  "event_ids": [], "simulated": False}
+                                  "event_ids": [], "milestones": {}, "simulated": False}
         runtime.detector = detector
         runtime.temporal = temporal
         runtime.machine = machine
@@ -503,6 +503,8 @@ class MonitorService:
                     summary[label + "_frames"] += int(observation.valid and bool(present))
                 summary["max_away_seconds"] = round(max(summary["max_away_seconds"], result.elapsed_seconds), 2)
                 summary["simulated"] = observation.simulated
+                if source.kind == "file" and result.level.value != "none" and observation.valid:
+                    summary["milestones"].setdefault(result.level.value, round(risk_ts, 2))
                 if effects.get("event_id") and effects["event_id"] not in summary["event_ids"]:
                     summary["event_ids"].append(effects["event_id"])
             with runtime.replay_lock:
@@ -510,7 +512,8 @@ class MonitorService:
                     latest["playback_paused"] = source.paused
                     latest["source_meta"].update(paused=source.paused, speed=source.speed)
                 if self._replay_camera_id == runtime.camera_id:
-                    latest["replay_summary"] = {**summary, "event_ids": list(summary["event_ids"])}
+                    latest["replay_summary"] = {**summary, "event_ids": list(summary["event_ids"]),
+                                                "milestones": dict(summary["milestones"])}
                 runtime.latest = latest
             runtime.frames += 1
             runtime.last_frame_ts = packet.ts
@@ -669,7 +672,10 @@ class MonitorService:
             if default_cookware.is_file():
                 cookware_weights = str(default_cookware)
         blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
+        hd_replay = (self._replay_camera_id is not None and str(row.get("id")) == self._replay_camera_id
+                     and source_kind(row.get("source")) == "video" and int(row.get("width") or 0) >= 960)
         return DetectorConfig(
+            cookware_imgsz=max(960, int(s["imgsz"])) if hd_replay else None,
             blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) == "v7" else None,
             weights=weights or None,
             coco_model=resolved_model_path(s["coco_model"]),

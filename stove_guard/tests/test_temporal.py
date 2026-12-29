@@ -104,3 +104,20 @@ def test_slow_inference_and_fast_replay_keep_three_distinct_samples():
             obs = f.process(packet, now=packet.ts)
             votes.append((obs.flame, obs.person))
         assert votes == [(False, False)] * 3 + [(True, True), (False, False)]
+
+
+def test_replay_local_motion_needs_advancing_time_and_pixels():
+    def frozen(source="file", advance=True, motion=True):
+        temporal = _filter()
+        for i in range(11):
+            packet = _packet(100 + i * .1, True, seq=i)
+            packet.meta.update(source=source, replay_clock=True, position_seconds=i * .1 if advance else 0)
+            if motion and i % 2:
+                packet.frame[100:110, 100:110] = 155
+            observation = temporal.process(packet, now=packet.ts)
+        return observation.fault_kind == "frozen"
+
+    assert not frozen()
+    assert frozen(motion=False)
+    assert frozen(advance=False)
+    assert frozen(source="camera")

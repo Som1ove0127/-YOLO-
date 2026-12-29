@@ -297,7 +297,8 @@ def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations
 
     service = site["service"]
     monkeypatch.setattr(service,"_start_runtime",lambda runtime: None)
-    service.start_replay(1,compressed=True)
+    from stove_guard.state_machine import Thresholds
+    service.start_replay(1, compressed=True, thresholds=Thresholds(2, 4, 6))
     runtime=service._runtimes["1"]
     runtime.temporal=SimpleNamespace(process=lambda packet,now: Observation(ts=now,valid=True,flame=True,person=False,pot=True))
     monkeypatch.setattr("stove_guard.service.source_from_spec",lambda spec: Clip())
@@ -307,6 +308,8 @@ def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations
     summary=runtime.latest["replay_summary"]
     assert summary["processed_frames"] == summary["valid_frames"] == 4
     assert summary["flame_frames"] == summary["pot_frames"] == 4
+    assert summary["milestones"] == {"notice": 2, "warning": 4, "emergency": 6}
+    assert len(summary["event_ids"]) == 1
     assert summary["person_frames"] == 0
     assert summary["max_away_seconds"] == 6, "四次快速处理不能按处理耗时计时"
 
@@ -995,3 +998,33 @@ def test_image_trial_is_per_request(site, monkeypatch):
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
     assert called == [True,False]
     assert site["storage"].count_events() == 0
+
+
+def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):
+    from test_video_replay import make_video
+    from stove_guard.web.defense_media import video_path
+    client, service, storage = site["client"], site["service"], site["storage"]
+    client.login("admin", "Admin12345")
+    clip = make_video(tmp_path / "test.avi", frames=250)
+    headers = {"Content-Type": "application/octet-stream", "X-Csrf": client.csrf, "X-Video-Name": "test.avi"}
+    cid = client.post("/api/videos/import", raw=clip, headers=headers).json()["camera_id"]
+    assert "开始 25 秒演示" not in client.get("/defense").text
+    form = {"csrf": client.csrf, "name": "演示短片", "zone_stove": json.dumps(STOVE_ZONE),
+            "zone_work": json.dumps(WORK_ZONE), "featured": "yes", "feature_edit": "yes"}
+    assert client.post(f"/defense/videos/{cid}/save", form=form).status == 303
+    page = client.get("/defense").text
+    assert "开始 25 秒演示" in page and f'/defense/videos/{cid}/cover' in page
+    assert 'name="emergency" value="8"' in page
+    row = storage.get_camera(cid)
+    assert not row["enabled"]
+    storage.update_camera(cid, width=1280)
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
+    service.start_replay(cid, compressed=True)
+    assert service._runtimes[str(cid)].detector.config.cookware_imgsz == 960
+    assert service._detector_config({}).cookware_imgsz is None
+    page = client.get("/defense").text
+    assert "重新播放" in page and "开始 25 秒演示" not in page
+    assert f'name="csrf" value="{client.csrf}"' in page.split('data-seek-form>')[1]
+    service.pause()
+    video_path(row).unlink()
+    assert "开始 25 秒演示" not in client.get("/defense").text

@@ -44,7 +44,7 @@
       var response=await fetch("/defense/control",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:data});
       var result=await response.json(); if (!response.ok) throw Error(result.error || "操作失败");
       if (action === "pause" || action === "resume") { current.playback_paused=action === "pause"; pause.textContent=current.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
-      set("[data-replay-control-status]","操作已完成，等待状态同步。暂停期间不累计离人时长。");
+      set("[data-replay-control-status]","");
     } catch (e) { set("[data-replay-control-status]",e.message); }
     finally { pause.disabled=false; speed.disabled=false; }
   }
@@ -55,17 +55,32 @@
     var panel=document.querySelector("[data-replay-tools]"); panel.hidden=!camera; if (!camera) return; current=camera;
     var meta=camera.source_meta || {}, summary=camera.replay_summary || {}, file=meta.source === "file", ended=!!camera.playback_ended;
     var position=Number(meta.position_seconds || meta.virtual_t || 0), duration=Number(meta.duration_seconds || meta.timeline_end || 0);
-    var p=panel.querySelector("[data-replay-progress]"); p.value=duration>0 ? Math.min(100,position/duration*100) : 0;
-    set("[data-replay-position]",(ended ? "已结束" : camera.playback_paused ? "已暂停" : "回放中")+" · "+position.toFixed(1)+" / "+duration.toFixed(1)+" 秒 · "+(file ? Number(meta.speed || 1)+" 倍 · 按视频时间判定" : "SIM 脚本"));
+    var p=panel.querySelector("[data-replay-progress]"); p.value=ended ? 100 : duration>0 ? Math.min(100,position/duration*100) : 0;
+    panel.querySelector("[data-replay-view]").hidden=ended;
+    var stages=panel.querySelector(".replay-milestones");
+    stages.hidden=!file;
+    stages.querySelectorAll("[data-stage]").forEach(function (step) {
+      var at=(summary.milestones || {})[step.dataset.stage];
+      var label=Number.isFinite(at) ? "第 "+at.toFixed(1)+" 秒" : "未触发";
+      var node=step.querySelector("strong");
+      if (node.textContent!==label) node.textContent=label;
+      step.classList.toggle("reached",Number.isFinite(at));
+    });
+    var stop=panel.querySelector('form[action="/defense/stop"] button');
+    if (stop) stop.textContent=ended ? "返回演示首页" : "停止回放";
+    if (ended) position=duration;
+    set("[data-replay-position]",!meta.source ? "正在加载检测模型…" : (ended ? "已结束" : camera.playback_paused ? "已暂停" : "回放中")+" · "+position.toFixed(1)+" / "+duration.toFixed(1)+" 秒 · "+(file ? Number(meta.speed || 1)+" 倍 · 视频时间" : "SIM 脚本"));
+    panel.querySelector("[data-frame-detections]").hidden=ended;
     var labels={flame:"火焰",person:"人体",cookware:"锅具"}, boxes=camera.boxes || [];
     set("[data-frame-detections]",(camera.simulated ? "脚本框" : "最近有效处理帧")+" · "+boxes.length+" 个目标"+(boxes.length ? " · "+boxes.slice(0,16).map(function (b) { return (labels[b.label] || b.label)+" "+Number(b.confidence).toFixed(2); }).join("，") : " · 无目标不表示安全"));
     set("[data-replay-summary]",(summary.simulated ? "模拟流程汇总" : "本分析段汇总")+" · 处理 "+(summary.processed_frames || 0)+" 帧，有效 "+(summary.valid_frames || 0)+" 帧，检出火焰 "+(summary.flame_frames || 0)+" 帧、人体 "+(summary.person_frames || 0)+" 帧、锅具 "+(summary.pot_frames || 0)+" 帧，最长连续离人 "+Number(summary.max_away_seconds || 0).toFixed(1)+" 秒");
-    if (pause) { pause.hidden=!file; pause.disabled=ended; pause.textContent=camera.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
+    if (pause) { pause.parentElement.hidden=!file || ended; pause.hidden=!file; pause.disabled=ended; pause.textContent=camera.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
     if (speed) { speed.parentElement.hidden=!file; speed.disabled=ended; if (document.activeElement!==speed) speed.value=Number(meta.speed)===0.5 ? ".5" : String(meta.speed || 1); }
     var seekForm=document.querySelector("[data-seek-form]");
-    if (seekForm) { seekForm.hidden=!file; seek.max=String(Math.max(0,duration-.1)); }
+    if (seekForm) { seekForm.closest("details").hidden=!file; seekForm.hidden=!file; seek.max=String(Math.max(0,duration-.1)); }
     panel.querySelector("[data-replay-ended]").hidden=!ended;
     var links=panel.querySelector("[data-replay-events]"), ids=summary.event_ids || [], signature=ids.join(",");
-    if (links.dataset.ids!==signature) { links.dataset.ids=signature; links.replaceChildren(); ids.forEach(function (id) { var a=document.createElement("a"); a.className="btn btn-secondary"; a.href="/events/"+encodeURIComponent(id); a.textContent="查看本段事件 #"+id; links.appendChild(a); }); if (!ids.length) links.textContent="本段没有产生预警事件。"; }
+    if (links.dataset.ids!==signature) { links.dataset.ids=signature; links.replaceChildren(); ids.forEach(function (id) { var a=document.createElement("a"); a.className="btn btn-secondary"; a.href="/events/"+encodeURIComponent(id); a.textContent="查看本段事件 #"+id; links.appendChild(a); }); }
+    if (ended && !ids.length) links.textContent="本段没有产生预警事件。";
   });
 })();

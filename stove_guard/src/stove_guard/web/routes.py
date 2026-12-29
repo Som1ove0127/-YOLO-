@@ -777,7 +777,7 @@ def build_router(site: Site) -> Router:
   data-level="{H.esc(level)}" data-running="{str(running).lower()}" data-event="{H.esc(event_id)}" data-acked="{str(acked).lower()}"
   data-threshold="{threshold:g}" data-simulated="{str(is_simulated).lower()}">
   <div class="card-head"><div><h2>{H.esc(camera.get("name"))}</h2>
-  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")} · {"合成流程演示" if is_simulated else "真实视频源"}</p></div>
+  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")} · {"合成流程演示" if is_simulated else "本地视频" if str(camera.get("source", "")).startswith(("file:", "fileonce:")) else "真实视频源"}</p></div>
   <div class="camera-head-actions"><span data-state-pill>{H.state_pill(state, label)}</span><button type="button" class="btn btn-secondary" data-expand-camera aria-pressed="false" aria-label="放大{H.esc(camera.get('name'))}画面">放大画面</button></div></div>
   <div class="camera-stage">
   <div class="preview-shell" data-frame-state="{"loading" if running else "off"}">
@@ -933,9 +933,10 @@ def build_router(site: Site) -> Router:
         ack_form += _exemption_form(event, req.csrf_token)
         if event.get("exempt_until"):
             ack_form += f'<p class="toast toast-warn">提醒豁免截止 {H.fmt_time(event["exempt_until"])}，风险持续计时；到期将重新核对。</p>'
+        snapshot_title = {"video": "视频截图", "demo": "模拟截图", "live": "现场截图"}.get(event["source_kind"], "事件截图")
         snapshot = ""
         if event.get("snapshot_path"):
-            snapshot = f'<img class="snapshot" alt="触发时的现场截图" src="/api/snapshot/{int(event_id)}">'
+            snapshot = f'<img class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
         else:
             snapshot = '<p class="muted">该记录没有保存截图（可能关闭了截图或截图写入失败）。</p>'
         info = H.table(
@@ -961,7 +962,7 @@ def build_router(site: Site) -> Router:
 <div class="hero-actions">{H.link("返回列表", "/events")}</div></section>
 <section class="grid grid-2">
 {H.card("记录信息", info)}
-{H.card("现场截图", snapshot)}
+{H.card(snapshot_title, snapshot)}
 </section>
 {H.card("处置", ack_form or f'<p class="muted">已于 {H.fmt_time(event.get("acked_at"))} 由 {H.esc(event.get("acked_by") or "—")} 确认。</p>')}
 {H.card("处置时间线", f'<ul class="timeline">{actions or "<li class=muted>暂无</li>"}</ul>')}

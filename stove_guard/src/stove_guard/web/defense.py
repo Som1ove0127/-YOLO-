@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 import json
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -15,7 +16,6 @@ from ..state_machine import Thresholds
 
 def probe_video(path: Path) -> dict:
     import cv2
-    import math
 
     cap = cv2.VideoCapture(str(path))
     try:
@@ -34,25 +34,78 @@ def probe_video(path: Path) -> dict:
         cap.release()
 
 
+def register_video(storage, temporary: Path, name: str, metadata: dict) -> int:
+    """Register a probed, staged copy, leaving the original recording untouched."""
+    folder, suffix = temporary.parent, temporary.suffix.lower()
+    with temporary.open("rb") as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    final = folder / (digest + suffix)
+    temporary.replace(final)
+    metadata.update(original_name=name, sha256=digest, provenance="user_import", license="由导入者核实", audio="not_played")
+    final.with_suffix(suffix + ".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    source = "fileonce:" + str(final)
+    existing = next((row for row in storage.list_cameras() if row["source"] == source), None)
+    if existing:
+        camera_id = existing["id"]
+    else:
+        camera_id = storage.add_camera(name=f"视频 · {Path(name).stem[:50]} · {digest[:8]}", source=source,
+            kitchen="答辩回放", location="本地素材，需按拍摄视角标定", width=metadata["width"], height=metadata["height"])
+        # Imported media is never activated by the normal monitoring switch.
+        storage.update_camera(camera_id, enabled=False)
+    return camera_id
+
+
+def featured_video(rows, featured_id):
+    row = next((r for r in rows if r["id"] == featured_id), None)
+    if not row or not row.get("zone_stove") or not row.get("zone_work"):
+        return None
+    try:
+        path = video_path(row)
+        if not path.is_file():
+            return None
+        meta = json.loads(path.with_suffix(path.suffix + ".json").read_text(encoding="utf-8"))
+        duration = float(meta["duration_seconds"])
+        if math.isfinite(duration) and 0 < duration <= 1800:
+            return row, duration
+    except (ValueError, KeyError, TypeError, OSError):
+        pass
+    return None
+
+
+def quick_start(req, cid, label, settings=None, compressed=True):
+    if not req.is_admin:
+        return '<p class="hint">请由管理员启动演示。</p>'
+    limits = settings or {"notice_seconds": 2, "warning_seconds": 5, "emergency_seconds": 8}
+    fields = {"csrf": req.csrf_token, "camera": cid, "profile": "demo" if compressed else "configured"}
+    fields.update({key: limits[key + "_seconds"] for key in ("notice", "warning", "emergency")})
+    inputs = "".join(f'<input type="hidden" name="{k}" value="{H.esc(v)}">' for k, v in fields.items())
+    return f'<form method="post" action="/defense/start">{inputs}<button type="submit" class="btn btn-primary">{H.esc(label)}</button></form>'
+
+
 def register_defense(router, site, render, camera_card) -> None:
     register_media_routes(router, site)
     def page(req: Request) -> Response:
         status = site.service.status()
         rows = [row for row in site.storage.list_cameras()
                 if str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic"))]
-        selected = req.param("camera", default=str(status.get("monitor", {}).get("camera_id") or (rows[0]['id'] if rows else "")))
-        options = [(str(row["id"]), ("模拟流程 · " if str(row["source"]).startswith("synthetic") else "实拍视频 · ") + str(row["name"])) for row in rows]
+        monitor = status["monitor"]
+        active_id = monitor.get("camera_id")
+        featured_id = site.storage.get_setting("defense_featured_id")
+        featured = featured_video(rows, featured_id)
+        fallback = featured_id if featured else (rows[0]["id"] if rows else "")
+        selected = req.param("camera", default=str(active_id or fallback))
+        options = [(str(row["id"]), ("模拟流程 · " if str(row["source"]).startswith("synthetic") else "本地视频 · ") + str(row["name"])) for row in rows]
         control = "<p>普通用户可以查看演示结果，由管理员导入和开始回放。</p>"
         if req.is_admin:
             source_field = H.field("选择回放素材", "camera", selected, kind="select", options=options, required=True) if options else '<p class="muted">尚无本地视频，请先导入。合成源可在设备管理中登记。</p>'
             control = f'''<form method="post" action="/defense/start" class="stack">
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{source_field}
-{H.field("计时方案", "profile", "demo", kind="select", options=[("demo", "答辩压缩阈值 · 8 / 16 / 24 秒"), ("configured", "使用当前设置中的阈值")])}
+{H.field("计时方案", "profile", "demo", kind="select", options=[("demo", "自定义压缩阈值 · 默认 8 / 16 / 24 秒"), ("configured", "使用当前设置中的阈值")])}
 <details><summary>调整本次演示阈值</summary><div class="row">
 {H.field("轻提示秒数", "notice", "8", kind="number")}{H.field("警示秒数", "warning", "16", kind="number")}{H.field("紧急秒数", "emergency", "24", kind="number")}</div><p class="hint">只在压缩方案生效，需满足 0 &lt; 轻提示 &lt; 警示 &lt; 紧急，不改变正式设置。过短素材仍受投票窗口影响。</p></details>
 <p class="hint">正式设计阈值为 60 / 120 / 240 秒。压缩方案只作用于本次回放，不修改设置。开始或重新开始会停止其他监测源并从头计时。</p>
 <button class="btn btn-primary" type="submit" {'' if options else 'disabled'}>开始 / 从头重新演示</button></form>
-<form method="post" action="/defense/stop"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><button class="btn btn-secondary" type="submit">停止回放并释放资源</button></form>'''
+'''
         upload = ""
         if req.is_admin:
             upload = '''<section class="card stack"><h2>导入电脑中的视频</h2>
@@ -64,19 +117,52 @@ def register_defense(router, site, render, camera_card) -> None:
             if str(camera.get("camera_id")) == str(status.get("monitor", {}).get("camera_id")):
                 event = next((e for e in site.storage.list_events(limit=100) if str(e["camera_id"]) == str(camera["camera_id"]) and not e.get("ended_at")), None)
                 cards.append(camera_card(req, camera, event, status["settings"]))
-        view = ''.join(cards) or '<section class="card"><h2>准备好后开始演示</h2><p>此页面不会自动开启摄像头。视频使用真实火焰、锅具、人体检测后端；模拟素材会明确标注脚本来源。</p></section>'
-        body = f'''<section class="hero"><div><h1>离线答辩演示</h1><p class="muted">图片看识别，视频看连续判断，事件记录看处置闭环。无需连接厨房摄像头。</p></div><div class="hero-actions">{H.link("先展示图片检测", "/images", "primary")}{H.link("查看预警记录", "/events", "default")}</div></section>
-<section class="defense-workflow" aria-label="答辩展示顺序"><span>1　图片识别</span><span>2　视频连续检测</span><span>3　分级预警与确认</span><span>4　记录、统计与导出</span></section>
+        spotlight = restart = stop = seek = ""
+        if cards:
+            restart = quick_start(req, active_id, "重新播放", status["settings"], monitor["compressed"])
+            if req.is_admin:
+                stop = f'''<form method="post" action="/defense/stop"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><button class="btn btn-secondary" type="submit">停止回放</button></form>'''
+                seek = f'''<details data-seek-options><summary>跳转并开始新的分析段</summary><form method="post" action="/defense/seek" class="stack" data-seek-form><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><label>跳转位置（秒）<input type="range" min="0" max="1" step=".1" value="0" name="seconds" data-replay-seek></label><output data-seek-label>0 秒</output><button class="btn btn-secondary">从此处建立新的分析段</button><p class="hint">跳转会结束旧分析段并清零计时和汇总，跳过的画面不算已观察。离人计时按视频时间推进，暂停不累计。</p></form></details>'''
+        elif featured:
+            row, duration = featured
+            spotlight = f'''<section class="card defense-feature" aria-label="答辩主视频">
+  <figure><img src="/defense/videos/{featured_id}/cover" width="1280" height="720" alt="{H.esc(row["name"])}视频首帧">
+  <figcaption>本地视频　·　{duration:g} 秒</figcaption></figure>
+  <div class="feature-copy"><span class="feature-kicker">答辩主视频　/　已标定灶台区与作业区</span>
+    <h2>{H.esc(row["name"])}</h2>
+    <p>观察火焰、锅具和人体检测框。灶台有火且作业区无人时，系统开始计时。</p>
+    <div class="replay-steps" aria-label="演示压缩阈值"><span>轻提示<strong>2 秒</strong></span><span>警示<strong>5 秒</strong></span><span>紧急<strong>8 秒</strong></span></div>
+    {quick_start(req, featured_id, f"开始 {duration:g} 秒演示")}
+    <small>仅本次压缩计时。启动后暂停其他监测源，不接入摄像头，不播放原声。</small>
+  </div></section>'''
+        player = ''.join(cards)
+        admin_tools = '''<div class="row replay-buttons"><button type="button" class="btn btn-secondary" data-replay-pause>暂停检测与计时</button>
+<label>播放速度<select data-replay-speed><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label></div>''' if req.is_admin else ""
+        details_open = "open" if req.param("camera") or not (cards or featured) else ""
+        body = f'''<section class="hero {"replay-heading" if cards else ""}"><div><h1>离线答辩演示</h1>
+<p class="muted">视频连续检测 · 离人计时 · 分级预警 · 事件回查</p></div>
+<div class="hero-actions">{H.link("图片检测", "/images", "default")}{H.link("预警记录", "/events", "default")}</div></section>
+{spotlight}
+<section data-replay-tools {"" if cards else "hidden"}>
+<div class="replay-transport"><div><strong data-replay-status>正在准备</strong><span data-replay-thresholds></span>
+<p data-replay-position></p><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress></div>
+{admin_tools}{stop}</div>
+<div class="replay-steps replay-milestones" aria-label="各级预警首次触发的视频位置" aria-live="polite" hidden>
+<span data-stage="notice">轻提示<strong>未触发</strong></span><span data-stage="warning">警示<strong>未触发</strong></span><span data-stage="emergency">紧急<strong>未触发</strong></span></div>
+<p data-replay-control-status role="status" aria-live="polite"></p>
+<section class="grid grid-cameras monitor-workspace" data-replay-view>{player}</section>
+<section class="card stack replay-report">
+<div data-replay-ended hidden><h2>本段检测结束</h2><p>视频结束只表示停止观察，不能据此判断风险解除。</p>
+<div class="row"><div data-replay-events class="row"></div>{restart}</div></div>
+<p data-frame-detections aria-live="off">等待实际处理帧。</p><strong data-replay-summary></strong>
+<p class="hint">检出帧数按有效处理帧统计，不能用作准确率。预警时间按视频进度记录。</p>{seek}</section></section>
+<details class="replay-options" {details_open}><summary>切换素材、调整阈值与导入视频</summary>
 <div class="defense-workspace"><section class="card stack" id="replay-controls"><h2>视频回放控制</h2>{control}</section>{upload}</div>
-<div class="defense-playback-status" role="status" aria-live="polite"><strong data-replay-status>等待开始</strong><span data-replay-thresholds></span></div>
-<section class="card stack" data-replay-tools hidden><h2>视频位置与检测证据</h2><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress><p data-replay-position></p>
-<p data-frame-detections aria-live="off">等待实际处理帧。</p><p data-replay-summary></p><p class="hint">检出帧数来自有效处理帧的时序判定，不是原视频总帧数，也不是准确率。脚本结果另行标注。</p>
-{'<div class="row"><button type="button" class="btn btn-secondary" data-replay-pause>暂停检测与计时</button><label>播放速度<select data-replay-speed><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label></div><form method="post" action="/defense/seek" class="stack" data-seek-form><input type="hidden" name="csrf" value="'+H.esc(req.csrf_token)+'"><label>跳转位置（秒）<input type="range" min="0" max="1" step=".1" value="0" name="seconds" data-replay-seek></label><output data-seek-label>0 秒</output><button class="btn btn-secondary">从此处建立新的分析段</button><p class="hint">跳转会结束旧分析段并清零计时和汇总，跳过的画面不算已观察。离人计时按视频时间推进，暂停不累计。</p></form>' if req.is_admin else ''}
-<div data-replay-ended hidden><h3>本段已结束</h3><p>结束不表示风险解除。可查看下方本段事件或使用上方按钮从头演示。</p><div data-replay-events class="row"></div><a class="btn btn-primary" href="#replay-controls">重新开始演示</a></div><p data-replay-control-status role="status" aria-live="polite"></p></section>
-<section class="grid grid-cameras monitor-workspace">{view}</section>
-{library_markup(rows, req)}
-<section class="card"><h2>演示时说明</h2><ul><li>本地视频只显示实际推理结果，模型漏检时不会伪造火焰或强制触发告警。</li><li>视频结束会停止检测并记录结束原因，不表示现场风险解除。重新开始会建立新的计时过程。</li><li>蓝火漏检与锅具误检仍存在。可以使用明确标注的三维模拟素材补充讲解规则，模拟结果不能算模型精度。</li><li>回放产生的事件在规则版本中标记 replay，视频源名称也应与实地设备区分。答辩记录不能当现场实验。</li><li>仅使用有权使用的素材，来源与许可见项目文档。当前尚未验收满足全过程条件的外部实拍视频。</li></ul></section>'''
-        return render(req, "defense", "离线答辩演示", body + '<script src="/static/defense.js" defer></script>')
+{library_markup(rows, req, featured_id)}</details>
+<details class="replay-options"><summary>演示说明与识别边界</summary>
+<p>本地视频按实际推理结果告警。人体位置取检测框底边中点，局部遮挡可能造成偏差。锅具识别用于辅助观察，无法直接判断锅内液位或确认干烧。</p>
+<p>本地视频、模拟脚本和实时摄像头的记录按来源区分。演示不能代替实际厨房验证。请仅使用有权展示的素材。</p></details>'''
+        return render(req, "defense", "离线答辩演示", body + f'<script src="{H.asset("defense.js")}" defer></script>')
 
     def import_video(req: Request) -> Response:
         if site.service.status()["monitor"]["state"] == "stopping":
@@ -94,20 +180,7 @@ def register_defense(router, site, render, camera_card) -> None:
         except (ValueError, OSError) as exc:
             temporary.unlink(missing_ok=True)
             return Response.json({"error": str(exc)}, 400)
-        digest = hashlib.sha256(req.body).hexdigest()
-        final = folder / (digest + suffix)
-        temporary.replace(final)
-        metadata.update(original_name=name, sha256=digest, provenance="user_import", license="由导入者核实", audio="not_played")
-        final.with_suffix(suffix + ".json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-        source = "fileonce:" + str(final)
-        existing = next((row for row in site.storage.list_cameras() if row["source"] == source), None)
-        if existing:
-            camera_id = existing["id"]
-        else:
-            camera_id = site.storage.add_camera(name=f"视频 · {Path(name).stem[:50]} · {digest[:8]}", source=source,
-                kitchen="答辩回放", location="本地素材，需按拍摄视角标定", width=metadata["width"], height=metadata["height"])
-            # Imported media is never activated by the normal monitoring switch.
-            site.storage.update_camera(camera_id, enabled=False)
+        camera_id = register_video(site.storage, temporary, name, metadata)
         return Response.json({"ok": True, "camera_id": camera_id, "video": metadata,
                               "next": f"/defense?camera={camera_id}&flash=" + quote("导入成功，请先在视频库画出灶台区与作业区")})
 
@@ -131,14 +204,14 @@ def register_defense(router, site, render, camera_card) -> None:
             site.service.start_replay(cid, compressed=profile == "demo", thresholds=thresholds, user=req.user["username"])
         except (ValueError, RuntimeError) as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))
-        return Response.redirect("/defense?flash=" + quote("已从头开始回放，仅运行所选素材，不连接摄像头"))
+        return Response.redirect("/defense")
 
     def stop(req: Request) -> Response:
         try:
             site.service.pause(user=req.user["username"])
         except RuntimeError as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))
-        return Response.redirect("/defense?flash=" + quote("已停止回放并释放视频源"))
+        return Response.redirect("/defense")
 
     def playback_control(req):
         try:

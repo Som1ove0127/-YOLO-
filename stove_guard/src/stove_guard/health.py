@@ -60,7 +60,7 @@ class FrameHealthMonitor:
         self._frozen_run = 0
         self._last_shape = None
 
-    def check(self, frame: np.ndarray | None, *, check_motion: bool = True) -> HealthVerdict:
+    def check(self, frame: np.ndarray | None, *, check_motion: bool = True, advancing_video: bool = False) -> HealthVerdict:
         if frame is None or not isinstance(frame, np.ndarray) or frame.size == 0:
             return HealthVerdict(False, "invalid", "空帧")
         if frame.ndim < 2:
@@ -88,8 +88,12 @@ class FrameHealthMonitor:
         if not check_motion:
             self._frozen_run = 0
         if check_motion and self._previous is not None and self.config.frozen_frames > 0:
-            difference = float(np.abs(thumb - self._previous).mean())
-            if difference < self.config.frozen_diff:
+            delta = np.abs(thumb - self._previous)
+            difference = float(delta.mean())
+            # In fixed-view recordings a moving flame occupies very few pixels.
+            # Require actual local motion as well as an advancing decoder clock.
+            local_motion = advancing_video and np.count_nonzero(delta >= 4) >= 4
+            if difference < self.config.frozen_diff and not local_motion:
                 self._frozen_run += 1
                 if self._frozen_run >= self.config.frozen_frames:
                     self._previous = thumb

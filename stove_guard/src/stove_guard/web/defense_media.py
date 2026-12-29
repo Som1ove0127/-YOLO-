@@ -81,7 +81,7 @@ def parse_polygon(value):
         ) from None
 
 
-def library_markup(rows, req):
+def library_markup(rows, req, featured_id=None):
     cards = []
     for row in rows:
         if not str(row["source"]).startswith(("file:", "fileonce:")):
@@ -110,6 +110,8 @@ def library_markup(rows, req):
 <div class="row"><button type="button" class="btn btn-secondary" data-zone-undo>撤销顶点</button><button type="button" class="btn btn-secondary" data-zone-clear>清空当前区</button></div>
 <div class="row"><label>横坐标 0–1<input type="number" min="0" max="1" step=".01" value=".5" data-zone-x></label><label>纵坐标 0–1<input type="number" min="0" max="1" step=".01" value=".5" data-zone-y></label><button type="button" class="btn btn-secondary" data-zone-add>添加坐标点</button></div>
 <p data-zone-status role="status" aria-live="polite"></p><input type="hidden" name="zone_stove"><input type="hidden" name="zone_work">
+<label><input type="checkbox" name="featured" value="yes" {"checked" if cid == featured_id else ""}> 设为答辩主视频（快捷演示使用 2 / 5 / 8 秒）</label>
+<input type="hidden" name="feature_edit" value="yes">
 <button class="btn btn-primary" type="submit">保存名称和两个区域</button></form></details>
 <form method="post" action="/defense/videos/{cid}/remove" class="stack">{token}<p class="hint">移出列表会保留视频文件和既有事件，重新导入可恢复登记。</p><button class="btn btn-secondary">移出素材列表</button></form>'''
         cards.append(
@@ -184,6 +186,11 @@ def register_media_routes(router, site):
             site.storage.update_camera(
                 int(camera_id), name=name, zone_stove=stove, zone_work=work
             )
+            if req.param("feature_edit") == "yes":
+                if req.param("featured") == "yes":
+                    site.storage.set_setting("defense_featured_id", int(camera_id))
+                elif site.storage.get_setting("defense_featured_id") == int(camera_id):
+                    site.storage.set_setting("defense_featured_id", None)
         except ValueError as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))
         return Response.redirect(
@@ -198,6 +205,8 @@ def register_media_routes(router, site):
                 "/defense?err=" + quote("请先停止当前回放，再移出素材")
             )
         site.storage.delete_camera(int(camera_id))
+        if site.storage.get_setting("defense_featured_id") == int(camera_id):
+            site.storage.set_setting("defense_featured_id", None)
         return Response.redirect(
             "/defense?flash=" + quote("已移出列表，视频文件与历史事件保留")
         )
