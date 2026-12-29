@@ -47,6 +47,7 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "device": "cpu",
     "imgsz": 640,
     "low_light": False,
+    "stove_zoom": False,
     "flame_heuristic": True,
     "rule_version": "rules-v1",
     "model_version": "yolo11n-coco+heuristic-flame",
@@ -73,6 +74,7 @@ SETTING_LABELS = {
     "device": "推理设备（cpu/0）",
     "imgsz": "推理分辨率",
     "low_light": "低照度火焰增强",
+    "stove_zoom": "灶台局部复查",
     "flame_heuristic": "无火焰权重时启用颜色先验",
     "rule_version": "规则版本号",
     "model_version": "模型版本号",
@@ -186,7 +188,7 @@ class MonitorService:
                     runtime.machine.thresholds = self._replay_thresholds or self.thresholds()
                 if runtime.detector is not None:
                     runtime.detector.config = self._detector_config(runtime.row)
-        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light"}.intersection(validated):
+        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}.intersection(validated):
             self.reload_cameras(force=True)
         return self.settings
 
@@ -631,7 +633,9 @@ class MonitorService:
             default_cookware = project_root / POT["v2"]
             if default_cookware.is_file():
                 cookware_weights = str(default_cookware)
+        blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
         return DetectorConfig(
+            blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) == "v7" else None,
             weights=weights or None,
             coco_model=resolved_model_path(s["coco_model"]),
             conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
@@ -641,6 +645,7 @@ class MonitorService:
             cookware_weights=cookware_weights or None,
             imgsz=int(s["imgsz"]),
             device=str(s["device"]),
+            stove_zoom=bool(s["stove_zoom"]),
             low_light=bool(s["low_light"]) and model_key(weights, FLAME) == "v7" and int(s["imgsz"]) == 640,
             use_flame_heuristic=bool(s["flame_heuristic"]),
         )
@@ -842,6 +847,10 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
     for key in ("weights_path", "cookware_weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
         if key in changes:
             out[key] = str(changes[key]).strip()
+    if "stove_zoom" in changes:
+        if not isinstance(changes["stove_zoom"], bool):
+            raise ValueError("灶台局部复查设置无效")
+        out["stove_zoom"] = changes["stove_zoom"]
     if "low_light" in changes:
         if not isinstance(changes["low_light"], bool):
             raise ValueError("低照度模式无效")

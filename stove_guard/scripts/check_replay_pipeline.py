@@ -21,7 +21,9 @@ WORK = [[0.28, 0.74], [0.74, 0.74], [0.84, 1], [0.28, 1]]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
-    path = parser.parse_args().video.resolve()
+    parser.add_argument("--zoom", action="store_true")
+    args = parser.parse_args()
+    path = args.video.resolve()
     digest = sha256(path)
     if (
         digest
@@ -41,11 +43,12 @@ def main():
     store.update_camera(cid, enabled=False)
     service = MonitorService(store, Notifier(store, sound=False), out, sound=False)
     service.update_settings(
-        {"device": "0", "inference_fps": 5, "preview_fps": 5, "flame_heuristic": False}
+        {"device": "0", "inference_fps": 5, "preview_fps": 5, "flame_heuristic": False, "stove_zoom":args.zoom}
     )
     report = {
         "video_sha256": digest,
         "stove": STOVE,
+        "zoom":args.zoom,
         "work": WORK,
         "thresholds": [2, 4, 6],
         "scope": "Edited CCTV, media clock; no dry-burn or actual departure ground truth. Isolated storage, notifications offline.",
@@ -114,6 +117,7 @@ def main():
             if ts >= 119:
                 break
         report["summary"] = c.get("replay_summary")
+        report["review"] = {key: c["detector"][key] for key in ("zoom_calls","blue_calls","zoom_errors","blue_failed")}
         report["weights"] = {
             k: sha256(Path(c["detector"][k]))
             for k in ("weights", "cookware_weights", "coco_model")
@@ -133,7 +137,7 @@ def main():
                     "actions": [a["action"] for a in store.event_actions(e["id"])],
                 }
             )
-        (ROOT / "outputs/replay_check.json").write_text(
+        (ROOT / ("outputs/replay_zoom.json" if args.zoom else "outputs/replay_check.json")).write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8"
         )
         assert ts >= 119 and len(report["events"]) == 1

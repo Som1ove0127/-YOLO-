@@ -202,8 +202,28 @@ def panel(req, root, config, requested=False):
                 ],
             )
         )
+        controls.append(
+            H.field(
+                "灶台局部复查",
+                "stove_zoom",
+                "keep",
+                kind="select",
+                options=[
+                    ("keep", "保持当前"),
+                    ("on", "开启 · 实验性"),
+                    ("off", "关闭"),
+                ],
+            )
+        )
         selection = f'<form class="row" method="post" action="/models/select"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{"".join(controls)}<button class="btn btn-primary">应用配置</button></form>'
     summary = f"<p>火焰 {model_key(config.weights, FLAME).upper()} · {config.flame_conf:.2f}　锅具 {model_key(config.cookware_weights, POT).upper()} · {config.cookware_conf:.2f}</p>"
+    zoom_state = "开启" if config.stove_zoom else "关闭"
+    blue = (
+        "V7 弱信号由 V9 核对位置和蓝色特征，其余漏检尝试局部放大。"
+        if config.blue_weights
+        else "仅局部放大，V9 辅助未配置。"
+    )
+    summary += f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}连续 3 帧位置吻合再参与投票。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
     state = "开启" if config.low_light else "未生效" if requested else "关闭"
     summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"
     return (

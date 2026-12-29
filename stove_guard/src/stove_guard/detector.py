@@ -157,6 +157,7 @@ class FrameDetection:
     frame_width: int = 0
     frame_height: int = 0
     error: str = ""
+    local_candidate: Box | None = None
 
     @property
     def valid(self) -> bool:
@@ -200,6 +201,8 @@ class DetectorConfig:
     heuristic_min_ratio: float = 0.02
     threads: int = 2
     low_light: bool = False
+    stove_zoom: bool = False
+    blue_weights: str | None = None
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -216,6 +219,8 @@ class DetectorConfig:
             "pot_class_ids": self.pot_class_ids,
             "cookware_weights": self.cookware_weights,
             "low_light": self.low_light,
+            "stove_zoom": self.stove_zoom,
+            "blue_weights": self.blue_weights,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -321,6 +326,12 @@ class StoveDetector:
         self._mode = "injected" if backend is not None else "unloaded"
         self._call_count = 0
         self._flame_hits = 0
+        self._blue_backend = None
+        self._blue_failed = False
+        self._blue_calls = 0
+        self._zoom_calls = 0
+        self._zoom_errors = 0
+        self._full_size = None
 
     # ------------------------------------------------------------------ loading
     def load(self) -> bool:
@@ -389,7 +400,12 @@ class StoveDetector:
             "cookware_class_names": list(self._class_names(self._pot_backend).values()) if self._pot_backend is not None else [],
             "cookware_error": self._pot_error,
             "class_names": list(self._class_names(self._backend).values()) if self._backend is not None else [],
-            "flame_input_size": getattr(self._backend, "last_size", None) if self._mode == "custom" else None,
+            "flame_input_size": self._full_size,
+            "stove_zoom": self.config.stove_zoom,
+            "blue_calls": self._blue_calls,
+            "blue_failed": self._blue_failed,
+            "zoom_calls": self._zoom_calls,
+            "zoom_errors": self._zoom_errors,
             "frames": self._call_count,
             "flame_hits": self._flame_hits,
             "stove_zone": self.stove_zone.to_dict() if self.stove_zone else None,
@@ -417,13 +433,18 @@ class StoveDetector:
         boxes: list[Box] = []
         error = ""
 
+        candidate = None
         backend = self._backend
         if backend is not None:
             try:
-                rows = backend.predict(frame, min(self.config.conf, self.config.flame_conf, self.config.person_conf, self.config.cookware_conf))
+                minimum = min(self.config.conf, self.config.flame_conf, self.config.person_conf, self.config.cookware_conf)
+                if self.config.stove_zoom and self.config.blue_weights and self.stove_zone:
+                    minimum = min(minimum, 0.10)
+                rows = backend.predict(frame, minimum)
             except Exception as exc:  # noqa: BLE001 - a bad frame must not kill the thread
                 rows = []
                 error = f"inference_failed: {type(exc).__name__}: {exc}"
+            self._full_size = getattr(backend, "last_size", None) if self._mode == "custom" else None
             names = self._class_names(backend)
             name_by_id = {int(key): value for key, value in names.items()}
             if self._mode == "custom" and names:
@@ -471,6 +492,9 @@ class StoveDetector:
                     if self._flame_in_stove_zone(box, width, height):
                         pot_present = True
                         pot_conf = max(pot_conf, score)
+
+            if self.config.stove_zoom and flame_ids and not flame_present and not error:
+                candidate = self._local_candidate(frame, flame_ids, rows)
 
             if self._person_backend is not None:
                 try:
@@ -536,6 +560,7 @@ class StoveDetector:
             frame_width=width,
             frame_height=height,
             error=error,
+            local_candidate=candidate,
         )
 
     @staticmethod
@@ -570,6 +595,101 @@ class StoveDetector:
         return any(name.casefold() == "cookware" for name in names.values())
 
     # ----------------------------------------------------------------- helpers
+    def _blue_candidate(self, frame, weak: list[Box]) -> Box | None:
+        """Require agreement with a weak primary box. Colour alone never triggers."""
+        import cv2
+
+        threshold = max(0.45, self.config.flame_conf)
+        self._blue_calls += 1
+        try:
+            if self._blue_backend is None:
+                self._blue_backend = _YoloBackend(
+                    self.config.blue_weights, 640, self.config.device
+                )
+            rows = self._blue_backend.predict(frame, threshold)
+        except Exception:
+            self._blue_failed = True
+            self._zoom_errors += 1
+            return None
+        h, w = frame.shape[:2]
+        for cls, score, coords in sorted(rows, key=lambda row: -row[1]):
+            if (
+                self._blue_backend.class_name(cls).casefold() != "flame"
+                or score < threshold
+            ):
+                continue
+            box = Box(*coords, score, "flame")
+            cx, cy = (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2
+            if not self.stove_zone.contains_pixel(cx, cy, w, h):
+                continue
+            if not any(p.x1 <= cx <= p.x2 and p.y1 <= cy <= p.y2 for p in weak):
+                continue
+            patch = frame[
+                max(0, int(box.y1)) : int(box.y2), max(0, int(box.x1)) : int(box.x2)
+            ]
+            if patch.size:
+                mask = cv2.inRange(
+                    cv2.cvtColor(patch, cv2.COLOR_BGR2HSV),
+                    (90, 70, 55),
+                    (135, 255, 255),
+                )
+                if np.count_nonzero(mask) >= 0.1 * mask.size:
+                    return box
+        return None
+
+    def _local_candidate(
+        self, frame: np.ndarray, flame_ids: set[int], primary
+    ) -> Box | None:
+        zone = self.stove_zone
+        if zone is None or not zone.is_valid():
+            return None
+        h, w = frame.shape[:2]
+        x, y, r, b = zone.bounds_pixels(w, h)
+        dx, dy = r - x, b - y
+        if min(dx, dy) < 32 or dx * dy > w * h * 0.60:
+            return None
+        x, y = max(0, x - dx // 5), max(0, y - dy // 5)
+        r, b = min(w, r + dx // 5), min(h, b + dy // 5)
+        if max(r - x, b - y) >= 0.95 * max(w, h):
+            return None
+        self._zoom_calls += 1
+        if self.config.blue_weights and not self._blue_failed:
+            weak = [
+                Box(*coords)
+                for cls, score, coords in primary
+                if cls in flame_ids
+                and 0.10 <= score < self.config.flame_conf
+                and self._flame_in_stove_zone(Box(*coords), w, h)
+            ]
+            if weak:
+                return self._blue_candidate(frame, weak)
+        threshold = max(0.55, self.config.flame_conf)
+        try:
+            rows = self._backend.predict(
+                np.ascontiguousarray(frame[y:b, x:r]), threshold
+            )
+        except Exception:
+            self._zoom_errors += 1
+            return None
+        best = None
+        for cls, score, (left, top, right, bottom) in rows:
+            if cls not in flame_ids or score < threshold:
+                continue
+            box = Box(
+                max(x, x + left),
+                max(y, y + top),
+                min(r, x + right),
+                min(b, y + bottom),
+                score,
+                "flame",
+            )
+            if box.area > 0 and zone.contains_pixel(
+                (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2, w, h
+            ):
+                if best is None or score > best.confidence:
+                    best = box
+        return best
+
     def _person_in_work_zone(self, box: Box, width: int, height: int) -> bool:
         zone = self.work_zone
         if zone is None:

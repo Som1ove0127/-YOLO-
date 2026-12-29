@@ -428,6 +428,11 @@ def build_router(site: Site) -> Router:
                     changes[key] = catalog[choice]
                 else:
                     raise ValueError("所选权重不可用")
+            zoom = req.param("stove_zoom", default="keep")
+            if zoom != "keep":
+                if zoom not in {"on", "off"}:
+                    raise ValueError("灶台局部复查模式无效")
+                changes["stove_zoom"] = zoom == "on"
             lighting = req.param("lighting", default="keep")
             if lighting != "keep":
                 if lighting not in {"auto", "off"}:
@@ -607,9 +612,14 @@ def build_router(site: Site) -> Router:
                 pot_state = "等待加载"
             else:
                 pot_state = "未配置"
+            zoom_info = ""
+            if detector.get("stove_zoom"):
+                zoom_info = f" · 局部复查 {detector.get('zoom_calls', 0)} 次（V9 {detector.get('blue_calls', 0)} 次），失败 {detector.get('zoom_errors', 0)} 次" if detector.get("stove_zone") else " · 未标定灶台"
+                if detector.get("blue_failed"):
+                    zoom_info += " · V9 异常，已停用辅助模型"
             detector_rows.append([
                 H.esc(camera.get("name") or camera.get("camera_id")),
-                H.esc(flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "")),
+                H.esc(flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "") + zoom_info),
                 H.esc(person_state),
                 H.esc(pot_state),
                 H.esc(detector.get("cookware_weights") or "—"),

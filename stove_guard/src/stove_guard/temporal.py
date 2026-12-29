@@ -7,7 +7,7 @@ that cannot be trusted (black, frozen, stale, model failure) becomes
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -92,19 +92,35 @@ class TemporalFilter:
         self.health = FrameHealthMonitor(health_config)
         self._flame_vote = VoteWindow(self.config.flame_window, self.config.flame_ratio, self.config.min_samples)
         self._person_vote = VoteWindow(self.config.person_window, self.config.person_ratio, self.config.min_samples)
+        self._pending: tuple[Box, float, int] | None = None
         self._trim = 0.04  # ignore the border band when measuring brightness
         self._script_sequence: tuple[int, float] | None = None
 
     def reset(self) -> None:
-        self._flame_vote.reset()
-        self._person_vote.reset()
+        self._reset_votes()
         self.health.reset()
         self._script_sequence = None
 
     def _reset_votes(self) -> None:
         """Drop pending votes but keep the health counters (freeze detection)."""
+        self._pending = None
         self._flame_vote.reset()
         self._person_vote.reset()
+
+    def _confirm_local(self, box: Box | None, ts: float) -> bool:
+        previous, self._pending = self._pending, None
+        if box is None:
+            return False
+        count = 1
+        if previous:
+            old, last, streak = previous
+            ix = max(0, min(old.x2, box.x2) - max(old.x1, box.x1))
+            iy = max(0, min(old.y2, box.y2) - max(old.y1, box.y1))
+            intersection = ix * iy
+            if 0 < ts - last <= .6 and intersection >= .25 * (old.area + box.area - intersection):
+                count = streak + 1
+        self._pending = box, ts, count
+        return count >= 3
 
     def process(self, packet: FramePacket, now: float | None = None) -> Observation:
         import time
@@ -220,6 +236,10 @@ class TemporalFilter:
 
         meta = packet.meta or {}
         vote_time = meta.get("position_seconds", now) if meta.get("replay_clock") else now
+        candidate = raw.local_candidate
+        if self._confirm_local(candidate, vote_time):
+            raw = replace(raw, flame_present=True, flame_confidence=candidate.confidence, boxes=raw.boxes + (candidate,))
+            flame_source = "stove_zoom"
         flame = self._flame_vote.update(raw.flame_present, vote_time)
         person = self._person_vote.update(raw.person_present, vote_time)
         return Observation(

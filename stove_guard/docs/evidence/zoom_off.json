@@ -1,0 +1,207 @@
+{
+  "video_sha256": "ccbda7a04d0a6663c45bd1c60273031b9cda77aec66e02af9026a63b5871350d",
+  "stove": [
+    [
+      0.57,
+      0.43
+    ],
+    [
+      0.88,
+      0.43
+    ],
+    [
+      0.88,
+      0.82
+    ],
+    [
+      0.57,
+      0.82
+    ]
+  ],
+  "zoom": false,
+  "work": [
+    [
+      0.28,
+      0.74
+    ],
+    [
+      0.74,
+      0.74
+    ],
+    [
+      0.84,
+      1
+    ],
+    [
+      0.28,
+      1
+    ]
+  ],
+  "thresholds": [
+    2,
+    4,
+    6
+  ],
+  "scope": "Edited CCTV, media clock; no dry-burn or actual departure ground truth. Isolated storage, notifications offline.",
+  "observations": [
+    [96.0, "monitoring", "none", false, false, true, 0.0],
+    [96.03, "monitoring", "none", false, false, true, 0.0],
+    [96.23, "monitoring", "none", false, false, true, 0.0],
+    [96.43, "monitoring", "none", false, false, true, 0.0],
+    [96.63, "monitoring", "none", false, false, false, 0.0],
+    [96.83, "monitoring", "none", false, false, false, 0.0],
+    [97.07, "monitoring", "none", false, false, false, 0.0],
+    [97.13, "monitoring", "none", false, false, false, 0.0],
+    [97.23, "monitoring", "none", false, false, false, 0.0],
+    [97.37, "monitoring", "none", false, false, false, 0.0],
+    [97.47, "monitoring", "none", false, false, false, 0.0],
+    [97.57, "monitoring", "none", false, false, false, 0.0],
+    [97.67, "monitoring", "none", false, false, false, 0.0],
+    [97.77, "monitoring", "none", false, false, false, 0.0],
+    [97.87, "monitoring", "none", false, false, false, 0.0],
+    [97.97, "monitoring", "none", false, false, false, 0.0],
+    [98.07, "monitoring", "none", false, false, false, 0.0],
+    [98.23, "monitoring", "none", false, false, false, 0.0],
+    [98.43, "monitoring", "none", false, false, false, 0.0],
+    [98.63, "monitoring", "none", false, false, false, 0.0],
+    [98.83, "monitoring", "none", false, false, false, 0.0],
+    [99.07, "monitoring", "none", false, false, false, 0.0],
+    [99.27, "monitoring", "none", false, false, false, 0.0],
+    [99.47, "monitoring", "none", false, false, false, 0.0],
+    [99.67, "monitoring", "none", false, false, false, 0.0],
+    [99.87, "monitoring", "none", false, false, false, 0.0],
+    [100.07, "monitoring", "none", false, false, true, 0.0],
+    [100.27, "monitoring", "none", false, false, true, 0.0],
+    [100.47, "monitoring", "none", false, false, false, 0.0],
+    [100.67, "monitoring", "none", false, false, true, 0.0],
+    [100.9, "monitoring", "none", false, false, false, 0.0],
+    [101.1, "monitoring", "none", false, false, false, 0.0],
+    [101.3, "monitoring", "none", false, false, false, 0.0],
+    [101.5, "monitoring", "none", false, false, true, 0.0],
+    [101.7, "monitoring", "none", false, false, true, 0.0],
+    [101.9, "monitoring", "none", false, false, true, 0.0],
+    [102.1, "monitoring", "none", false, false, true, 0.0],
+    [102.33, "monitoring", "none", false, false, true, 0.0],
+    [102.53, "monitoring", "none", false, false, true, 0.0],
+    [102.73, "monitoring", "none", false, false, true, 0.0],
+    [102.93, "monitoring", "none", false, false, true, 0.0],
+    [103.17, "monitoring", "none", false, false, true, 0.0],
+    [103.37, "monitoring", "none", false, false, true, 0.0],
+    [103.57, "monitoring", "none", false, false, true, 0.0],
+    [103.77, "monitoring", "none", false, false, true, 0.0],
+    [104.0, "monitoring", "none", false, false, true, 0.0],
+    [104.2, "monitoring", "none", false, false, false, 0.0],
+    [104.4, "away_timer", "none", true, false, false, 0.0],
+    [104.6, "away_timer", "none", true, false, false, 0.2],
+    [104.8, "away_timer", "none", true, false, false, 0.4],
+    [105.0, "away_timer", "none", true, false, false, 0.6],
+    [105.2, "away_timer", "none", true, false, false, 0.8],
+    [105.43, "away_timer", "none", true, false, false, 1.0],
+    [105.63, "away_timer", "none", true, false, false, 1.2],
+    [105.83, "away_timer", "none", true, false, false, 1.4],
+    [106.07, "away_timer", "none", true, false, false, 1.7],
+    [106.27, "away_timer", "none", true, false, false, 1.9],
+    [106.47, "risk_alert", "notice", true, false, false, 2.1],
+    [106.67, "risk_alert", "notice", true, false, false, 2.3],
+    [106.87, "risk_alert", "notice", true, false, false, 2.5],
+    [107.1, "risk_alert", "notice", true, false, false, 2.7],
+    [107.3, "risk_alert", "notice", true, false, false, 2.9],
+    [107.5, "risk_alert", "notice", true, false, false, 3.1],
+    [107.7, "risk_alert", "notice", true, false, false, 3.3],
+    [107.9, "risk_alert", "notice", true, false, false, 3.5],
+    [108.13, "risk_alert", "notice", true, false, false, 3.7],
+    [108.33, "risk_alert", "notice", true, false, false, 3.9],
+    [108.57, "risk_alert", "warning", true, false, true, 4.2],
+    [108.77, "risk_alert", "warning", true, false, true, 4.4],
+    [108.97, "risk_alert", "warning", true, false, true, 4.6],
+    [109.17, "risk_alert", "warning", true, false, true, 4.8],
+    [109.37, "risk_alert", "warning", true, false, true, 5.0],
+    [109.57, "risk_alert", "warning", true, false, true, 5.2],
+    [109.77, "risk_alert", "warning", true, false, true, 5.4],
+    [109.97, "risk_alert", "warning", true, false, true, 5.6],
+    [110.17, "risk_alert", "warning", true, false, true, 5.8],
+    [110.37, "risk_alert", "warning", true, false, true, 6.0],
+    [110.57, "risk_alert", "emergency", true, false, true, 6.2],
+    [110.77, "risk_alert", "emergency", true, false, false, 6.4],
+    [110.97, "risk_alert", "emergency", true, false, true, 6.6],
+    [111.17, "risk_alert", "emergency", true, false, true, 6.8],
+    [111.4, "risk_alert", "emergency", true, false, true, 7.0],
+    [111.6, "risk_alert", "emergency", true, false, true, 7.2],
+    [111.8, "risk_alert", "emergency", true, false, false, 7.4],
+    [112.0, "risk_alert", "emergency", true, false, true, 7.6],
+    [112.23, "risk_alert", "emergency", true, false, false, 7.8],
+    [112.43, "risk_alert", "emergency", true, false, true, 8.0],
+    [112.63, "risk_alert", "emergency", true, false, true, 8.2],
+    [112.83, "risk_alert", "emergency", true, false, false, 8.4],
+    [113.07, "risk_alert", "emergency", true, false, true, 8.7],
+    [113.27, "risk_alert", "emergency", true, false, true, 8.9],
+    [113.47, "risk_alert", "emergency", true, false, true, 9.1],
+    [113.67, "risk_alert", "emergency", true, false, true, 9.3],
+    [113.87, "risk_alert", "emergency", true, false, true, 9.5],
+    [114.1, "risk_alert", "emergency", true, false, false, 9.7],
+    [114.3, "risk_alert", "emergency", true, false, true, 9.9],
+    [114.5, "risk_alert", "emergency", true, false, true, 10.1],
+    [114.7, "risk_alert", "emergency", true, false, false, 10.3],
+    [114.9, "risk_alert", "emergency", true, false, false, 10.5],
+    [115.1, "risk_alert", "emergency", true, false, true, 10.7],
+    [115.3, "risk_alert", "emergency", true, false, false, 10.9],
+    [115.5, "risk_alert", "emergency", true, false, false, 11.1],
+    [115.7, "monitoring", "none", true, true, false, 0.0],
+    [115.9, "monitoring", "none", true, true, false, 0.0],
+    [116.1, "monitoring", "none", true, true, false, 0.0],
+    [116.3, "monitoring", "none", true, true, false, 0.0],
+    [116.5, "monitoring", "none", true, true, true, 0.0],
+    [116.7, "monitoring", "none", true, true, true, 0.0],
+    [116.9, "monitoring", "none", true, true, true, 0.0],
+    [117.1, "monitoring", "none", false, true, true, 0.0],
+    [117.33, "monitoring", "none", false, true, true, 0.0],
+    [117.53, "monitoring", "none", false, true, false, 0.0],
+    [117.77, "monitoring", "none", false, true, false, 0.0],
+    [117.97, "monitoring", "none", false, true, false, 0.0],
+    [118.17, "monitoring", "none", false, true, false, 0.0],
+    [118.37, "monitoring", "none", false, true, false, 0.0],
+    [118.57, "monitoring", "none", false, true, false, 0.0],
+    [118.77, "monitoring", "none", false, true, false, 0.0],
+    [118.97, "monitoring", "none", false, true, false, 0.0],
+    [119.17, "monitoring", "none", false, true, false, 0.0]
+  ],
+  "controls": {
+    "paused_frames": 7,
+    "speed": 0.5
+  },
+  "resumed": 98.07,
+  "ack": 110.57,
+  "summary": {
+    "processed_frames": 120,
+    "valid_frames": 120,
+    "flame_frames": 62,
+    "person_frames": 18,
+    "pot_frames": 51,
+    "max_away_seconds": 11.1,
+    "event_ids": [
+      1
+    ],
+    "simulated": false
+  },
+  "weights": {
+    "weights": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+    "cookware_weights": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e",
+    "coco_model": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+  },
+  "events": [
+    {
+      "id": 1,
+      "peak": "emergency",
+      "acked": true,
+      "snapshot": true,
+      "end": "cleared: 检测到作业区内有人员",
+      "actions": [
+        "replay_position",
+        "replay_position",
+        "replay_position",
+        "ack",
+        "replay_position"
+      ]
+    }
+  ]
+}

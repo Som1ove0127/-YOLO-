@@ -866,6 +866,13 @@ def test_dark_flame_option_and_input_size(site):
     assert "flash=" in client.post("/models/select", form={**form,"lighting":"auto"}).headers["location"]
     service = site["service"]
     assert service.load_settings()["low_light"] is True
+    assert not service._detector_config({}).stove_zoom
+    assert "err=" in client.post("/models/select", form={**form, "stove_zoom":"bad"}).headers["location"]
+    assert "flash=" in client.post("/models/select", form={**form, "stove_zoom":"on"}).headers["location"]
+    assert service._detector_config({}).stove_zoom
+    assert "灶台局部复查 · 开启" in client.get("/models").text
+    client.post("/models/select", form={**form, "stove_zoom":"off"})
+    assert not service._detector_config({}).stove_zoom
     assert service._detector_config({"weights":FLAME["v7"]}).low_light
     assert not service._detector_config({"weights":FLAME["v6"]}).low_light
     dark = np.full((180,320,3),49,dtype=np.uint8)
