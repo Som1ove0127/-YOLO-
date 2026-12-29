@@ -8,6 +8,7 @@ from typing import Any, Iterable, Sequence
 
 NAV = (
     ("/", "总览", "overview"),
+    ("/monitor", "监测开关", "monitor"),
     ("/images", "图片检测", "images"),
     ("/events", "预警记录", "events"),
     ("/stats", "统计分析", "stats"),
@@ -200,7 +201,7 @@ def page(
 <div class="global-status" aria-label="监控服务状态">
   <span id="connection-state">{icon()}<span>状态待同步</span></span>
   <span id="global-counts">请以设备状态和现场为准</span>
-  <div class="view-actions"><button type="button" class="link" data-theme-toggle aria-pressed="false">夜间模式</button><button type="button" class="link" data-wall-toggle aria-pressed="false">电视墙</button></div>
+  <div class="view-actions"><a class="link" href="/monitor">监测开关</a><button type="button" class="link" data-theme-toggle aria-pressed="false">夜间模式</button><button type="button" class="link" data-wall-toggle aria-pressed="false">电视墙</button></div>
 </div>
 <div class="alert-slot"><div id="alert-banner" class="alert-banner" data-level="none" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icon">{icon("info")}</span><strong id="alert-title">等待监控状态</strong><span id="alert-detail">正在连接本机服务</span><a class="link" href="/events">查看记录</a></div></div>
 </div>'''

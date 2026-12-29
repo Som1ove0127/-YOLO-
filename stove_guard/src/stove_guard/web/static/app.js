@@ -393,7 +393,7 @@
           resolve();
         });
       });
-    } catch (_) { if (!document.hidden) frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); }
+    } catch (_) { if (!document.hidden) { if (!frame.running) paintFrameStatus(frame); else frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); } }
     finally {
       if (url && !committed) { URL.revokeObjectURL(url); if (image && image.getAttribute("src") === url) image.removeAttribute("src"); }
       frame.busy = false;
@@ -409,6 +409,12 @@
   }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
+    if (!camera.running && frame.running) {
+      clearTimeout(frame.timer); frame.timer = 0; frame.generation++;
+      frame.hasFrame = false; frame.etag = null; frame.stamp = 0;
+      frame.images.forEach(function (image) { image.removeAttribute("src"); });
+      frame.urls.forEach(function (url) { if (url) URL.revokeObjectURL(url); }); frame.urls = [null,null];
+    }
     frame.camera = camera; frame.running = !!camera.running; frame.stateAt = Date.now(); frame.clockOffset = Date.now() - serverTime;
     frame.interval = Math.max(200,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
     var card = frame.card, state = camera.state || "init";
@@ -510,7 +516,11 @@
     var banner = document.getElementById("alert-banner"); if (!banner) return;
     var level = urgent.length ? (urgent[0].current_level || urgent[0].peak_level) : faults ? "fault" : running ? "ok" : "none";
     var title = urgent.length ? (LABEL[level] || "警示") + " · 请查看现场" : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
-    var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "未获取有效监测结果，请检查设备与服务";
+    var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "监测处于待机，需开启时请进入监测开关页面。";
+    if (data.monitor && data.monitor.state === "stopped" && !urgent.length) {
+      level = "none"; title = "监测已停止 · 待机";
+      detail = "摄像头与后台推理已停止，期间无法产生风险提醒。";
+    }
     if (body.dataset.page === "images" && !urgent.length && !faults && !running) {
       title = "本地图片检测模式"; detail = "无需摄像头，选择图片即可检测；不启动离人计时与告警。";
     }
@@ -543,6 +553,7 @@
     try {
       var response = await request("/api/state",{ headers:{ Accept:"application/json" } }); if (!response.ok) throw Error("状态请求失败");
       var data = await response.json(); latestData = data;
+      updateMonitorControls(data.monitor);
       (data.cameras || []).forEach(function (c) { cameraNames.set(String(c.camera_id),c.name || "未命名设备"); });
       // Seed only real acknowledgement evidence from server-rendered recent records.
       (data.recent_events || []).forEach(function (e) { if (e.acked_at) acknowledged[String(e.id)] = e.peak_level; });
@@ -577,7 +588,19 @@
         var banner = document.getElementById("alert-banner"); if (banner) { banner.dataset.level = "warning"; text(document.getElementById("alert-title"),"状态尚未同步"); text(document.getElementById("alert-detail"),"当前为最后一次状态，请检查服务或登录状态"); }
         frames.forEach(function (frame) { frameUnavailable(frame,"stale","连接中断，最后画面仅供参考"); }); announce(e.message || "连接中断，当前画面与状态可能已过期");
       }
-    } finally { stateRequest = false; schedule(body.dataset.page === "overview" ? 1000 : 2500); }
+    } finally { stateRequest = false; schedule(latestData && latestData.monitor && latestData.monitor.state === "stopped" ? 15000 : body.dataset.page === "overview" ? 1000 : 2500); }
+  }
+  function updateMonitorControls(monitor) {
+    if (!monitor) return;
+    var state = monitor.state, running = state === "running", stopping = state === "stopping";
+    document.querySelectorAll("[data-monitor-control]").forEach(function (panel) {
+      panel.dataset.monitorState = state;
+      text(panel.querySelector("[data-monitor-label]"),running ? "监测运行中" : stopping ? "正在停止监测" : "监测已停止 · 待机");
+      text(panel.querySelector("[data-monitor-detail]"),running ? "正在采集已启用的视频源并执行检测。" : stopping ? "仍有任务正在退出，请稍后再次点击停止，完成前不能重新启动。" : "不采集摄像头、不运行后台模型推理，也不请求实时画面。");
+      var start = panel.querySelector("[data-monitor-start]"), stop = panel.querySelector("[data-monitor-stop]");
+      if (start) start.hidden = running || stopping;
+      if (stop) stop.hidden = !running && !stopping;
+    });
   }
   function schedule(delay) { clearTimeout(pollTimer); if (!document.hidden && !disposed && body.dataset.authenticated === "true") pollTimer = setTimeout(refresh,delay); }
   document.addEventListener("visibilitychange",function () {

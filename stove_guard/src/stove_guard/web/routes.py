@@ -290,6 +290,57 @@ def build_router(site: Site) -> Router:
         result["original_size"] = original_size
         return Response.json(result)
 
+    def _monitor_controls(req: Request, status: dict[str, Any], *, full: bool = False) -> str:
+        state = status.get("monitor", {}).get("state", "stopped")
+        running = state == "running"
+        stopping = state == "stopping"
+        label = "监测运行中" if running else "正在停止监测" if stopping else "监测已停止 · 待机"
+        detail = ("正在采集已启用的视频源并执行检测。" if running else
+                  "仍有任务正在退出，请稍后再次点击停止，完成前不能重新启动。" if stopping else
+                  "不采集摄像头、不运行后台模型推理，也不请求实时画面。")
+        controls = f'<p class="muted">普通用户可查看状态，由管理员控制监测启停。</p>'
+        if req.is_admin:
+            controls = f'''<div class="monitor-switch-actions">
+<form method="post" action="/monitor/start" data-monitor-start {"hidden" if running or stopping else ""}>
+<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+<button class="btn btn-primary" type="submit">开始监测</button></form>
+<form method="post" action="/monitor/stop" data-monitor-stop {"" if running or stopping else "hidden"}>
+<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+<button class="btn btn-secondary" type="submit">停止监测</button></form>
+{H.link("仅检测本地图片", "/images", "default")}</div>'''
+        return f'''<section class="card monitor-switch" data-monitor-control data-monitor-state="{H.esc(state)}" aria-labelledby="monitor-switch-title">
+<div><h2 id="monitor-switch-title">监测开关</h2><p class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</p>
+<p class="muted" data-monitor-detail>{H.esc(detail)}</p></div>{controls}
+<p class="hint">停止监测期间无法产生新的风险提醒。重新启动后重新计时。关闭网页不会停止后台监测，请使用此开关。</p>
+{'' if full else H.link("打开监测开关页面", "/monitor")}</section>'''
+
+    def monitor_page(req: Request) -> Response:
+        status = site.service.status()
+        body = f'''<section class="hero"><div><h1>监测开关</h1><p class="muted">需要演示或值守时再开启，用完停止，释放摄像头和推理任务。</p></div>{H.link("返回实时画面", "/", "default")}</section>
+{_monitor_controls(req, status, full=True)}
+<section class="card"><h2>按需使用</h2><ul>
+<li>控制台启动后默认待机，查看记录、统计和设置不会开启监测。</li>
+<li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维演示。</li>
+<li>停止时结束当前监测事件，记录原有风险与手动停止原因，保留截图和处置记录。</li>
+<li>本地图片检测按点击执行，可在监测停止时单独使用。</li>
+<li>网页服务保持待机以便再次开启。需要完全退出程序时，在启动终端按 Ctrl+C。</li>
+</ul></section>'''
+        return render(req, "monitor", "监测开关", body)
+
+    def monitor_start(req: Request) -> Response:
+        try:
+            site.service.start()
+        except RuntimeError as exc:
+            return Response.redirect("/monitor?err=" + quote(str(exc)))
+        return Response.redirect("/monitor?flash=" + quote("已开始监测，请到总览查看各视频源状态"))
+
+    def monitor_stop(req: Request) -> Response:
+        try:
+            site.service.pause(user=req.user["username"])
+        except RuntimeError as exc:
+            return Response.redirect("/monitor?err=" + quote(str(exc)))
+        return Response.redirect("/monitor?flash=" + quote("已停止监测并释放视频源，重新启动后重新计时"))
+
     def overview(req: Request) -> Response:
         status = site.service.status()
         active_rows = site.storage.query("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC")
@@ -350,6 +401,7 @@ def build_router(site: Site) -> Router:
   <div><h1>厨房实时监控</h1><p class="muted">画面只在本机处理；风险提示来自「火焰持续 + 作业区无人超时」的规则，不判断锅内是否已干烧。</p></div>
   <div class="hero-actions">{H.link("上传图片检测", "/images", "primary")}{H.link("查看预警记录", "/events", "default")}{H.link("设备管理", "/cameras", "default")}{H.link("使用说明", "/help")}</div>
 </section>
+{_monitor_controls(req, status)}
 <div class="monitor-toolbar"><div><strong>实时画面</strong><span class="hint">真实视频源优先 · 推理结果逐帧更新</span></div><p class="hint">未检测到目标不代表安全</p></div>
 <section class="grid grid-cameras monitor-workspace" aria-label="实时摄像头">{"".join(camera_cards)}</section>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
@@ -1436,6 +1488,7 @@ def build_router(site: Site) -> Router:
                 "server_time": status["server_time"],
                 "sound_volume": site.service.settings.get("sound_volume", 60),
                 "preview_fps": site.service.settings.get("preview_fps", 5),
+                "monitor": status.get("monitor", {"state": "stopped", "enabled": False}),
             }
         )
 
@@ -1519,6 +1572,9 @@ def build_router(site: Site) -> Router:
     router.add("POST", "/login", login_submit, public=True)
     router.add("POST", "/logout", logout)
     router.add("GET", "/", overview)
+    router.add("GET", "/monitor", monitor_page)
+    router.add("POST", "/monitor/start", monitor_start, admin=True)
+    router.add("POST", "/monitor/stop", monitor_stop, admin=True)
     router.add("GET", "/images", image_page)
     router.add("POST", "/api/detect-image", detect_image)
     router.add("GET", "/help", help_page)

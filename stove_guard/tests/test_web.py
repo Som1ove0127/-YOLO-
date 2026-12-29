@@ -139,6 +139,7 @@ def site(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+        service.stop()
         storage.close()
 
 
@@ -204,6 +205,79 @@ def test_post_without_csrf_is_rejected(site):
     allowed = client.post("/logout", form={"csrf": client.csrf})
     assert allowed.status == 303
     assert client.get("/").status == 303
+
+
+def test_monitor_switch_requires_admin_and_csrf(site):
+    client = site["client"]
+    assert client.get("/monitor").status == 303
+    client.login("viewer", "Viewer12345")
+    assert client.get("/monitor").status == 200
+    assert 'action="/monitor/start"' not in client.get("/monitor").text
+    assert client.post("/monitor/start", form={"csrf": client.csrf}).status == 403
+    assert client.post("/monitor/stop", form={"csrf": client.csrf}).status == 403
+    client.login("admin", "Admin12345")
+    assert client.post("/monitor/start", form={}).status == 403
+    assert client.post("/monitor/stop", form={}).status == 403
+    assert client.get("/monitor/start").status == 405
+    assert client.get("/api/state").json()["monitor"]["state"] == "stopped"
+
+
+def test_monitor_start_stop_releases_sources_and_can_restart(site):
+    import time
+
+    client, service, storage = site["client"], site["service"], site["storage"]
+    client.login("admin", "Admin12345")
+    assert not service._runtimes
+    # Editing settings or enabled cameras during standby must not start them.
+    service.update_settings({"imgsz": 320})
+    service.reload_cameras()
+    assert not service._runtimes
+    assert client.post("/monitor/start", form={"csrf": client.csrf}).status == 303
+    runtime = service._runtimes["1"]
+    deadline = time.monotonic() + 5
+    while not runtime.preview.get()[0] and time.monotonic() < deadline:
+        time.sleep(.02)
+    assert runtime.frames > 0 and runtime.is_running()
+    assert client.get("/api/frame/1").status == 200
+    assert client.post("/monitor/start", form={"csrf": client.csrf}).status == 303
+    assert service._runtimes["1"] is runtime, "Repeated starts must not duplicate workers."
+    event_id = _open_event(storage)
+    assert client.post("/monitor/stop", form={"csrf": client.csrf}).status == 303
+    assert not runtime.is_running() and runtime.source is None
+    frames = runtime.frames
+    time.sleep(.15)
+    assert runtime.frames == frames
+    assert not service._runtimes
+    assert service.notifier._worker.is_alive(), "Pause must preserve notification delivery for restart."
+    assert client.get("/api/state").json()["monitor"]["state"] == "stopped"
+    assert client.get("/api/frame/1").status == 404
+    event = storage.get_event(event_id)
+    assert event["ended_at"] and event["end_reason"] == "monitor_stopped"
+    assert not event["acked_at"]
+    assert storage.event_actions(event_id)[-1]["action"] == "monitor_stop"
+    service.reload_cameras(force=True)
+    assert not service._runtimes
+    assert client.post("/monitor/stop", form={"csrf": client.csrf}).status == 303
+    assert client.post("/monitor/start", form={"csrf": client.csrf}).status == 303
+    assert service._runtimes["1"] is not runtime
+    assert service._runtimes["1"].is_running()
+
+
+def test_slow_worker_stop_is_reported_and_blocks_duplicate_start(site, monkeypatch):
+    service = site["service"]
+    runtime = CameraRuntime("1", "慢视频源", {})
+    runtime.thread = type("SlowThread", (), {"is_alive": lambda self: True})()
+    service._runtimes["1"] = runtime
+    monkeypatch.setattr(service, "_stop_runtime", lambda worker: worker.stop.set())
+    with pytest.raises(RuntimeError, match="正在等待"):
+        service.pause()
+    assert service.status()["monitor"]["state"] == "stopping"
+    with pytest.raises(RuntimeError, match="停止中"):
+        service.start()
+    assert service._runtimes["1"] is runtime
+    runtime.thread = None
+    service.pause()
+    assert service.status()["monitor"]["state"] == "stopped"
 
 
 def test_exemption_form_and_api_state_for_regular_user(site):
@@ -358,7 +432,7 @@ def test_all_pages_render_for_admin(site):
     client = site["client"]
     client.login("admin", "Admin12345")
     _open_event(site["storage"])
-    for path in ("/", "/images", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
+    for path in ("/", "/monitor", "/images", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
         page = client.get(path)
         assert page.status == 200, f"{path} 渲染失败"
         assert "服务器内部错误" not in page.text

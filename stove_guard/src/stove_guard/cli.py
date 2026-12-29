@@ -2,7 +2,7 @@
 
 子命令：
 
-* ``serve``     启动监控服务 + 本地面板（默认命令）
+* ``serve``     启动本地面板，监测默认待机（默认命令）
 * ``demo``      用模拟灶台画面快速演示完整预警链路，并自动打开浏览器
 * ``simulate``  无界面跑一遍模拟场景，打印事件结果，可放进自动化验收
 * ``selftest``  不依赖摄像头/模型的离线自检
@@ -153,7 +153,10 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
                 "preview_fps": 10.0,
             }
         )
-    service.start()
+    if getattr(args, "autostart", False):
+        service.start()
+    else:
+        storage.close_orphan_events(reason="console_started_standby")
     app = create_app(storage=storage, service=service, notifier=notifier, auth=auth, root=base)
     server = run_server(app, args.host, args.port)
     url = f"http://{args.host}:{args.port}/"
@@ -161,8 +164,9 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     print(f"  数据库  : {base / 'outputs' / 'stove_guard.db'}")
     print(f"  本地访问: {url}")
     _print_admin(username, password)
+    print("  监测开关: 默认待机，请登录后进入“监测开关”点击开始；--autostart 可显式自动启动")
     if demo:
-        print("  演示模式: 模拟画面会循环播放，阈值已压缩为 8/16/24 秒")
+        print("  演示模式: 开始监测后模拟画面循环播放，阈值已压缩为 8/16/24 秒")
         if not args.no_open:
             threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print("  按 Ctrl+C 退出")
@@ -406,10 +410,11 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--root", default=os.environ.get("STOVE_GUARD_ROOT", "."), help="项目目录（默认当前目录）")
         p.add_argument("--no-sound", action="store_true", help="关闭本地提示音")
 
-    serve = sub.add_parser("serve", help="启动监控服务与本地面板")
+    serve = sub.add_parser("serve", help="启动本地面板，监测默认待机")
     add_common(serve)
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8080)
+    serve.add_argument("--autostart", action="store_true", help="启动控制台时同时开始监测（默认待机）")
     serve.add_argument("--seconds", type=float, default=0, help="运行指定秒数后自动退出（0 表示一直运行）")
     serve.set_defaults(func=cmd_serve)
 
@@ -417,6 +422,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(demo)
     demo.add_argument("--host", default="127.0.0.1")
     demo.add_argument("--port", type=int, default=8080)
+    demo.add_argument("--autostart", action="store_true", help="启动控制台时同时开始演示（默认待机）")
     demo.add_argument("--seconds", type=float, default=0)
     demo.add_argument("--speed", type=float, default=6.0)
     demo.add_argument("--no-open", action="store_true", help="不自动打开浏览器")

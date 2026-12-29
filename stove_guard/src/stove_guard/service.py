@@ -123,8 +123,10 @@ class MonitorService:
         self.snapshot_root = self.root / "snapshots"
         self.snapshot_root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._lifecycle_lock = threading.RLock()
         self._runtimes: dict[str, CameraRuntime] = {}
-        self._stopped = False
+        self._stopped = True
+        self._pausing = False
         self._settings = self.load_settings()
         self._last_health_write: dict[str, float] = {}
         self._last_retention = 0.0
@@ -169,19 +171,58 @@ class MonitorService:
 
     # ---------------------------------------------------------------- lifecycle
     def start(self) -> None:
-        self._stopped = False
-        self.storage.close_orphan_events(reason="restart")
-        self.reload_cameras()
+        with self._lifecycle_lock:
+            if not self._stopped:
+                return
+            if self._pausing or any(runtime.is_running() for runtime in self._runtimes.values()):
+                raise RuntimeError("上次监测仍在停止中，请稍后重试")
+            self._runtimes.clear()
+            self.storage.close_orphan_events(reason="restart")
+            self._stopped = False
+            self.reload_cameras()
+
+    def pause(self, user: str = "") -> None:
+        """Release camera workers while keeping the web console available."""
+        with self._lifecycle_lock:
+            self._stopped = True
+            self._pausing = True
+            with self._lock:
+                runtimes = list(self._runtimes.values())
+            # Signal all cameras first so they stop concurrently.
+            for runtime in runtimes:
+                runtime.stop.set()
+            for runtime in runtimes:
+                self._stop_runtime(runtime)
+            if any(runtime.is_running() for runtime in runtimes):
+                raise RuntimeError("正在等待视频源或推理任务退出，请稍后再次停止；当前不允许重新启动")
+            for event in self.storage.query("SELECT id FROM events WHERE ended_at IS NULL"):
+                self.storage.add_event_action(event["id"], action="monitor_stop", user=user,
+                                              detail="手动停止监测，未证明现场风险解除；重新启动后重新计时")
+                self.storage.close_event(event["id"], ended_at=_now_iso(), end_reason="monitor_stopped")
+            with self._lock:
+                self._runtimes.clear()
+            self._pausing = False
+            # Image detection remains an explicit on-demand operation.
+            if self._image_lock.acquire(blocking=False):
+                try:
+                    self._image_detector = None
+                    self._image_config = None
+                finally:
+                    self._image_lock.release()
 
     def stop(self) -> None:
-        self._stopped = True
-        with self._lock:
-            runtimes = list(self._runtimes.values())
-        for runtime in runtimes:
-            self._stop_runtime(runtime)
-        self.notifier.close()
+        try:
+            self.pause()
+        finally:
+            self.notifier.close()
 
     def reload_cameras(self, *, force: bool = False) -> None:
+        with self._lifecycle_lock:
+            if self._stopped:
+                return
+            self._reload_cameras(force=force)
+
+    def _reload_cameras(self, *, force: bool = False) -> None:
         """Start/stop workers so the running set matches the enabled camera rows."""
         rows = [row for row in self.storage.list_cameras() if row.get("enabled")]
         wanted = {str(row["id"]): row for row in rows}
@@ -189,6 +230,8 @@ class MonitorService:
             for camera_id in list(self._runtimes):
                 if camera_id not in wanted:
                     self._stop_runtime(self._runtimes[camera_id])
+                    if self._runtimes[camera_id].is_running():
+                        raise RuntimeError("视频源仍在退出，请稍后重试")
                     self._runtimes.pop(camera_id, None)
             for camera_id, row in wanted.items():
                 runtime = self._runtimes.get(camera_id)
@@ -197,6 +240,8 @@ class MonitorService:
                     continue
                 if runtime is not None:
                     self._stop_runtime(runtime)
+                    if runtime.is_running():
+                        raise RuntimeError("视频源仍在退出，请稍后重试")
                 self._runtimes[camera_id] = self._create_runtime(row)
                 self._start_runtime(self._runtimes[camera_id])
 
@@ -261,6 +306,8 @@ class MonitorService:
             except Exception:  # noqa: BLE001
                 pass
             runtime.source = None
+        if runtime.thread is not None and runtime.thread.is_alive():
+            runtime.thread.join(timeout=1.0)
 
     # ------------------------------------------------------------------- worker
     def _worker(self, runtime: CameraRuntime) -> None:
@@ -268,6 +315,10 @@ class MonitorService:
             source = source_from_spec(runtime.row.get("source") or "0")
             source.open()
             runtime.source = source
+            if runtime.stop.is_set() or self._stopped:
+                source.close()
+                runtime.source = None
+                return
         except Exception as exc:  # noqa: BLE001
             runtime.error = f"{type(exc).__name__}: {exc}"
             self._degrade(runtime, "source_unavailable", runtime.error)
@@ -288,6 +339,8 @@ class MonitorService:
             except Exception as exc:  # noqa: BLE001 - source died
                 packet = None
                 runtime.error = f"{type(exc).__name__}: {exc}"
+            if runtime.stop.is_set() or self._stopped:
+                break
             if packet is None:
                 consecutive_failures += 1
                 if consecutive_failures >= 3:
@@ -324,6 +377,8 @@ class MonitorService:
             if jpeg and time.time() - last_preview >= preview_interval:
                 runtime.preview.set(jpeg, packet.ts)
                 last_preview = time.time()
+            if runtime.stop.is_set() or self._stopped:
+                break
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
             runtime.latest = self._latest_state(runtime, result, observation, effects)
             runtime.latest["source_meta"] = dict(packet.meta or {})
@@ -332,7 +387,7 @@ class MonitorService:
             self._maybe_write_health(runtime, result, observation)
 
             elapsed = time.time() - loop_start
-            time.sleep(max(0.01, frame_interval - elapsed))
+            runtime.stop.wait(max(0.01, frame_interval - elapsed))
 
         if runtime.source is not None:
             try:
@@ -539,7 +594,9 @@ class MonitorService:
                     "detector": runtime.detector.status() if runtime.detector else {},
                 }
             )
-        return {"cameras": cameras, "settings": self.settings, "server_time": _now_iso()}
+        monitor_state = "running" if not self._stopped else "stopping" if self._pausing or any(r.is_running() for r in runtimes) else "stopped"
+        return {"cameras": cameras, "settings": self.settings, "server_time": _now_iso(),
+                "monitor": {"state": monitor_state, "enabled": not self._stopped}}
 
     def live_jpeg(self, camera_id: str) -> bytes:
         return self.live_preview(camera_id)[0]
