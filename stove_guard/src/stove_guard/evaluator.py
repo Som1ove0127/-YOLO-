@@ -94,6 +94,11 @@ class EpisodeRecorder:
         effects: dict[str, Any] = {"event_id": self.event_id, "action": "none"}
         level = LEVEL_BY_WARNING.get(result.level, "none")
 
+        if result.state is not RiskState.FAULT:
+            self._last_fault = ""
+        if result.clearance_pending:
+            return effects
+
         if result.alert_triggered and self.event_id is None:
             snapshot = self._save_snapshot(frame_jpeg, now) if frame_jpeg else ""
             started = now - result.elapsed_seconds

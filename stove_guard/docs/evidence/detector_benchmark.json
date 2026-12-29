@@ -1,0 +1,188 @@
+{
+  "scope": "Reused public development splits. Flame: 7 targets in one recording and 5 negatives. No independent field estimate.",
+  "ultralytics": "8.4.262",
+  "imgsz": 640,
+  "batch": 8,
+  "models": {
+    "flame_v7": {
+      "weights": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+      "val": {
+        "images": 4,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        },
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 12,
+        "counts": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 7
+        },
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test_ap": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0,
+        "map50_95": 0.0
+      },
+      "speed_ms": {
+        "preprocess": 0.1377,
+        "inference": 5.2974,
+        "loss": 0.0013,
+        "postprocess": 0.6544
+      },
+      "matrix": [
+        [
+          0.0,
+          78.0
+        ],
+        [
+          7.0,
+          0.0
+        ]
+      ]
+    },
+    "flame_v9": {
+      "weights": "e578bbffc1dcfc7e782dd07dca3fc753075aaf841a8a4710c390efc4be1b8973",
+      "val": {
+        "images": 4,
+        "counts": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 4
+        },
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 12,
+        "counts": {
+          "tp": 0,
+          "fp": 4,
+          "fn": 7
+        },
+        "conf": 0.45,
+        "match_iou": 0.5
+      },
+      "test_ap": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "map50": 0.0,
+        "map50_95": 0.0
+      },
+      "speed_ms": {
+        "preprocess": 0.1625,
+        "inference": 3.74,
+        "loss": 0.0014,
+        "postprocess": 0.3984
+      },
+      "matrix": [
+        [
+          0.0,
+          158.0
+        ],
+        [
+          7.0,
+          0.0
+        ]
+      ]
+    },
+    "pot_v2": {
+      "weights": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e",
+      "val": {
+        "images": 1162,
+        "counts": {
+          "tp": 1118,
+          "fp": 193,
+          "fn": 194
+        },
+        "conf": 0.35,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 1232,
+        "counts": {
+          "tp": 942,
+          "fp": 198,
+          "fn": 303
+        },
+        "conf": 0.35,
+        "match_iou": 0.5
+      },
+      "test_ap": {
+        "precision": 0.8388010616567095,
+        "recall": 0.7439564601608821,
+        "map50": 0.82859218370401,
+        "map50_95": 0.6848911427036992
+      },
+      "speed_ms": {
+        "preprocess": 0.1294,
+        "inference": 1.5627,
+        "loss": 0.001,
+        "postprocess": 0.2335
+      },
+      "matrix": [
+        [
+          1183.0,
+          18162.0
+        ],
+        [
+          62.0,
+          0.0
+        ]
+      ]
+    },
+    "pot_v4": {
+      "weights": "eb0cb8294b7da8b56b1ddb6f2d8dd9757faf96f78bfec71c9ff63606c051397a",
+      "val": {
+        "images": 1162,
+        "counts": {
+          "tp": 1111,
+          "fp": 226,
+          "fn": 201
+        },
+        "conf": 0.35,
+        "match_iou": 0.5
+      },
+      "test": {
+        "images": 1232,
+        "counts": {
+          "tp": 950,
+          "fp": 218,
+          "fn": 295
+        },
+        "conf": 0.35,
+        "match_iou": 0.5
+      },
+      "test_ap": {
+        "precision": 0.8341679981923031,
+        "recall": 0.7393788549377658,
+        "map50": 0.8204288023356032,
+        "map50_95": 0.6661760540565279
+      },
+      "speed_ms": {
+        "preprocess": 0.1306,
+        "inference": 1.5749,
+        "loss": 0.0009,
+        "postprocess": 0.2297
+      },
+      "matrix": [
+        [
+          1171.0,
+          15905.0
+        ],
+        [
+          74.0,
+          0.0
+        ]
+      ]
+    }
+  }
+}

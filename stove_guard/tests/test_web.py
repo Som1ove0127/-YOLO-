@@ -831,6 +831,7 @@ def test_model_selection_and_diagnostics(site):
     assert set(sample) <= {"gpu", "cpu", "ram", "used", "total"}
     assert all(isinstance(value, (int, float)) and value >= 0 for value in sample.values())
     assert "全局检测配置" in client.get("/models").text
+    assert "固定阈值与平均精度" in client.get("/models").text
     assert client.post("/models/select", form={}).status == 403
     form = dict(csrf=client.csrf, weights_path="../x.pt", cookware_weights_path="keep", confidence="0.50")
     client.post("/models/select", form=form)
@@ -885,3 +886,16 @@ def test_dark_flame_option_and_input_size(site):
     assert "新增实拍与合成训练对照" in page and "实拍与合成" in page
     client.post("/models/select", form={**form,"lighting":"off"})
     assert not service.load_settings()["low_light"]
+
+
+def test_unavailable_source_records_health_without_worker_exception(site, monkeypatch):
+    service, storage = site["service"], site["storage"]
+    runtime = service._create_runtime(storage.get_camera(1))
+
+    def unavailable(spec):
+        raise OSError("offline")
+
+    monkeypatch.setattr("stove_guard.service.source_from_spec", unavailable)
+    service._worker(runtime)
+    assert runtime.latest["fault_kind"] == "source_unavailable"
+    assert storage.health_logs(camera_id="1")[0]["kind"] == "fault:source_unavailable"

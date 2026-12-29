@@ -114,6 +114,39 @@ def comparison(root):
                     f"{int(model['test']['counts']['tp'])} / 7",
                 ]
             )
+        bench = load("detector_benchmark")["models"]
+        measures = []
+        for key, title in [
+            ("flame_v7", "火焰 V7"),
+            ("flame_v9", "火焰 V9"),
+            ("pot_v2", "锅具 V2"),
+            ("pot_v4", "锅具 V4"),
+        ]:
+            run = bench[key]
+            test = run["test"]
+            measures.append(
+                [
+                    title,
+                    str(int(test["images"])),
+                    f"{float(test['conf']):.2f}",
+                    *[str(int(test["counts"][k])) for k in ("tp", "fp", "fn")],
+                    *[f"{float(run['test_ap'][k]):.3f}" for k in ("map50", "map50_95")],
+                ]
+            )
+        detail = load("flame_detail")
+        detail_rows = []
+        for size, section in [(640, "models"), (832, "832")]:
+            for version in ("v7", "v10"):
+                counts = detail[section][version]["counts"]
+                detail_rows.append(
+                    [
+                        version.upper(),
+                        str(size),
+                        f"{int(counts['blue'][0])} / 5",
+                        f"{int(counts['warm'][0]) + int(counts['extra_warm'][0])} / 14",
+                        f"{int(counts['negative'][0]) + int(counts['extra_negative'][0])} / 15",
+                    ]
+                )
         pots = load("pot_refinement")["models"]
         pot_rows = []
         for label, run in [
@@ -155,6 +188,21 @@ def comparison(root):
                 additions,
             )
             + "<p>每组取 best 权重。新增 5 张实拍，合成组另加 72 张训练图。评估使用 18 张留出的真实照片和旧样本。蓝火帧命中提高，但无火误报增加，俯视仍未改善。保留 V7。</p>",
+        )
+        + H.card(
+            "火焰 · 高分辨率微调",
+            H.table(
+                ["模型", "推理尺寸", "蓝火命中", "明火命中", "无火误框帧"], detail_rows
+            )
+            + "<p>同一组 34 个视频检查点，仅比较单帧模型。V10 在 832 下训练，蓝火表现未超过 V7。</p>",
+        )
+        + H.card(
+            "模型复测 · 固定阈值与平均精度",
+            H.table(
+                ["模型", "图像", "阈值", "正确框", "误框", "漏检", "mAP50", "mAP50–95"],
+                measures,
+            )
+            + "<p>前三项框数按固定阈值、IoU ≥ 0.5 统计。mAP 跨置信度计算。火焰集仅含同一段俯视录像的 7 个目标和 5 张负例，均已用于开发复核，不能代表家庭厨房效果。锅具 V4 误框增加，保留 V2。</p>",
         )
         + H.card(
             "锅具 · 分组测试集",

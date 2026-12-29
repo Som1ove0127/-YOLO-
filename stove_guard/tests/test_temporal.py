@@ -92,3 +92,15 @@ def test_reset_clears_pending_votes():
     temporal.reset()
     observation = temporal.process(_packet(100.1, flame=True, seq=1), now=100.1)
     assert observation.flame is False, "重置后必须重新累积投票"
+
+
+def test_slow_inference_and_fast_replay_keep_three_distinct_samples():
+    for interval, speed in [(2, 1), (2, 2), (1, 1), (.5, 2)]:
+        f = TemporalFilter(config=TemporalConfig(sample_interval=interval))
+        votes = []
+        for i, t in enumerate([0, 0, 1, 2, 6]):
+            packet = _packet(i * interval, True, True, i)
+            packet.meta.update(replay_clock=True, speed=speed, position_seconds=t*interval*speed)
+            obs = f.process(packet, now=packet.ts)
+            votes.append((obs.flame, obs.person))
+        assert votes == [(False, False)] * 3 + [(True, True), (False, False)]

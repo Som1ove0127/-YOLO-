@@ -179,6 +179,7 @@ class MonitorService:
 
     def update_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
         validated = validate_settings(changes)
+        changed = {k for k, v in validated.items() if self._settings.get(k) != v}
         for key, value in validated.items():
             self.storage.set_setting(key, value)
         self._settings = self.load_settings()
@@ -188,7 +189,7 @@ class MonitorService:
                     runtime.machine.thresholds = self._replay_thresholds or self.thresholds()
                 if runtime.detector is not None:
                     runtime.detector.config = self._detector_config(runtime.row)
-        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}.intersection(validated):
+        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}.intersection(changed):
             self.reload_cameras(force=True)
         return self.settings
 
@@ -316,7 +317,7 @@ class MonitorService:
         stove_zone, work_zone = zones_from_camera(row)
         detector = StoveDetector(self._detector_config(row), stove_zone=stove_zone, work_zone=work_zone)
         temporal = TemporalFilter(detector, self._temporal_config(), self._health_config())
-        machine = RiskStateMachine(self._replay_thresholds or self.thresholds())
+        machine = RiskStateMachine(self._replay_thresholds or self.thresholds(), confirm_clear=0.6)
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
@@ -396,10 +397,6 @@ class MonitorService:
             self._degrade(runtime, "source_unavailable", runtime.error)
             return
 
-        fps = max(0.5, float(self._settings["inference_fps"]))
-        preview_fps = max(0.2, float(self._settings["preview_fps"]))
-        frame_interval = 1.0 / fps
-        preview_interval = 1.0 / preview_fps
         last_preview = 0.0
         last_ts = 0.0
         consecutive_failures = 0
@@ -409,6 +406,9 @@ class MonitorService:
                 runtime.stop.wait(.1)
                 continue
             loop_start = time.time()
+            fps = min(float(self._settings["inference_fps"]), float(runtime.row.get("inference_fps") or 30))
+            frame_interval = 1.0 / max(0.5, fps)
+            preview_interval = 1.0 / max(0.2, float(self._settings["preview_fps"]))
             try:
                 packet = source.read()
             except Exception as exc:  # noqa: BLE001 - source died
@@ -435,6 +435,8 @@ class MonitorService:
 
             if source.kind == "file" and self._replay_camera_id == runtime.camera_id and packet.meta:
                 packet.meta["replay_clock"] = True
+                packet.meta["speed"] = getattr(source, "speed", 1.0)
+            packet.meta["sample_interval"] = frame_interval
             observation = runtime.temporal.process(packet, now=packet.ts)
             if runtime.frames == 0 and self._replay_camera_id == runtime.camera_id and hasattr(source, "sync_after_load"):
                 source.sync_after_load()
@@ -447,6 +449,7 @@ class MonitorService:
                 ts=risk_ts,
                 flame=observation.flame,
                 person=observation.person,
+                pot=observation.pot,
                 healthy=observation.valid,
                 fault_kind=observation.fault_kind,
                 fault_detail=observation.fault_detail,
@@ -460,8 +463,9 @@ class MonitorService:
                 time.sleep(0.1)
                 continue
 
-            jpeg = self._encode(packet.frame, observation, runtime)
-            if jpeg and time.time() - last_preview >= preview_interval:
+            preview_due = time.time() - last_preview >= preview_interval
+            jpeg = self._encode(packet.frame, observation, runtime) if preview_due or result.alert_triggered else b""
+            if jpeg and preview_due:
                 runtime.preview.set(jpeg, packet.ts)
                 last_preview = time.time()
             if runtime.stop.is_set() or self._stopped:
@@ -584,10 +588,14 @@ class MonitorService:
             pass
 
     def _on_fault(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
+        if runtime.temporal is not None:
+            runtime.temporal.reset()
         if runtime.machine is not None:
             try:
                 clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0)) + .001 if self._replay_camera_id == runtime.camera_id and str(runtime.row.get("source", "")).startswith(("file:", "fileonce:")) else self.clock()
-                runtime.machine.update(Tick(ts=clock, flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
+                result = runtime.machine.update(Tick(ts=clock, flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
+                if runtime.recorder:
+                    runtime.recorder.apply(result, Observation(clock, False, False, False, fault_kind=kind, fault_detail=detail))
             except Exception:  # noqa: BLE001
                 pass
         runtime.latest = {
@@ -611,7 +619,7 @@ class MonitorService:
             "updated_at": _now_iso(),
             "running": False,
         }
-        self.storage.record_health(runtime.camera_id, _now_iso(), False, "fault", 0.0, detail)
+        self.storage.record_health(runtime.camera_id, "fault:" + kind, detail)
 
     # ---------------------------------------------------------------- detectors
     def _detector_config(self, row: dict[str, Any], *, project_root: Path | None = None) -> DetectorConfig:
@@ -651,7 +659,7 @@ class MonitorService:
         )
 
     def _temporal_config(self) -> TemporalConfig:
-        return TemporalConfig()
+        return TemporalConfig(sample_interval=1.0 / float(self._settings["inference_fps"]))
 
     def _health_config(self) -> HealthConfig:
         return HealthConfig()

@@ -26,6 +26,7 @@ class TemporalConfig:
     person_ratio: float = 0.50
     min_samples: int = 3
     max_frame_age: float = 5.0
+    sample_interval: float = 0.2
 
     def copy(self, **overrides: Any) -> "TemporalConfig":
         data = {
@@ -35,6 +36,7 @@ class TemporalConfig:
             "person_ratio": self.person_ratio,
             "min_samples": self.min_samples,
             "max_frame_age": self.max_frame_age,
+            "sample_interval": self.sample_interval,
         }
         data.update(overrides)
         return TemporalConfig(**data)
@@ -107,7 +109,7 @@ class TemporalFilter:
         self._flame_vote.reset()
         self._person_vote.reset()
 
-    def _confirm_local(self, box: Box | None, ts: float) -> bool:
+    def _confirm_local(self, box: Box | None, ts: float, gap: float = 0.6) -> bool:
         previous, self._pending = self._pending, None
         if box is None:
             return False
@@ -117,7 +119,7 @@ class TemporalFilter:
             ix = max(0, min(old.x2, box.x2) - max(old.x1, box.x1))
             iy = max(0, min(old.y2, box.y2) - max(old.y1, box.y1))
             intersection = ix * iy
-            if 0 < ts - last <= .6 and intersection >= .25 * (old.area + box.area - intersection):
+            if 0 < ts - last <= gap and intersection >= .25 * (old.area + box.area - intersection):
                 count = streak + 1
         self._pending = box, ts, count
         return count >= 3
@@ -236,12 +238,15 @@ class TemporalFilter:
 
         meta = packet.meta or {}
         vote_time = meta.get("position_seconds", now) if meta.get("replay_clock") else now
+        speed = float(meta.get("speed", 1)) if meta.get("replay_clock") else 1
+        interval = float(meta.get("sample_interval", self.config.sample_interval)) * speed
+        gap = max(1.0, interval * 1.25)
         candidate = raw.local_candidate
-        if self._confirm_local(candidate, vote_time):
+        if self._confirm_local(candidate, vote_time, max(0.6, interval * 1.25)):
             raw = replace(raw, flame_present=True, flame_confidence=candidate.confidence, boxes=raw.boxes + (candidate,))
             flame_source = "stove_zoom"
-        flame = self._flame_vote.update(raw.flame_present, vote_time)
-        person = self._person_vote.update(raw.person_present, vote_time)
+        flame = self._flame_vote.update(raw.flame_present, vote_time, sparse_gap=gap)
+        person = self._person_vote.update(raw.person_present, vote_time, sparse_gap=gap)
         return Observation(
             ts=now,
             valid=True,

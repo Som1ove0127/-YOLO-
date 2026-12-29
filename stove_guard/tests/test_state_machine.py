@@ -183,3 +183,36 @@ def test_reset_returns_to_init():
     machine.reset()
     assert machine.state is RiskState.INIT
     assert machine.snapshot()["level"] == "none"
+
+
+@pytest.mark.parametrize("gap", [_attended, _no_flame])
+def test_short_interruption_freezes_without_reopening(gap):
+    m = RiskStateMachine(_thresholds(), confirm_clear=0.6)
+    m.update(_away(0))
+    assert m.update(_away(4)).alert_triggered
+    hold = m.update(gap(4.2))
+    assert hold.clearance_pending and hold.alert_active and not hold.alert_cleared
+    resumed = m.update(_away(4.6))
+    assert resumed.elapsed_seconds == 4 and not resumed.alert_triggered
+    assert m.update(_away(6.7)).level_up
+    m.update(gap(7))
+    assert m.update(gap(7.7)).alert_cleared
+    assert not m.update(gap(8)).alert_cleared
+
+
+def test_fault_resets_clear_confirmation():
+    m = RiskStateMachine(_thresholds(), confirm_clear=0.6)
+    m.update(_away(0))
+    m.update(_away(4))
+    m.update(_no_flame(4.2))
+    m.update(Tick(5, False, False, healthy=False))
+    assert m.update(_no_flame(20)).clearance_pending
+    assert m.update(_away(20.2)).elapsed_seconds == 4
+
+
+@pytest.mark.parametrize(("pot", "message"), [(True,"检测到锅具"), (False,"疑似空灶"), (None,"锅具状态未知")])
+def test_pot_is_context_not_a_veto(pot, message):
+    m = RiskStateMachine(_thresholds())
+    m.update(_away(0))
+    alert = m.update(Tick(3, True, False, pot=pot))
+    assert alert.alert_triggered and message in alert.reason

@@ -142,3 +142,15 @@ def test_fault_before_any_event_does_not_open_one(env):
     assert effects["action"] == "fault"
     assert storage.list_events() == []
     assert payloads == []
+
+
+def test_pending_clearance_suppresses_repeats_and_faults_recur(env):
+    storage, recorder, payloads, _ = env
+    opened = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation(), now=1000)
+    pending = RiskResult(RiskState.RISK_ALERT, alert_active=True, clearance_pending=True, level=WarningLevel.NOTICE)
+    fault = RiskResult(RiskState.FAULT, fault_kind="no_frame")
+    for result in [fault, fault, pending, fault]:
+        recorder.apply(result, _observation(), now=1400)
+    actions = storage.event_actions(opened["event_id"])
+    assert sum(a["action"] == "fault" for a in actions) == 2
+    assert len(payloads) == 1

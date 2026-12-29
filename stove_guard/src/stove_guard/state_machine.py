@@ -90,6 +90,7 @@ class Tick:
     fault_kind: str = ""
     fault_detail: str = ""
     flame_confidence: float | None = None
+    pot: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -100,6 +101,7 @@ class RiskResult:
     alert_active: bool = False
     alert_triggered: bool = False
     alert_cleared: bool = False
+    clearance_pending: bool = False
     level_up: bool = False
     reason: str = ""
     fault_kind: str = ""
@@ -128,6 +130,7 @@ class RiskResult:
             "alert_active": self.alert_active,
             "alert_triggered": self.alert_triggered,
             "alert_cleared": self.alert_cleared,
+            "clearance_pending": self.clearance_pending,
             "level_up": self.level_up,
             "reason": self.reason,
             "fault_kind": self.fault_kind,
@@ -175,7 +178,11 @@ class Thresholds:
 class RiskStateMachine:
     """Pure five-state machine; call :meth:`update` once per processed frame."""
 
-    def __init__(self, thresholds: Thresholds | None = None) -> None:
+    def __init__(self, thresholds: Thresholds | None = None, *, confirm_clear: float = 0.0) -> None:
+        if not math.isfinite(confirm_clear) or confirm_clear < 0:
+            raise ValueError("解除确认时长无效")
+        self.confirm_clear = confirm_clear
+        self._clear_since: float | None = None
         self.thresholds = thresholds or Thresholds()
         self.state = RiskState.INIT
         self._state_since: float | None = None
@@ -195,6 +202,7 @@ class RiskStateMachine:
             self._state_since = ts
 
     def _reset_episode(self) -> None:
+        self._clear_since = None
         self._away_since = None
         self._elapsed = 0.0
 
@@ -207,7 +215,7 @@ class RiskStateMachine:
         return was_latched
 
     def reset(self) -> None:
-        self.__init__(thresholds=self.thresholds)
+        self.__init__(thresholds=self.thresholds, confirm_clear=self.confirm_clear)
 
     def snapshot(self) -> dict[str, object]:
         return {
@@ -231,6 +239,7 @@ class RiskStateMachine:
         self._last_ts = ts
 
         if not tick.healthy:
+            self._clear_since = None
             return self._update_fault(tick)
 
         if self.state is RiskState.FAULT:
@@ -256,6 +265,24 @@ class RiskStateMachine:
             self._fault_started = None
             self._healthy_since = None
             self._fault_kind = ""
+
+        if self._away_since is not None and self.confirm_clear:
+            if not tick.flame or tick.person:
+                if self._clear_since is None:
+                    self._clear_since = ts
+                if ts - self._clear_since < self.confirm_clear:
+                    self._enter(RiskState.RISK_ALERT if self._alert_latched else RiskState.AWAY_TIMER, ts)
+                    return RiskResult(
+                        state=self.state, elapsed_seconds=round(self._elapsed, 2),
+                        level=self._level, alert_active=self._alert_latched,
+                        clearance_pending=True, state_since=self._state_since,
+                        away_since=self._away_since, flame_present=tick.flame,
+                        person_present=tick.person, flame_confidence=tick.flame_confidence,
+                        reason="人员返回确认中，计时暂停" if tick.person else "火焰暂未检出，计时暂停并复核",
+                    )
+            elif self._clear_since is not None:
+                self._away_since = ts - self._elapsed
+                self._clear_since = None
 
         if not tick.flame:
             cleared = self._break_episode(ts)
@@ -287,6 +314,7 @@ class RiskStateMachine:
                 flame_confidence=tick.flame_confidence,
             )
 
+        context = {True: "检测到锅具", False: "未检出锅具，疑似空灶用火", None: "锅具状态未知"}[tick.pot]
         if self._away_since is None:
             self._away_since = ts
         self._elapsed = max(0.0, ts - self._away_since)
@@ -315,7 +343,7 @@ class RiskStateMachine:
             alert_active=self._alert_latched,
             alert_triggered=triggered,
             level_up=level_up,
-            reason=f"灶眼有火且作业区无人（已持续 {self._elapsed:.1f}s）",
+            reason=f"灶眼有火且作业区无人（已持续 {self._elapsed:.1f}s）· {context}",
             flame_present=True,
             person_present=False,
             state_since=self._state_since,

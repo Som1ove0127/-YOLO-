@@ -1040,7 +1040,7 @@ def build_router(site: Site) -> Router:
   </div>
   {H.field("视频源", "source", "0", hint="0 = 本机摄像头；synthetic = 合成演示；file:...；http://...", required=True)}
   <div class="grid grid-3">
-  {H.field("推理帧率", "inference_fps", "5", kind="number", step="0.5", minimum="0.5", maximum="30")}
+  {H.field("设备推理帧率上限（同时受全局限制）", "inference_fps", "5", kind="number", step="0.5", minimum="0.5", maximum="30")}
   {H.field("分辨率宽", "width", "1280", kind="number")}
   {H.field("分辨率高", "height", "720", kind="number")}
   </div>

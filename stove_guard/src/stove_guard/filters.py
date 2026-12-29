@@ -35,11 +35,16 @@ class VoteWindow:
         self._samples.clear()
         self._last_ts = None
 
-    def update(self, hit: bool, ts: float) -> bool:
+    def update(self, hit: bool, ts: float, *, sparse_gap: float = 0.0) -> bool:
         if not math.isfinite(ts):
             raise ValueError("时间戳必须是有限数字")
         if self._last_ts is not None and ts < self._last_ts:
             raise ValueError("时间戳必须单调不减")
+        if sparse_gap and self._last_ts is not None:
+            if ts - self._last_ts > sparse_gap:
+                self.reset()
+            elif ts == self._last_ts:
+                self._samples.pop()
         self._last_ts = ts
         if self.window_seconds == 0:
             self._samples.clear()
@@ -47,7 +52,9 @@ class VoteWindow:
             return bool(hit)
         self._samples.append((ts, bool(hit)))
         cutoff = ts - self.window_seconds
-        while self._samples and self._samples[0][0] < cutoff:
+        # At low FPS keep the most recent quorum only while samples are contiguous.
+        minimum = self.min_samples if sparse_gap else 0
+        while len(self._samples) > minimum and self._samples[0][0] < cutoff:
             self._samples.popleft()
         if len(self._samples) < self.min_samples:
             return False
