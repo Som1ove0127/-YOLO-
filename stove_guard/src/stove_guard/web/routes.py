@@ -1143,6 +1143,16 @@ def build_router(site: Site) -> Router:
         )
         targets = site.storage.list_targets()
         target_rows = []
+        names = {t["id"]: t["name"] for t in targets}
+        statuses = {"sent": "通道已接受", "failed": "失败", "skipped": "已跳过"}
+        test_rows = [
+            [H.fmt_time(row["created_at"]), H.esc(names.get(row["target_id"], "已删除")),
+             H.esc(row["channel"]), H.esc(statuses.get(row["status"], "未知")),
+             H.esc(row["error"] or "—")]
+            for row in site.storage.query(
+                "SELECT * FROM notification_deliveries WHERE event_id < 0 ORDER BY id DESC LIMIT 10"
+            )
+        ]
         for target in targets:
             target_rows.append(
                 [
@@ -1191,7 +1201,8 @@ def build_router(site: Site) -> Router:
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
   <button class="btn btn-warn" type="submit">发送一条测试通知（轻提示）</button>
 </form>
-<p class="muted small">测试消息不会写入事件表；结果请查看通知投递记录。语音喊话需事件离人时长达到 60 秒。</p>''')}
+<p class="muted small">测试仅发给已启用且接收轻提示的对象，不写入预警事件。通道接受不代表收件人已读。若仍在等待，请稍后刷新本页。</p>''')}
+{H.card("最近测试结果", H.table(["时间", "对象", "通道", "投递状态", "原因"], test_rows) if test_rows else '<p class="muted">暂无测试记录</p>')}
 {H.card("数据维护", f'''
 <form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将按保留天数删除过期事件与截图，确定继续？">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
@@ -1280,7 +1291,7 @@ def build_router(site: Site) -> Router:
 
     def settings_test(req: Request) -> Response:
         payload = AlertPayload(
-            event_id=-int(time.time()),
+            event_id=-time.time_ns(),
             camera_id="test",
             camera_name="测试通知",
             level="notice",
@@ -1290,8 +1301,17 @@ def build_router(site: Site) -> Router:
             triggered_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         )
         count = site.notifier.dispatch(payload)
+        if not count:
+            failed = site.storage.deliveries(event_id=payload.event_id)
+            message = "测试通知未入队，请查看失败记录" if failed else "没有启用且接收轻提示的通知对象"
+            return Response.redirect("/settings?err=" + quote(message))
         site.notifier.flush(timeout=3.0)
-        return Response.redirect("/settings?flash=" + quote(f"已发送测试通知给 {count} 个对象"))
+        rows = site.storage.deliveries(event_id=payload.event_id, limit=count)
+        sent, failed, skipped = (sum(row["status"] == status for row in rows)
+                                 for status in ("sent", "failed", "skipped"))
+        message = f"通知测试 · 通道接受 {sent}，失败 {failed}，跳过 {skipped}，等待 {count-len(rows)}"
+        key = "err" if failed or skipped else "flash"
+        return Response.redirect(f"/settings?{key}=" + quote(message))
 
     def settings_cleanup(req: Request) -> Response:
         result = site.service.cleanup()

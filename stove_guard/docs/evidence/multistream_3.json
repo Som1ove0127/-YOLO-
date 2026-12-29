@@ -1,0 +1,314 @@
+{
+  "scope": "Concurrent files, 5 Hz target, no physical cameras. RSS is process-wide, GPU is framework allocation.",
+  "inputs": [
+    "ccbda7a04d0a6663c45bd1c60273031b9cda77aec66e02af9026a63b5871350d",
+    "f19da5ab32bc4c03d8802dca53663db4fcc0500943e25ed565b58d035267912b"
+  ],
+  "samples": [
+    {
+      "s": 5.0,
+      "frames": [
+        22,
+        22
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1585,
+      "cpu_cores": 5.21,
+      "gpu_mb": 125
+    },
+    {
+      "s": 10.0,
+      "frames": [
+        47,
+        47
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1590,
+      "cpu_cores": 0.57,
+      "gpu_mb": 125
+    },
+    {
+      "s": 15.0,
+      "frames": [
+        71,
+        71
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1596,
+      "cpu_cores": 0.61,
+      "gpu_mb": 126
+    },
+    {
+      "s": 20.0,
+      "frames": [
+        96,
+        96
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1594,
+      "cpu_cores": 0.7,
+      "gpu_mb": 125
+    },
+    {
+      "s": 25.0,
+      "frames": [
+        120,
+        120
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1596,
+      "cpu_cores": 0.62,
+      "gpu_mb": 125
+    },
+    {
+      "s": 30.0,
+      "frames": [
+        144,
+        144
+      ],
+      "state": [
+        "monitoring",
+        "away_timer"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1577,
+      "cpu_cores": 0.65,
+      "gpu_mb": 125
+    },
+    {
+      "s": 35.0,
+      "frames": [
+        168,
+        168
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1487,
+      "cpu_cores": 0.81,
+      "gpu_mb": 144
+    },
+    {
+      "s": 40.01,
+      "frames": [
+        193,
+        193
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1451,
+      "cpu_cores": 0.81,
+      "gpu_mb": 125
+    },
+    {
+      "s": 45.01,
+      "frames": [
+        217,
+        217
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1444,
+      "cpu_cores": 0.61,
+      "gpu_mb": 134
+    },
+    {
+      "s": 50.01,
+      "frames": [
+        242,
+        242
+      ],
+      "state": [
+        "monitoring",
+        "away_timer"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1364,
+      "cpu_cores": 0.52,
+      "gpu_mb": 125
+    },
+    {
+      "s": 55.01,
+      "frames": [
+        266,
+        266
+      ],
+      "state": [
+        "monitoring",
+        "away_timer"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1321,
+      "cpu_cores": 0.62,
+      "gpu_mb": 133
+    },
+    {
+      "s": 60.01,
+      "frames": [
+        291,
+        290
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1260,
+      "cpu_cores": 0.56,
+      "gpu_mb": 137
+    }
+  ],
+  "cycle": 3,
+  "backends": [
+    [
+      "custom",
+      true,
+      true
+    ],
+    [
+      "custom",
+      true,
+      true
+    ]
+  ],
+  "peak_gpu_mb": 194,
+  "health": [
+    "monitoring",
+    "monitoring",
+    "away_timer",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "away_timer",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "away_timer",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring"
+  ],
+  "stopped": true
+}

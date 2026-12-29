@@ -1,0 +1,123 @@
+{
+  "scope": "Concurrent files, 5 Hz target, no physical cameras. RSS is process-wide, GPU is framework allocation.",
+  "inputs": [
+    "ccbda7a04d0a6663c45bd1c60273031b9cda77aec66e02af9026a63b5871350d",
+    "f19da5ab32bc4c03d8802dca53663db4fcc0500943e25ed565b58d035267912b"
+  ],
+  "samples": [
+    {
+      "s": 5.0,
+      "frames": [
+        17,
+        17
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1464,
+      "cpu_cores": 5.78,
+      "gpu_mb": 124
+    },
+    {
+      "s": 10.0,
+      "frames": [
+        42,
+        42
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1468,
+      "cpu_cores": 0.46,
+      "gpu_mb": 124
+    },
+    {
+      "s": 15.0,
+      "frames": [
+        66,
+        66
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1474,
+      "cpu_cores": 0.47,
+      "gpu_mb": 131
+    },
+    {
+      "s": 20.0,
+      "frames": [
+        91,
+        91
+      ],
+      "state": [
+        "monitoring",
+        "monitoring"
+      ],
+      "fault": [
+        "",
+        ""
+      ],
+      "running": [
+        true,
+        true
+      ],
+      "rss_mb": 1473,
+      "cpu_cores": 0.59,
+      "gpu_mb": 124
+    }
+  ],
+  "cycle": 1,
+  "backends": [
+    [
+      "custom",
+      true,
+      true
+    ],
+    [
+      "custom",
+      true,
+      true
+    ]
+  ],
+  "peak_gpu_mb": 153,
+  "health": [
+    "monitoring",
+    "monitoring",
+    "monitoring",
+    "monitoring"
+  ],
+  "after_pause": {
+    "allocated_bytes": 67108864,
+    "reserved_bytes": 67108864,
+    "rss_mb": 1267
+  },
+  "stopped": true
+}

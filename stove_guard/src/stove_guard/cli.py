@@ -167,8 +167,8 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     print("  监测开关: 默认待机，请登录后进入“监测开关”点击开始；--autostart 可显式自动启动")
     if demo:
         print("  演示模式: 开始监测后模拟画面循环播放，阈值已压缩为 8/16/24 秒")
-        if not args.no_open:
-            threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    if (demo and not args.no_open) or (not demo and getattr(args, "open", False)):
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print("  按 Ctrl+C 退出")
     stop = threading.Event()
 
@@ -416,6 +416,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8080)
     serve.add_argument("--autostart", action="store_true", help="启动控制台时同时开始监测（默认待机）")
     serve.add_argument("--seconds", type=float, default=0, help="运行指定秒数后自动退出（0 表示一直运行）")
+    serve.add_argument("--open", action="store_true", help="启动后打开浏览器")
     serve.set_defaults(func=cmd_serve)
 
     demo = sub.add_parser("demo", help="模拟画面演示（自动建摄像头并压缩阈值）")

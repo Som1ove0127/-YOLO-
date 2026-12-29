@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 import math
+import gc
+import sys
 import threading
 import time
 from typing import Any, Iterable
@@ -240,6 +242,14 @@ class MonitorService:
                 runtime.latest["playback_paused"] = source.paused
                 runtime.latest["source_meta"] = {"source": "file", **source.status()}
 
+    @staticmethod
+    def _release_idle_memory() -> None:
+        # Do not import or initialise CUDA in a CPU-only or idle console.
+        torch = sys.modules.get("torch")
+        if torch is not None and torch.cuda.is_initialized():
+            gc.collect()
+            torch.cuda.empty_cache()
+
     def pause(self, user: str = "") -> None:
         """Release camera workers while keeping the web console available."""
         with self._lifecycle_lock:
@@ -266,8 +276,11 @@ class MonitorService:
             # Image detection remains an explicit on-demand operation.
             if self._image_lock.acquire(blocking=False):
                 try:
+                    had_image = self._image_detector is not None
                     self._image_detector = None
                     self._image_config = None
+                    if runtimes or had_image:
+                        self._release_idle_memory()
                 finally:
                     self._image_lock.release()
 
@@ -505,6 +518,11 @@ class MonitorService:
                 runtime.source.close()
             finally:
                 runtime.source = None
+        # EOF keeps the last image and summary in the console, not the networks.
+        runtime.temporal = None
+        runtime.detector = None
+        if runtime.latest.get("playback_ended") and self._replay_camera_id == runtime.camera_id:
+            self._release_idle_memory()
 
     def _finish_video(self, runtime: CameraRuntime, source: FrameSource) -> None:
         """EOF stops observation and never claims that a stove became safe."""
@@ -709,6 +727,7 @@ class MonitorService:
             runtimes = list(self._runtimes.values())
         cameras = []
         for runtime in runtimes:
+            detector = runtime.detector
             cameras.append(
                 {
                     **runtime.latest,
@@ -721,7 +740,7 @@ class MonitorService:
                     "source": runtime.row.get("source"),
                     "kitchen": runtime.row.get("kitchen"),
                     "location": runtime.row.get("location"),
-                    "detector": runtime.detector.status() if runtime.detector else {},
+                    "detector": detector.status() if detector else {},
                 }
             )
         monitor_state = "running" if not self._stopped else "stopping" if self._pausing or any(r.is_running() for r in runtimes) else "stopped"

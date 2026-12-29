@@ -14,7 +14,7 @@ import pytest
 from stove_guard.evaluator import EpisodeRecorder
 from stove_guard.notifier import AlertPayload, Notifier, suppression_reason
 from stove_guard import notifier as audio
-from stove_guard.state_machine import RiskResult, RiskState, WarningLevel
+from stove_guard.state_machine import RiskResult, RiskState, RiskStateMachine, Tick, WarningLevel
 from stove_guard.storage import Storage, StorageError, _SCHEMA, iso, utc_now
 from stove_guard.temporal import Observation
 
@@ -244,12 +244,30 @@ def test_local_webhook_and_smtp_end_to_end(db, monkeypatch):
     notifier = Notifier(db, sound=False)
     try:
         event_id = opened(db)
-        assert notifier.dispatch(payload(event_id)) == 2
+        original = payload(event_id)
+        assert notifier.dispatch(original) == 2
         assert notifier.flush()
         assert received_http[0]["payload"]["event_id"] == event_id
         assert b"receiver@example.test" in received_mail[0]
+        from email import policy
+        from email.parser import BytesParser
+
+        message = BytesParser(policy=policy.default).parsebytes(received_mail[0])
+        assert message["Subject"] == payload(event_id).title
+        assert f"事件编号：#{event_id}" in message.get_content()
+        assert received_http[0]["text"]["content"] == original.text()
         assert len(db.deliveries(event_id=event_id)) == 2
         assert all(row["status"] == "sent" for row in db.deliveries(event_id=event_id))
+        recorder = EpisodeRecorder(db, "1", "联调厨房", on_alert=notifier.dispatch)
+        machine = RiskStateMachine()
+        for ts in (0, 60, 120, 240):
+            state = machine.update(Tick(ts, True, False))
+            recorder.apply(state, Observation(ts, True, True, False))
+            assert notifier.flush()
+        assert [row["payload"]["level"] for row in received_http[1:]] == ["notice", "warning", "emergency"]
+        assert len(received_mail) == 4
+        assert len(db.deliveries(event_id=recorder.event_id)) == 6
+        assert all(row["status"] == "sent" for row in db.deliveries(event_id=recorder.event_id))
     finally:
         notifier.close()
         for server in (http, smtp):
@@ -264,5 +282,25 @@ def test_smtp_plaintext_rejected_for_external_host(db, monkeypatch):
     try:
         ok, detail = notifier._send_email({"contact": "user@example.test"}, payload(1))
         assert not ok and "回环" in detail
+    finally:
+        notifier.close()
+
+
+@pytest.mark.parametrize("change", ["disabled", "deleted", "modified"])
+def test_queued_target_revalidated_before_delivery(db, change):
+    tid = db.add_target(name="target", channel="local")
+    stale = db.list_targets()[0]
+    sender = Mock(return_value=(True, "ok"))
+    notifier = Notifier(db, senders={"local": sender})
+    try:
+        if change == "disabled":
+            db.update_target(tid, enabled=False)
+        elif change == "deleted":
+            db.delete_target(tid)
+        else:
+            db.update_target(tid, min_level="emergency")
+        notifier._deliver(payload(opened(db)), stale)
+        assert not sender.called
+        assert db.last_delivery(tid)["status"] == "skipped"
     finally:
         notifier.close()

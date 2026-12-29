@@ -261,6 +261,10 @@ class Notifier:
         targets = self.select_targets(payload)
         fresh = []
         for target in targets:
+            if payload.event_id < 0:
+                # Manual tests have unique IDs and never repeat as an episode.
+                fresh.append(target)
+                continue
             key = (payload.event_id, payload.level, int(target["id"]), payload.repeat)
             with self._lock:
                 if key in self._sent_keys:
@@ -287,6 +291,15 @@ class Notifier:
     def _deliver(self, payload: AlertPayload, target: dict[str, Any]) -> None:
         channel = str(target.get("channel") or "")
         reason = suppression_reason(self.storage.get_event(payload.event_id), self.clock())
+        if not reason:
+            current = self.storage.query_one(
+                "SELECT enabled, channel, contact, min_level FROM notification_targets WHERE id=?",
+                (int(target["id"]),),
+            )
+            if not current or not current["enabled"]:
+                reason = "通知对象已停用或删除"
+            elif any(current[k] != target.get(k) for k in ("channel", "contact", "min_level")):
+                reason = "通知对象已修改，跳过旧配置"
         if reason:
             self.storage.record_delivery(event_id=payload.event_id, target_id=int(target["id"]),
                                          channel=channel, level=payload.level, status="skipped", error=reason)

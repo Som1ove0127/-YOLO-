@@ -1,0 +1,121 @@
+[
+  {
+    "id": "02045_00",
+    "sha256": "a3cf7868d822384188a5f29ec95e420a4b111360c08a399cebdde11759b7c978",
+    "labels": "e02f466ab26403bf238fa27896f910d2a786402faa483a8e82ec9dec159ffdf2",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        14,
+        14
+      ]
+    ]
+  },
+  {
+    "id": "02046_00",
+    "sha256": "40c24cb15af711d5f6e5f0286d4c0465d0e908fbf9054323b346cb92da85ca5b",
+    "labels": "7825c31189c4107169687c79a2a2b9e357f2986a52902911b71193db455934ff",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        22,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "02047_00",
+    "sha256": "502e4118b253cbeb3d76f9f6cf3105862afe5035015f7cbf85d2be91635d7d40",
+    "labels": "7bd5e52a121dcf4725e8efabc116d02518c81e7006db8025245954a048fd48e8",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        28,
+        12
+      ]
+    ]
+  },
+  {
+    "id": "02048_00",
+    "sha256": "49ee7da812d568e8282820d99d7f329ee828b67609c5505c8be849d53a0b4988",
+    "labels": "9781b227a87fb62c4a2f0f443dbcb81c980072908b92d8dde77a0328742318e4",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        35,
+        16
+      ]
+    ]
+  },
+  {
+    "id": "02049_00",
+    "sha256": "30617869879a9e9c5b090758aa9094cfa1e7373dcd425aa61e18d156c4d31455",
+    "labels": "f190da64c4565d0075160ff1c3d8c1dc0794a68e69a6d0091706e9e58bd572ed",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        30,
+        14
+      ]
+    ]
+  },
+  {
+    "id": "02050_00",
+    "sha256": "136c626589c2af10462970c0c3321352df98b5c6e4e3d18a862799e93676f44b",
+    "labels": "9407d62a9352c551da71038b386c8c952b6fe2f99d93b4b03525f58c6f36d13e",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        40,
+        14
+      ]
+    ]
+  },
+  {
+    "id": "02051_00",
+    "sha256": "3e79b8851c1af4eeb77239f7b34e3cc6959fd3685f25e81ef29e91aad57a0fb6",
+    "labels": "9df0f65716bc6804f8a6ac483f6618033fdfae6ae662c5e5c08c9d19c7962f14",
+    "group": "recording-day:20231009",
+    "boxes": [
+      [
+        42,
+        15
+      ]
+    ]
+  },
+  {
+    "id": "02052_00",
+    "sha256": "87e275cf74e02f825b6fe7a228fdd26477f90da9577dbae0ba1e1db6002ea355",
+    "labels": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "group": "reviewed-negative:13",
+    "boxes": []
+  },
+  {
+    "id": "02053_00",
+    "sha256": "6b3c3448aceaeb1fd3b47536ab21176078eef1ae7a8110f5fb9dc8b532dabb10",
+    "labels": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "group": "reviewed-negative:14",
+    "boxes": []
+  },
+  {
+    "id": "02054_00",
+    "sha256": "b5f822626a50b38eb435885deba8f2d20c35dd5f68c0bb86b7765e2030dcde95",
+    "labels": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "group": "reviewed-negative:15",
+    "boxes": []
+  },
+  {
+    "id": "02055_00",
+    "sha256": "656524e930b54cda77927c6ba6031f23c46e9f3db8315f3015c4bed54bdadcfe",
+    "labels": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "group": "reviewed-negative:18",
+    "boxes": []
+  },
+  {
+    "id": "02056_00",
+    "sha256": "a72c4bd0ef6cc4170da69e540048eb094bc8557adbfe3ac9c3c698345f9d987c",
+    "labels": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "group": "reviewed-negative:2",
+    "boxes": []
+  }
+]

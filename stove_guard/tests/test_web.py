@@ -349,6 +349,7 @@ def test_selected_replay_eof_releases_source_and_allows_restart(site, monkeypatc
     runtime.thread.join(timeout=3)
     assert not runtime.is_running()
     assert source.closed and runtime.source is None
+    assert runtime.temporal is None and runtime.detector is None
     assert runtime.latest["playback_ended"]
     assert service.status()["monitor"]["state"] == "stopped"
     monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
@@ -899,3 +900,23 @@ def test_unavailable_source_records_health_without_worker_exception(site, monkey
     service._worker(runtime)
     assert runtime.latest["fault_kind"] == "source_unavailable"
     assert storage.health_logs(camera_id="1")[0]["kind"] == "fault:source_unavailable"
+
+
+def test_manual_delivery_reports_actual_outcome(site, monkeypatch):
+    client, db = site["client"], site["storage"]
+    client.login("admin", "Admin12345")
+    def send():
+        response = client.post("/settings/test", form={"csrf": client.csrf})
+        assert response.status == 303
+        return urllib.parse.unquote(response.headers["location"])
+
+    assert "没有启用" in send()
+    db.add_target(name="静音设备", channel="local")
+    assert "失败 1" in send()
+    monkeypatch.setitem(site["service"].notifier._senders, "email", lambda *_: (True, "accepted"))
+    db.add_target(name="测试邮箱", channel="email", contact="receiver@example.test")
+    assert "通道接受 1，失败 1" in send()
+    page = client.get("/settings").text
+    assert "最近测试结果" in page and "本地声音已关闭" in page
+    assert not db.list_events()
+    assert len({row["event_id"] for row in db.deliveries()}) == 2
