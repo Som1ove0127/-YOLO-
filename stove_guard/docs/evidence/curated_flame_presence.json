@@ -1,0 +1,79 @@
+{
+  "model": "old baseline in defense_demo_results.json",
+  "selection": "Purposeful samples selected after baseline diagnostics. Not an unbiased or blind metric set.",
+  "interpretation": "four visibly lit blue-flame failures and five reviewed no-visible-flame examples. Never report a population accuracy from this sample.",
+  "samples": [
+    {
+      "name": "01_blue_flame_0",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183426_jpg.rf.67954b98c4b270a5973e3f84c98aac3c.jpg",
+      "input_sha256": "f91ae2e4297a817348926765d9edd56a0eefdda2123ff3f15c4a0914d8a90991",
+      "expected": true,
+      "actual": false,
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。 画面中没有锅具，现有锅具模型还把裸露燃烧器误报为锅具。"
+    },
+    {
+      "name": "02_blue_flame_19",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183757_jpg.rf.bf79238bd8b1338ecd9ad3fc68486c3f.jpg",
+      "input_sha256": "86f29ed3885706abedd62d3ca13b50088ab80d35b677a076613faa0a249aa1de",
+      "expected": true,
+      "actual": false,
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。"
+    },
+    {
+      "name": "03_blue_flame_41",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h53m15s598_png.rf.92d4362e0a0eaca3cad2daeaecc71c01.jpg",
+      "input_sha256": "e45b1637c1759b694a7d182174e6f1b0d7633d8c089dfa4065d90319d01ee894",
+      "expected": true,
+      "actual": false,
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。"
+    },
+    {
+      "name": "04_blue_flame_58",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/test/images/20231009_085747_jpg.rf.199e74523cc40fc9f0253a86b6461ba7.jpg",
+      "input_sha256": "f5bce5aabd73a8aec92495f23defc833d4c32c54bf68ea6442a149d0d53f1102",
+      "expected": true,
+      "actual": false,
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。"
+    },
+    {
+      "name": "05_negative_13",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/-www-bing-com-51954-_jpg.rf.542d9f4099b2c2d7dbe80aa8885a50a6.jpg",
+      "input_sha256": "cabdf8330b706d5b48de1e8ff5e24faecfca8bb499ace1553fb688e7410fad79",
+      "expected": false,
+      "actual": false,
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。"
+    },
+    {
+      "name": "06_negative_14",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230721_153546_jpg.rf.60253ee1e1370ac60fdb273031e5a16e.jpg",
+      "input_sha256": "341bcd28b9f695d6017f9534ddd3151807c203b9afdbdd6fe1875aef0d017616",
+      "expected": false,
+      "actual": false,
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。"
+    },
+    {
+      "name": "07_negative_15",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/dscn1388_MILK0097_jpg.rf.cb3f5a2e42aa72bde489a86ab6ef540d.jpg",
+      "input_sha256": "96aadffe3ccdc333a17b0be68b184288ec5b479539228f381ac56c0fa1999254",
+      "expected": false,
+      "actual": false,
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。"
+    },
+    {
+      "name": "08_negative_18",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/kitchen35_MILK0025_jpg.rf.e32c16c28ff8e85a988e601591535c01.jpg",
+      "input_sha256": "eedb353aadc29136d94f7b6beace5ecc7b1f593eee39af583fae162e6d049132",
+      "expected": false,
+      "actual": false,
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。"
+    },
+    {
+      "name": "09_negative_2",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/Piring-66-_jpg.rf.91bbbc9cb7833eb6ca6936df25a16c22.jpg",
+      "input_sha256": "6d01351c8f2edc3643f32221dfa55a55d09848f9d0c347211d2200c064f75785",
+      "expected": false,
+      "actual": false,
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。 源标签将瓷盘标为 fire，人工复核为标签问题。"
+    }
+  ]
+}

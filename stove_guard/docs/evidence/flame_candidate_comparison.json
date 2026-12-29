@@ -1,0 +1,307 @@
+{
+  "settings": {
+    "confidence": 0.45,
+    "nms_iou": 0.7,
+    "match_iou": 0.5,
+    "imgsz": 640
+  },
+  "interpretation": "Same reviewed 12-image development diagnostic, with 7 correlated positive images from one recording plus 5 negatives. Not blind, not mAP, not actual kitchen false-alarm rate.",
+  "models": {
+    "baseline": {
+      "weights": "models\\runs\\gc_kitchen_v6_baseline_10ep_noamp\\weights\\best.pt",
+      "weights_sha256": "991ebf23281a58060d6363aa85fbaebb2e52db5603e5e7e408a5b294503887dc",
+      "objects": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 7
+      },
+      "images": 12,
+      "results": [
+        {
+          "image": "02045_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085332_jpg.rf.b362d9935c9c28bd21b3b4b566c238cd.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02046_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085537_jpg.rf.d9ad592dfa9751908a954be7ef687720.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02047_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085549_jpg.rf.26ab1cdfe5ce4091cd925d466059f824.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02048_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085752_jpg.rf.46f3537ee0457b2dd44d3b19f70f2473.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02049_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085531_jpg.rf.bda7634009322dc2289cd08f60e2a6ce.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02050_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085634_jpg.rf.f5719ed1f97ee357619b49e172fd3ccf.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02051_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085747_jpg.rf.199e74523cc40fc9f0253a86b6461ba7.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02052_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\-www-bing-com-51954-_jpg.rf.542d9f4099b2c2d7dbe80aa8885a50a6.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02053_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20230721_153546_jpg.rf.60253ee1e1370ac60fdb273031e5a16e.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02054_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\dscn1388_MILK0097_jpg.rf.cb3f5a2e42aa72bde489a86ab6ef540d.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02055_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\kitchen35_MILK0025_jpg.rf.e32c16c28ff8e85a988e601591535c01.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02056_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\Piring-66-_jpg.rf.91bbbc9cb7833eb6ca6936df25a16c22.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        }
+      ],
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "candidate": {
+      "weights": "models\\runs\\flame_candidate_v3_reviewed_10ep_noamp\\weights\\last.pt",
+      "weights_sha256": "7487a300bbb8f27ab4fc7ec398840ae361c9d1ca920fb00c3d2d2559b015bcfc",
+      "objects": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 7
+      },
+      "images": 12,
+      "results": [
+        {
+          "image": "02045_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085332_jpg.rf.b362d9935c9c28bd21b3b4b566c238cd.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02046_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085537_jpg.rf.d9ad592dfa9751908a954be7ef687720.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02047_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085549_jpg.rf.26ab1cdfe5ce4091cd925d466059f824.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02048_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20231009_085752_jpg.rf.46f3537ee0457b2dd44d3b19f70f2473.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02049_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085531_jpg.rf.bda7634009322dc2289cd08f60e2a6ce.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02050_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085634_jpg.rf.f5719ed1f97ee357619b49e172fd3ccf.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02051_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\test\\images\\20231009_085747_jpg.rf.199e74523cc40fc9f0253a86b6461ba7.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 1,
+          "matched_target_indices": [],
+          "missed_target_indices": [
+            0
+          ]
+        },
+        {
+          "image": "02052_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\-www-bing-com-51954-_jpg.rf.542d9f4099b2c2d7dbe80aa8885a50a6.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02053_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\20230721_153546_jpg.rf.60253ee1e1370ac60fdb273031e5a16e.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02054_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\dscn1388_MILK0097_jpg.rf.cb3f5a2e42aa72bde489a86ab6ef540d.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02055_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\kitchen35_MILK0025_jpg.rf.e32c16c28ff8e85a988e601591535c01.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        },
+        {
+          "image": "02056_00.jpg",
+          "source_path": "data\\raw\\kitchen_safety_system_v9_yolov8\\valid\\images\\Piring-66-_jpg.rf.91bbbc9cb7833eb6ca6936df25a16c22.jpg",
+          "predictions": [],
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "matched_target_indices": [],
+          "missed_target_indices": []
+        }
+      ],
+      "precision": 0.0,
+      "recall": 0.0
+    }
+  }
+}

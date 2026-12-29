@@ -1,0 +1,169 @@
+{
+  "created_at": "2026-12-29T01:27:49.862340+00:00",
+  "method": "64-bit pHash PIL LANCZOS + OpenCV DCT, median includes DC, threshold <=8",
+  "source": "gc_kitchen_annotation v6, local user-provided export",
+  "groups": {
+    "capture-series:dsc-unresolved": {
+      "images": 5250,
+      "original_splits": {
+        "train": 4926,
+        "valid": 215,
+        "test": 109
+      }
+    },
+    "capture-series:sample-unresolved": {
+      "images": 6,
+      "original_splits": {
+        "train": 6
+      }
+    },
+    "capture-day:2026-09-24": {
+      "images": 9,
+      "original_splits": {
+        "train": 9
+      }
+    },
+    "capture-day:2026-09-27": {
+      "images": 6,
+      "original_splits": {
+        "train": 3,
+        "valid": 2,
+        "test": 1
+      }
+    },
+    "capture-day:2026-09-30": {
+      "images": 75,
+      "original_splits": {
+        "train": 66,
+        "valid": 6,
+        "test": 3
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "reference": "train",
+      "query": "valid",
+      "images": 223,
+      "nearest_le2": 169,
+      "nearest_le8": 212,
+      "exact_duplicates": 0,
+      "examples": [
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4800_JPG_JPG.rf.8f609986b1d4946008d953dff742151e.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4795_JPG_JPG.rf.f1ffdaa79deffb45300870e8e37a4fdc.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4801_JPG_JPG.rf.5ac35e1696e17b00cbd9e0c123e04cda.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4795_JPG_JPG.rf.f1ffdaa79deffb45300870e8e37a4fdc.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4816_JPG_JPG.rf.93ca3ae038f5ee800609089ad7126a3d.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4811_JPG_JPG.rf.89682183b43f0a8deaa6062556c06aff.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4818_JPG_JPG.rf.ba1fcb253d8fd1d4dbc8c5b67fbec25d.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4811_JPG_JPG.rf.89682183b43f0a8deaa6062556c06aff.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4819_JPG_JPG.rf.c20fe43469f5e71c1949a85b56dc1fbf.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4811_JPG_JPG.rf.89682183b43f0a8deaa6062556c06aff.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4846_JPG_JPG.rf.5c886e828265b3d83224a530e4eb8049.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4844_JPG_JPG.rf.452c39e9b99bdeb363e78d5434ae9e4a.jpg",
+          "distance": 0
+        }
+      ]
+    },
+    {
+      "reference": "train",
+      "query": "test",
+      "images": 113,
+      "nearest_le2": 83,
+      "nearest_le8": 109,
+      "exact_duplicates": 0,
+      "examples": [
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4791_JPG_JPG.rf.ce71b32c7c0985d8065b62fc836db173.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4783_JPG_JPG.rf.dfa033a3965f5c49051db3f01f2bc8ec.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4807_JPG_JPG.rf.467817dd71d18694e0dadac53cad407d.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4805_JPG_JPG.rf.9cdf18d61f6cb646f862f6df2eda91e3.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4809_JPG_JPG.rf.1c4f507bac5ee1730f3b2f664c53c5b3.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4805_JPG_JPG.rf.9cdf18d61f6cb646f862f6df2eda91e3.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4822_JPG_JPG.rf.733b355871af3666201be53d95665095.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4825_JPG_JPG.rf.74701fd6158ddac3729f056cd182c0ff.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4824_JPG_JPG.rf.f21b2c2f74161f49f9c20ff0faffb26a.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4825_JPG_JPG.rf.74701fd6158ddac3729f056cd182c0ff.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4834_JPG_JPG.rf.53424d2ae75b829e5a089ec8aced3639.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\train\\images\\DSC_4827_JPG_JPG.rf.1ce94ce5bd02ae75bd2223df137360cc.jpg",
+          "distance": 0
+        }
+      ]
+    },
+    {
+      "reference": "valid",
+      "query": "test",
+      "images": 113,
+      "nearest_le2": 64,
+      "nearest_le8": 102,
+      "exact_duplicates": 0,
+      "examples": [
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4854_JPG_JPG.rf.f33df9b8a2410c5833c726a996a8f434.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4856_JPG_JPG.rf.b54d0f104a304721a4fdeead02d066b4.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4861_JPG_JPG.rf.fe3d9a6fbc89ee791d17ad362362815f.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4856_JPG_JPG.rf.b54d0f104a304721a4fdeead02d066b4.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4903_JPG_JPG.rf.ac23db24c778b19066f5b489611fe10d.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4905_JPG_JPG.rf.38ab61a5320ad43c974c11d21063f8f1.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4929_JPG_JPG.rf.01241cc7ece9276cb219facac58119b1.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4930_JPG_JPG.rf.cd45f9d42025549e663401331639c08b.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4943_JPG_JPG.rf.c36a0a4c6815796b373082f0023952f0.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4936_JPG_JPG.rf.789b0318b8741545fe0268105206cf60.jpg",
+          "distance": 0
+        },
+        {
+          "query": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\test\\images\\DSC_4951_JPG_JPG.rf.3002861e68f77e825d351d29cad773d5.jpg",
+          "reference": "data\\raw\\gc_kitchen_annotation_v6_yolov8\\valid\\images\\DSC_4933_JPG_JPG.rf.06efdc367bea6fd4700650e1a96ef9b2.jpg",
+          "distance": 0
+        }
+      ]
+    }
+  ],
+  "decision": "Quarantine entire gc collection as development-only. DSC capture independence unresolved; do not create random or arbitrary frame-number holdouts.",
+  "grouped_split_status": "not_created_insufficient_independent_capture_evidence",
+  "items_count": 5346,
+  "full_report_sha256": "148ac5594e17fcb78f86d577567a35db50f416e18095d93dd946fce4253afbff"
+}

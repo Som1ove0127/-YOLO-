@@ -523,25 +523,43 @@
     initFrame(card);
   });
   var imageFile = document.getElementById("detection-file"), imageURL = "";
+  function imageInputError(file) {
+    if (!file) return "请选择一张图片。";
+    if (file.size > 10 * 1024 * 1024) return "图片不能超过 10 MB。";
+    if (!/\.(jpe?g|png|webp)$/i.test(file.name)) return "仅支持 JPG、PNG 和 WebP 图片。";
+    return "";
+  }
   if (imageFile) imageFile.addEventListener("change", function () {
     var preview = document.getElementById("image-detection-preview");
     if (imageURL) URL.revokeObjectURL(imageURL);
+    imageURL = ""; preview.onerror = null; preview.removeAttribute("src");
     preview.hidden = true;
     document.getElementById("image-placeholder").hidden = false;
     document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "等待检测当前图片。"));
-    if (imageFile.files[0]) {
+    var validation = imageInputError(imageFile.files[0]);
+    if (!validation) {
       imageURL = URL.createObjectURL(imageFile.files[0]); preview.src = imageURL;
       preview.alt = "原图预览"; preview.hidden = false;
       document.getElementById("image-placeholder").hidden = true;
+      var selectedURL = imageURL;
+      preview.onerror = function () {
+        if (preview.getAttribute("src") !== selectedURL) return;
+        preview.hidden = true; document.getElementById("image-placeholder").hidden = false;
+        text(document.getElementById("image-detection-status"), "无法预览此图片，请检查文件是否损坏或重新选择。");
+      };
     }
-    text(document.getElementById("image-detection-status"), imageFile.files[0] ? "已选择图片，点击开始检测。" : "请选择一张图片。");
+    text(document.getElementById("image-detection-status"), validation || "已选择图片，点击开始检测。");
   });
   window.addEventListener("pagehide", function () { if (imageURL) URL.revokeObjectURL(imageURL); });
   async function detectLocalImage(form, button) {
     var file = imageFile.files[0], status = document.getElementById("image-detection-status");
-    if (!file) { text(status, "请选择一张图片。"); return; }
-    if (file.size > 10 * 1024 * 1024) { text(status, "图片不能超过 10 MB。"); return; }
+    if (form.dataset.submitting === "true") return;
+    var validation = imageInputError(file);
+    if (validation) { text(status, validation); return; }
     loading(form, true, button); imageFile.disabled = true;
+    var originalPreview = document.getElementById("image-detection-preview");
+    originalPreview.onerror = null;
+    if (imageURL) { originalPreview.src = imageURL; originalPreview.alt = "原图预览，等待本次检测结果"; }
     document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "正在检测当前图片，请稍候。"));
     text(status, "正在加载模型并检测，请稍候。首次加载可能需要更长时间。");
     var controller = new AbortController(), timer = setTimeout(function () { controller.abort(); }, 120000);
@@ -576,7 +594,11 @@
       if (result.boxes.length) { var wrap = node("div", "table-wrap"); wrap.appendChild(table); host.appendChild(wrap); }
       else host.appendChild(node("p", "muted", "当前阈值下没有目标框，这不表示画面安全。"));
       text(status, "检测完成，共 " + result.boxes.length + " 个目标框。可重新选图或再次检测。");
-    } catch (error) { text(status, error.name === "AbortError" ? "检测超时，请稍后重试。" : error.message); }
+    } catch (error) {
+      var message = error.name === "AbortError" ? "检测超时，请稍后重试。" : error instanceof TypeError ? "无法连接检测服务，请确认本地服务仍在运行。" : error.message;
+      text(status, message);
+      document.getElementById("image-detection-results").replaceChildren(node("p", "fault-line", "本次检测失败，未产生有效结果。" + message));
+    }
     finally { clearTimeout(timer); imageFile.disabled = false; loading(form, false, button); }
   }
   preferences(); firstDraw(); markRows(document); schedule(0);

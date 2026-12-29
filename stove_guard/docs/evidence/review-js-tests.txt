@@ -1,0 +1,23 @@
+✔ missing, oversized and unsupported selections never post (2.8616ms)
+✔ selection previews original, detects twice, and selecting another clears previous result (1.5551ms)
+✔ boxes and confidence are displayed using text content (1.7755ms)
+✔ HTTP error replaces loading result and unlocks controls (1.1003ms)
+✔ expired login reports actionable message (0.9142ms)
+✔ timeout clears busy state and a later retry succeeds (0.9182ms)
+✔ double submission is ignored while the first request is pending (1.9131ms)
+✔ damaged preview is hidden with a useful message (0.8107ms)
+✔ fault and recovery confirmation still display successive frames with fault warning (7.6647ms)
+✔ preview timer fetches independently without a new state poll (3.8195ms)
+✔ 304 preserves the displayed image and its real capture age (1.5443ms)
+✔ hidden and stopped previews do not request or schedule frames (0.7149ms)
+✔ cancel during image decode keeps current image and releases staged blob (1.4479ms)
+✔ one failed camera does not prevent another camera updating (1.1651ms)
+✔ fresh frames cannot mark an expired monitoring state as healthy (0.7314ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 148.2153

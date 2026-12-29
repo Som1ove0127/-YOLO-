@@ -1,5 +1,7 @@
 # gc_kitchen_annotation v6 数据集入库审计
 
+2026-12-29 复核新增可复现哈希实现和来源分组报告，见 `火焰数据复核与跨来源评估.md` 及 `evidence/flame_group_audit.json`。本文件保留早期历史计数，本轮明确实现的 pHash 计数与旧记录不同，均显示大量跨集近似图像。旧划分整体降为开发用途，候选重训不再用其 valid/test 做独立评估。
+
 审计日期：2026-12-28
 来源：Roboflow Universe，`sojib-ldk6u/gc_kitchen_annotation`，版本 v6
 来源页面：https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6

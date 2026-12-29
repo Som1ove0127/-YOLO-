@@ -1,0 +1,211 @@
+{
+  "selection": "Purposeful success/failure demonstration chosen after baseline diagnostics, not an unbiased metric sample",
+  "review": "Assistant visual inspection of contact sheets, not dual-annotator ground truth",
+  "samples": [
+    {
+      "name": "01_blue_flame_0",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183426_jpg.rf.67954b98c4b270a5973e3f84c98aac3c.jpg",
+      "source_sha256": "2f0a44076b6c175110c9d1c8ec1c47268c92992e060b1a1afb71f994969ba3d1",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": false
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。 画面中没有锅具，现有锅具模型还把裸露燃烧器误报为锅具。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20230701"
+    },
+    {
+      "name": "02_blue_flame_19",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183757_jpg.rf.bf79238bd8b1338ecd9ad3fc68486c3f.jpg",
+      "source_sha256": "0f629633d3c9de504f498f515a416381b9e132a47fca1857dddce82bf066f69d",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": false
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20230701"
+    },
+    {
+      "name": "03_blue_flame_41",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h53m15s598_png.rf.92d4362e0a0eaca3cad2daeaecc71c01.jpg",
+      "source_sha256": "6c1c469bd0f86b228ad05927a415311b38ec19a5f8c78dcae404911bc71beeb1",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:2023-10-11"
+    },
+    {
+      "name": "04_blue_flame_58",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/test/images/20231009_085747_jpg.rf.199e74523cc40fc9f0253a86b6461ba7.jpg",
+      "source_sha256": "3e79b8851c1af4eeb77239f7b34e3cc6959fd3685f25e81ef29e91aad57a0fb6",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20231009"
+    },
+    {
+      "name": "05_negative_13",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/-www-bing-com-51954-_jpg.rf.542d9f4099b2c2d7dbe80aa8885a50a6.jpg",
+      "source_sha256": "87e275cf74e02f825b6fe7a228fdd26477f90da9577dbae0ba1e1db6002ea355",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic"
+    },
+    {
+      "name": "06_negative_14",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230721_153546_jpg.rf.60253ee1e1370ac60fdb273031e5a16e.jpg",
+      "source_sha256": "6b3c3448aceaeb1fd3b47536ab21176078eef1ae7a8110f5fb9dc8b532dabb10",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic"
+    },
+    {
+      "name": "07_negative_15",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/dscn1388_MILK0097_jpg.rf.cb3f5a2e42aa72bde489a86ab6ef540d.jpg",
+      "source_sha256": "b5f822626a50b38eb435885deba8f2d20c35dd5f68c0bb86b7765e2030dcde95",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic"
+    },
+    {
+      "name": "08_negative_18",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/kitchen35_MILK0025_jpg.rf.e32c16c28ff8e85a988e601591535c01.jpg",
+      "source_sha256": "656524e930b54cda77927c6ba6031f23c46e9f3db8315f3015c4bed54bdadcfe",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic"
+    },
+    {
+      "name": "09_negative_2",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/Piring-66-_jpg.rf.91bbbc9cb7833eb6ca6936df25a16c22.jpg",
+      "source_sha256": "a72c4bd0ef6cc4170da69e540048eb094bc8557adbfe3ac9c3c698345f9d987c",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。 源标签将瓷盘标为 fire，人工复核为标签问题。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic"
+    },
+    {
+      "name": "10_reflection_crop",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4981_JPG_JPG.rf.237d04d257672068e6eb3e54402d397f.jpg",
+      "source_sha256": "b0a79f995073490d588798de3f8813214eb4321aa8bf04fa3590d7ca337c9b5b",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "从源 reflection 框裁剪的金属反光。裁剪图不含直接可见明火，不属于独立样本。",
+      "evidence_scope": "development_derived_demo",
+      "crop": [
+        921,
+        706,
+        1035,
+        786
+      ]
+    },
+    {
+      "name": "11_reflection_crop",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4995_JPG_JPG.rf.24beb15e4e634af8102c08c861fe7d2b.jpg",
+      "source_sha256": "9638ff0ae8a5dda90b23a9101779e51e505924fcba3f05e82ab0c586379fa40a",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "从源 reflection 框裁剪的金属反光。裁剪图不含直接可见明火，不属于独立样本。",
+      "evidence_scope": "development_derived_demo",
+      "crop": [
+        886,
+        708,
+        1044,
+        800
+      ]
+    },
+    {
+      "name": "12_person_kitchen",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/train/images/Screenshot-from-2026-09-24-12-34-06_png.rf.bb423bc3fd965f89410134a99513a6da.jpg",
+      "source_sha256": "5338ec69c4d6e4c094223d423f0022d658c12cc7f9917e7e678f67d8d0a2e7d5",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "person": true,
+        "pot": true
+      },
+      "review_note": "逐张看图可见多名人员和锅具。属于 gc 近似场景，仅演示完整人体检测。",
+      "evidence_scope": "development_scene_demo"
+    },
+    {
+      "name": "13_cookware",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/test/images/20230701_183728_jpg.rf.58edc52127c1b704c6d05128fc1f9ea9.jpg",
+      "source_sha256": "25d534c59a3d333f400c848f80337308c75790a4070e386369f321401e2455f8",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "pot": true
+      },
+      "review_note": "锅具分组测试集中的源样本，期望依据原 cookware 标注，需结合实际输出展示成功或失败。",
+      "evidence_scope": "cookware_grouped_test_demo",
+      "cookware_split": "test",
+      "prepared_image": "images/test/000005.jpg"
+    },
+    {
+      "name": "14_cookware",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/train/images/20230701_183436_jpg.rf.71da182665bcb7ce39912092f554dc65.jpg",
+      "source_sha256": "870bce22ce91dbcb8bf33e2bd6bbefb8feea0f168099d3c4abaeb34dad8df7cb",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "pot": true
+      },
+      "review_note": "锅具分组测试集中的源样本，期望依据原 cookware 标注，需结合实际输出展示成功或失败。 本图是源数据拼接图，实际输出的框落在燃烧器上，即使整图确有锅具，也不能据此认为定位正确。",
+      "evidence_scope": "cookware_grouped_test_demo",
+      "cookware_split": "test",
+      "prepared_image": "images/test/000015.jpg",
+      "localization_issue": "cookware box on burner"
+    },
+    {
+      "name": "15_flame_development",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4808_JPG_JPG.rf.6e6c30b88ecfbe1298992d9768593b70.jpg",
+      "source_sha256": "f4fafbd271120c5d8824a83cc55d0968921255d93e631316039a57538539acb4",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": true
+      },
+      "review_note": "灶火与锅具开发样例，存在近似训练画面，不计入独立评估。",
+      "evidence_scope": "development_scene_demo"
+    }
+  ]
+}

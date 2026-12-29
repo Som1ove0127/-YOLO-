@@ -241,7 +241,7 @@ def build_router(site: Site) -> Router:
   <section class="card"><h2>图片与检测框</h2><div class="image-detection-preview"><p id="image-placeholder">选择图片后在这里预览</p><img id="image-detection-preview" alt="所选图片预览" hidden></div></section>
   <section class="card"><h2>检测结果</h2><div id="image-detection-results" aria-live="polite"><p class="muted">等待检测。结果针对整张图片，不套用摄像头区域标定。</p></div></section>
 </div>
-<section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p></section>'''
+<section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p><p>当前默认火焰权重为开发基线，跨来源样例中存在蓝色灶火漏检，尚未通过实际厨房泛化验证。“模型已加载”仅表示后端可运行，“未检测到”不能解释为安全。自定义权重的验证状态需单独核对。</p></section>'''
         return render(req, "images", "本地图片检测", body)
 
     def detect_image(req: Request) -> Response:
@@ -549,6 +549,7 @@ def build_router(site: Site) -> Router:
 </section>
 <section class="card"><h2>评估边界</h2>
 <p>该版本的文件完整性检查已通过，但近似图像跨越 train、valid、test 的风险较高。公开 test 划分暂不作为独立场景泛化结果。后续应记录按采集场次划分的测试数据；数据集本身没有人员、锅内干烧或无人时长真值。</p>
+<p>默认火焰基线在跨来源蓝色灶火样例上存在漏检。另一公开数据的 fire 标签中还发现瓷盘等语义问题，不能直接合并标签重训或当作真实误报率依据。本轮保留旧权重，数据复核、跨来源诊断和失败样例见 <code>docs/火焰数据复核与跨来源评估.md</code>。</p>
 <p class="muted">完整审计见 <code>docs/dataset_audit_gc_kitchen_v6.md</code>。训练映射和逐图记录见本地准备清单。人员检测继续使用单独的 person 基线。</p></section>
 """
         return render(req, "models", "模型与数据", body)

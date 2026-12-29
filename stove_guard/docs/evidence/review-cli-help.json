@@ -1,0 +1,106 @@
+[
+  {
+    "command": "-m stove_guard --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard serve --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard demo --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard simulate --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard selftest --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard init --help",
+    "exit_code": 0
+  },
+  {
+    "command": "-m stove_guard create-user --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\audit_dataset.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\build_defense_pack.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\calibrate_zone.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\check_environment.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\check_model.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\compare_flame_candidate.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\demo_backup.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\evaluate_flame_cross_source.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\evaluate_holdout.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\live_frame_publisher.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\prepare_gc_kitchen.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\prepare_kitchen_safety_pot.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\probe_camera.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\record_review_evidence.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\render_diagrams.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\review_flame_data.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\run_monitor.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\train_flame_candidate.py --help",
+    "exit_code": 0
+  },
+  {
+    "command": "scripts\\train_model.py --help",
+    "exit_code": 0
+  }
+]

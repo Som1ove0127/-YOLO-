@@ -1,0 +1,1012 @@
+{
+  "created_at": "2026-12-29T01:46:44.072262+00:00",
+  "selection": "Purposeful success/failure demonstration chosen after baseline diagnostics, not an unbiased metric sample",
+  "review": "Assistant visual inspection of contact sheets, not dual-annotator ground truth",
+  "browser_upload_e2e": "NOT VERIFIED - client upload permission gate denied. This script only invokes local model code.",
+  "events_unchanged": true,
+  "samples": [
+    {
+      "name": "01_blue_flame_0",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183426_jpg.rf.67954b98c4b270a5973e3f84c98aac3c.jpg",
+      "source_sha256": "2f0a44076b6c175110c9d1c8ec1c47268c92992e060b1a1afb71f994969ba3d1",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": false
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。 画面中没有锅具，现有锅具模型还把裸露燃烧器误报为锅具。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20230701",
+      "input": "inputs/01_blue_flame_0.jpg",
+      "output": "results/01_blue_flame_0.jpg",
+      "input_sha256": "f91ae2e4297a817348926765d9edd56a0eefdda2123ff3f15c4a0914d8a90991",
+      "actual": {
+        "flame": true,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [
+        "pot"
+      ],
+      "result": {
+        "boxes": [
+          {
+            "label": "flame",
+            "confidence": 0.9089,
+            "xyxy": [
+              107.7,
+              110.6,
+              513.7,
+              227.6
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.718,
+            "xyxy": [
+              169.4,
+              126.2,
+              440.2,
+              203.2
+            ]
+          }
+        ],
+        "elapsed_ms": 2720.8,
+        "width": 640,
+        "height": 360,
+        "flame": true,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "02_blue_flame_19",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230701_183757_jpg.rf.bf79238bd8b1338ecd9ad3fc68486c3f.jpg",
+      "source_sha256": "0f629633d3c9de504f498f515a416381b9e132a47fca1857dddce82bf066f69d",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": false
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20230701",
+      "input": "inputs/02_blue_flame_19.jpg",
+      "output": "results/02_blue_flame_19.jpg",
+      "input_sha256": "86f29ed3885706abedd62d3ca13b50088ab80d35b677a076613faa0a249aa1de",
+      "actual": {
+        "flame": true,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "flame",
+            "confidence": 0.813,
+            "xyxy": [
+              265.6,
+              252.7,
+              420.9,
+              287.5
+            ]
+          },
+          {
+            "label": "flame",
+            "confidence": 0.78,
+            "xyxy": [
+              285.3,
+              204.7,
+              434.8,
+              232.4
+            ]
+          }
+        ],
+        "elapsed_ms": 61.9,
+        "width": 640,
+        "height": 360,
+        "flame": true,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "03_blue_flame_41",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/vlcsnap-2023-10-11-10h53m15s598_png.rf.92d4362e0a0eaca3cad2daeaecc71c01.jpg",
+      "source_sha256": "6c1c469bd0f86b228ad05927a415311b38ec19a5f8c78dcae404911bc71beeb1",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:2023-10-11",
+      "input": "inputs/03_blue_flame_41.jpg",
+      "output": "results/03_blue_flame_41.jpg",
+      "input_sha256": "e45b1637c1759b694a7d182174e6f1b0d7633d8c089dfa4065d90319d01ee894",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [
+        "flame"
+      ],
+      "result": {
+        "boxes": [
+          {
+            "label": "cookware",
+            "confidence": 0.9123,
+            "xyxy": [
+              414.1,
+              187.7,
+              631.9,
+              355.0
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.8914,
+            "xyxy": [
+              47.2,
+              167.2,
+              334.8,
+              359.1
+            ]
+          }
+        ],
+        "elapsed_ms": 71.5,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "04_blue_flame_58",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/test/images/20231009_085747_jpg.rf.199e74523cc40fc9f0253a86b6461ba7.jpg",
+      "source_sha256": "3e79b8851c1af4eeb77239f7b34e3cc6959fd3685f25e81ef29e91aad57a0fb6",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true
+      },
+      "review_note": "逐张看图可见蓝色灶火。保留漏检，未据结果调阈值。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "capture_group": "recording-day:20231009",
+      "input": "inputs/04_blue_flame_58.jpg",
+      "output": "results/04_blue_flame_58.jpg",
+      "input_sha256": "f5bce5aabd73a8aec92495f23defc833d4c32c54bf68ea6442a149d0d53f1102",
+      "actual": {
+        "flame": false,
+        "person": true,
+        "pot": true
+      },
+      "mismatches": [
+        "flame"
+      ],
+      "result": {
+        "boxes": [
+          {
+            "label": "person",
+            "confidence": 0.7881,
+            "xyxy": [
+              0.3,
+              116.1,
+              238.6,
+              333.0
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.8219,
+            "xyxy": [
+              384.1,
+              75.3,
+              475.7,
+              139.9
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.7971,
+            "xyxy": [
+              123.4,
+              42.6,
+              328.0,
+              191.5
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.7917,
+            "xyxy": [
+              353.4,
+              224.4,
+              529.5,
+              358.5
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.7629,
+            "xyxy": [
+              586.3,
+              225.9,
+              639.8,
+              324.6
+            ]
+          }
+        ],
+        "elapsed_ms": 76.0,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": true,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "05_negative_13",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/-www-bing-com-51954-_jpg.rf.542d9f4099b2c2d7dbe80aa8885a50a6.jpg",
+      "source_sha256": "87e275cf74e02f825b6fe7a228fdd26477f90da9577dbae0ba1e1db6002ea355",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "input": "inputs/05_negative_13.jpg",
+      "output": "results/05_negative_13.jpg",
+      "input_sha256": "cabdf8330b706d5b48de1e8ff5e24faecfca8bb499ace1553fb688e7410fad79",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "cookware",
+            "confidence": 0.7747,
+            "xyxy": [
+              74.6,
+              124.7,
+              374.4,
+              220.6
+            ]
+          }
+        ],
+        "elapsed_ms": 80.3,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "06_negative_14",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/20230721_153546_jpg.rf.60253ee1e1370ac60fdb273031e5a16e.jpg",
+      "source_sha256": "6b3c3448aceaeb1fd3b47536ab21176078eef1ae7a8110f5fb9dc8b532dabb10",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "input": "inputs/06_negative_14.jpg",
+      "output": "results/06_negative_14.jpg",
+      "input_sha256": "341bcd28b9f695d6017f9534ddd3151807c203b9afdbdd6fe1875aef0d017616",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "cookware",
+            "confidence": 0.6615,
+            "xyxy": [
+              226.2,
+              174.6,
+              320.2,
+              244.4
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.6482,
+            "xyxy": [
+              206.3,
+              281.1,
+              324.5,
+              359.2
+            ]
+          }
+        ],
+        "elapsed_ms": 86.2,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "07_negative_15",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/dscn1388_MILK0097_jpg.rf.cb3f5a2e42aa72bde489a86ab6ef540d.jpg",
+      "source_sha256": "b5f822626a50b38eb435885deba8f2d20c35dd5f68c0bb86b7765e2030dcde95",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "input": "inputs/07_negative_15.jpg",
+      "output": "results/07_negative_15.jpg",
+      "input_sha256": "96aadffe3ccdc333a17b0be68b184288ec5b479539228f381ac56c0fa1999254",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 76.9,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "08_negative_18",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/kitchen35_MILK0025_jpg.rf.e32c16c28ff8e85a988e601591535c01.jpg",
+      "source_sha256": "656524e930b54cda77927c6ba6031f23c46e9f3db8315f3015c4bed54bdadcfe",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "input": "inputs/08_negative_18.jpg",
+      "output": "results/08_negative_18.jpg",
+      "input_sha256": "eedb353aadc29136d94f7b6beace5ecc7b1f593eee39af583fae162e6d049132",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 76.5,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "09_negative_2",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/valid/images/Piring-66-_jpg.rf.91bbbc9cb7833eb6ca6936df25a16c22.jpg",
+      "source_sha256": "a72c4bd0ef6cc4170da69e540048eb094bc8557adbfe3ac9c3c698345f9d987c",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "逐张看图没有可见明火。仅评价火焰存在，不推断安全或干烧。 源标签将瓷盘标为 fire，人工复核为标签问题。",
+      "evidence_scope": "curated_cross_source_flame_diagnostic",
+      "input": "inputs/09_negative_2.jpg",
+      "output": "results/09_negative_2.jpg",
+      "input_sha256": "6d01351c8f2edc3643f32221dfa55a55d09848f9d0c347211d2200c064f75785",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 73.6,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "10_reflection_crop",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4981_JPG_JPG.rf.237d04d257672068e6eb3e54402d397f.jpg",
+      "source_sha256": "b0a79f995073490d588798de3f8813214eb4321aa8bf04fa3590d7ca337c9b5b",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "从源 reflection 框裁剪的金属反光。裁剪图不含直接可见明火，不属于独立样本。",
+      "evidence_scope": "development_derived_demo",
+      "crop": [
+        921,
+        706,
+        1035,
+        786
+      ],
+      "input": "inputs/10_reflection_crop.jpg",
+      "output": "results/10_reflection_crop.jpg",
+      "input_sha256": "05bc5c157565293785aee6be77d4a0e15e7c606579918b9a1bfe6a5fb09b640a",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 115.9,
+        "width": 114,
+        "height": 80,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "11_reflection_crop",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4995_JPG_JPG.rf.24beb15e4e634af8102c08c861fe7d2b.jpg",
+      "source_sha256": "9638ff0ae8a5dda90b23a9101779e51e505924fcba3f05e82ab0c586379fa40a",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": false
+      },
+      "review_note": "从源 reflection 框裁剪的金属反光。裁剪图不含直接可见明火，不属于独立样本。",
+      "evidence_scope": "development_derived_demo",
+      "crop": [
+        886,
+        708,
+        1044,
+        800
+      ],
+      "input": "inputs/11_reflection_crop.jpg",
+      "output": "results/11_reflection_crop.jpg",
+      "input_sha256": "82728ca715292cf6c60e1addbb75167e033deadf43dbe8d05ed839d60d17834f",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 82.2,
+        "width": 158,
+        "height": 92,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "12_person_kitchen",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/train/images/Screenshot-from-2026-09-24-12-34-06_png.rf.bb423bc3fd965f89410134a99513a6da.jpg",
+      "source_sha256": "5338ec69c4d6e4c094223d423f0022d658c12cc7f9917e7e678f67d8d0a2e7d5",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "person": true,
+        "pot": true
+      },
+      "review_note": "逐张看图可见多名人员和锅具。属于 gc 近似场景，仅演示完整人体检测。",
+      "evidence_scope": "development_scene_demo",
+      "input": "inputs/12_person_kitchen.jpg",
+      "output": "results/12_person_kitchen.jpg",
+      "input_sha256": "279ffedd988b79ace6980f83b0c74b678f08a00f063d27c90bbb5d3e832cf17e",
+      "actual": {
+        "flame": true,
+        "person": true,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "flame",
+            "confidence": 0.4766,
+            "xyxy": [
+              1102.9,
+              185.9,
+              1183.6,
+              260.2
+            ]
+          },
+          {
+            "label": "flame",
+            "confidence": 0.4286,
+            "xyxy": [
+              1232.8,
+              274.5,
+              1320.2,
+              362.9
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.8866,
+            "xyxy": [
+              1085.9,
+              465.6,
+              1557.6,
+              1004.2
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.8782,
+            "xyxy": [
+              161.3,
+              614.0,
+              582.9,
+              1008.6
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.8743,
+            "xyxy": [
+              770.6,
+              446.4,
+              1186.0,
+              1009.7
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.8307,
+            "xyxy": [
+              1223.4,
+              292.2,
+              1457.4,
+              796.2
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.6589,
+            "xyxy": [
+              593.7,
+              95.6,
+              730.2,
+              522.3
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.7961,
+            "xyxy": [
+              118.5,
+              513.0,
+              434.7,
+              734.7
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.7533,
+            "xyxy": [
+              448.4,
+              553.5,
+              639.4,
+              705.9
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.3979,
+            "xyxy": [
+              1275.2,
+              891.1,
+              1733.6,
+              1012.4
+            ]
+          }
+        ],
+        "elapsed_ms": 81.3,
+        "width": 1802,
+        "height": 1013,
+        "flame": true,
+        "person": true,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "13_cookware",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/test/images/20230701_183728_jpg.rf.58edc52127c1b704c6d05128fc1f9ea9.jpg",
+      "source_sha256": "25d534c59a3d333f400c848f80337308c75790a4070e386369f321401e2455f8",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "pot": true
+      },
+      "review_note": "锅具分组测试集中的源样本，期望依据原 cookware 标注，需结合实际输出展示成功或失败。",
+      "evidence_scope": "cookware_grouped_test_demo",
+      "cookware_split": "test",
+      "prepared_image": "images/test/000005.jpg",
+      "input": "inputs/13_cookware.jpg",
+      "output": "results/13_cookware.jpg",
+      "input_sha256": "2b7d6dd6c463981b888f58b2b485379ac8140c64556f7501360a980cb3a8edec",
+      "actual": {
+        "flame": true,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "flame",
+            "confidence": 0.6346,
+            "xyxy": [
+              282.0,
+              152.6,
+              380.2,
+              174.6
+            ]
+          },
+          {
+            "label": "flame",
+            "confidence": 0.6095,
+            "xyxy": [
+              274.6,
+              129.8,
+              373.8,
+              148.2
+            ]
+          },
+          {
+            "label": "flame",
+            "confidence": 0.5763,
+            "xyxy": [
+              29.7,
+              171.6,
+              100.3,
+              187.7
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.3921,
+            "xyxy": [
+              249.5,
+              255.8,
+              542.5,
+              340.6
+            ]
+          }
+        ],
+        "elapsed_ms": 86.8,
+        "width": 640,
+        "height": 360,
+        "flame": true,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "14_cookware",
+      "source_path": "data/raw/kitchen_safety_system_v9_yolov8/train/images/20230701_183436_jpg.rf.71da182665bcb7ce39912092f554dc65.jpg",
+      "source_sha256": "870bce22ce91dbcb8bf33e2bd6bbefb8feea0f168099d3c4abaeb34dad8df7cb",
+      "source_url": "https://universe.roboflow.com/diploma-2023/kitchen-safety-system/dataset/9",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "pot": true
+      },
+      "review_note": "锅具分组测试集中的源样本，期望依据原 cookware 标注，需结合实际输出展示成功或失败。 本图是源数据拼接图，实际输出的框落在燃烧器上，即使整图确有锅具，也不能据此认为定位正确。",
+      "evidence_scope": "cookware_grouped_test_demo",
+      "cookware_split": "test",
+      "prepared_image": "images/test/000015.jpg",
+      "localization_issue": "cookware box on burner",
+      "input": "inputs/14_cookware.jpg",
+      "output": "results/14_cookware.jpg",
+      "input_sha256": "0132dcb4bbfd836bea8fd453482c790f39e0a38aea0e41f8523fd95031332315",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "cookware",
+            "confidence": 0.6388,
+            "xyxy": [
+              4.1,
+              230.4,
+              314.3,
+              359.5
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.4559,
+            "xyxy": [
+              1.2,
+              67.0,
+              251.5,
+              218.1
+            ]
+          }
+        ],
+        "elapsed_ms": 93.9,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "15_flame_development",
+      "source_path": "data/raw/gc_kitchen_annotation_v6_yolov8/valid/images/DSC_4808_JPG_JPG.rf.6e6c30b88ecfbe1298992d9768593b70.jpg",
+      "source_sha256": "f4fafbd271120c5d8824a83cc55d0968921255d93e631316039a57538539acb4",
+      "source_url": "https://universe.roboflow.com/sojib-ldk6u/gc_kitchen_annotation/dataset/6",
+      "license": "CC BY 4.0 per supplied dataset export; upstream individual image rights not independently verified",
+      "expected": {
+        "flame": true,
+        "pot": true
+      },
+      "review_note": "灶火与锅具开发样例，存在近似训练画面，不计入独立评估。",
+      "evidence_scope": "development_scene_demo",
+      "input": "inputs/15_flame_development.jpg",
+      "output": "results/15_flame_development.jpg",
+      "input_sha256": "0f5355cb07ce8af4d77f0fba38fd984eb78c1d594bc296edb766784250798c01",
+      "actual": {
+        "flame": true,
+        "person": true,
+        "pot": true
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [
+          {
+            "label": "flame",
+            "confidence": 0.4972,
+            "xyxy": [
+              639.2,
+              736.4,
+              794.6,
+              896.4
+            ]
+          },
+          {
+            "label": "flame",
+            "confidence": 0.4714,
+            "xyxy": [
+              418.5,
+              703.7,
+              604.3,
+              853.7
+            ]
+          },
+          {
+            "label": "person",
+            "confidence": 0.8611,
+            "xyxy": [
+              0.4,
+              354.9,
+              206.9,
+              1183.7
+            ]
+          },
+          {
+            "label": "cookware",
+            "confidence": 0.5733,
+            "xyxy": [
+              1565.4,
+              835.6,
+              1939.4,
+              967.4
+            ]
+          }
+        ],
+        "elapsed_ms": 117.9,
+        "width": 2048,
+        "height": 1365,
+        "flame": true,
+        "person": true,
+        "pot": true,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    },
+    {
+      "name": "16_synthetic_empty",
+      "expected": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "evidence_scope": "synthetic_functional_demo",
+      "source_url": "",
+      "license": "Project generated",
+      "review_note": "程序生成的纯灰背景，只作功能演示，不作为真实负样本或误报率依据。",
+      "input": "inputs/16_synthetic_empty.jpg",
+      "output": "results/16_synthetic_empty.jpg",
+      "input_sha256": "1ccea522e0d386bf85a824cbdadb9a79add08b84c22af5e5bdaf988222b436ed",
+      "actual": {
+        "flame": false,
+        "person": false,
+        "pot": false
+      },
+      "mismatches": [],
+      "result": {
+        "boxes": [],
+        "elapsed_ms": 89.9,
+        "width": 640,
+        "height": 360,
+        "flame": false,
+        "person": false,
+        "pot": false,
+        "flame_source": "custom",
+        "error": "",
+        "capabilities": {
+          "flame": "模型已加载",
+          "person": "模型已加载",
+          "cookware": "模型已加载"
+        },
+        "warnings": []
+      }
+    }
+  ],
+  "weights": {
+    "flame": {
+      "path": "models\\runs\\flame_candidate_v3_reviewed_10ep_noamp\\weights\\last.pt",
+      "sha256": "7487a300bbb8f27ab4fc7ec398840ae361c9d1ca920fb00c3d2d2559b015bcfc"
+    },
+    "cookware": {
+      "path": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
+      "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e"
+    },
+    "person": {
+      "path": "models/pretrained/yolo11n.pt",
+      "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "created_at": "2026-12-29T01:46:24.055270+00:00",
+  "weights": "models\\runs\\flame_candidate_v3_reviewed_10ep_noamp\\weights\\last.pt",
+  "weights_sha256": "7487a300bbb8f27ab4fc7ec398840ae361c9d1ca920fb00c3d2d2559b015bcfc",
+  "dataset_manifest_sha256": "956d1aa73e18323314397152112d64509d01fa40693846b7c4fc16009ec90c37",
+  "training": "Fresh COCO initialization, fixed 10 epochs, evaluate last.pt, no test-based checkpoint selection",
+  "settings": {
+    "confidence": 0.45,
+    "nms_iou": 0.7,
+    "match_iou": 0.5,
+    "imgsz": 640
+  },
+  "test_images": 12,
+  "object_counts": {
+    "tp": 0,
+    "fp": 0,
+    "fn": 7
+  },
+  "results": [
+    {
+      "image": "02045_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02046_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02047_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02048_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02049_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02050_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02051_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 1,
+      "matched_target_indices": [],
+      "missed_target_indices": [
+        0
+      ]
+    },
+    {
+      "image": "02052_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matched_target_indices": [],
+      "missed_target_indices": []
+    },
+    {
+      "image": "02053_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matched_target_indices": [],
+      "missed_target_indices": []
+    },
+    {
+      "image": "02054_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matched_target_indices": [],
+      "missed_target_indices": []
+    },
+    {
+      "image": "02055_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matched_target_indices": [],
+      "missed_target_indices": []
+    },
+    {
+      "image": "02056_00.jpg",
+      "predictions": [],
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "matched_target_indices": [],
+      "missed_target_indices": []
+    }
+  ],
+  "app_default_changed": false,
+  "limitation": "validation only 4 images from one night sequence; test 7 positives from one overhead sequence plus 5 reviewed negatives. Previously seen diagnostics, not a blind benchmark.",
+  "state": "development_candidate_not_finally_validated"
+}
