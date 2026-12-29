@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import threading
 import time
+import math
 from typing import Any, Iterable, Sequence
 
 import numpy as np
@@ -118,12 +119,17 @@ class FileSource(FrameSource):
 
     kind = "file"
 
-    def __init__(self, path: str | Path, fps: float | None = None, loop: bool = True) -> None:
+    def __init__(self, path: str | Path, fps: float | None = None, loop: bool = True, realtime: bool = True) -> None:
         self.path = Path(path)
         self.fps = float(fps or 0.0)
         self.loop = bool(loop)
         self._cap: Any | None = None
         self._seq = 0
+        self.realtime = realtime
+        self._started = 0.0
+        self._frame_count = 0
+        self._position = 0.0
+        self.ended = False
         self.label = f"视频文件 {self.path.name}"
 
     def open(self) -> None:
@@ -134,22 +140,45 @@ class FileSource(FrameSource):
             raise RuntimeError(f"无法打开视频文件：{self.path}")
         if not self.fps:
             detected = cap.get(5) or 0.0
-            self.fps = float(detected) if detected and detected > 0 else 25.0
+            self.fps = float(detected) if detected and math.isfinite(detected) and detected > 0 else 25.0
         self._cap = cap
+        self._frame_count = int(cap.get(7) or 0)
+        self._started = time.monotonic()
+        self.ended = False
 
     def read(self) -> FramePacket | None:
         if self._cap is None:
             return None
+        if self.realtime:
+            elapsed = max(0.0, time.monotonic() - self._started)
+            target = int(elapsed * self.fps + 1e-6)
+            if self._frame_count > 0 and target >= self._frame_count:
+                if not self.loop:
+                    self.ended = True
+                    self._position = self._frame_count / self.fps
+                    return None
+                target %= self._frame_count
+                self._started = time.monotonic() - target / self.fps
+            # Skip frames when inference runs below the encoded video rate.
+            # Never stretch a 25 fps clip to five times its duration at 5 Hz.
+            if abs(int(self._cap.get(1)) - target) > 1:
+                self._cap.set(1, target)
         ok, frame = self._cap.read()
         if not ok or frame is None:
             if not self.loop:
+                position = float(self._cap.get(1) or 0)
+                # Early decoder failures are faults, not a successful EOF.
+                self.ended = self._frame_count > 0 and position >= self._frame_count - 1
                 return None
             self._cap.set(1, 0)  # CAP_PROP_POS_FRAMES
             ok, frame = self._cap.read()
             if not ok or frame is None:
                 return None
         self._seq += 1
-        return FramePacket(frame=frame, ts=time.time(), seq=self._seq, meta={"source": "file", "path": str(self.path)})
+        self._position = max(0.0, float(self._cap.get(1) or 1) - 1) / self.fps
+        return FramePacket(frame=frame, ts=time.time(), seq=self._seq, meta={"source": "file", "filename": self.path.name,
+                           "position_seconds": round(self._position, 2), "duration_seconds": round(self._frame_count / self.fps, 2),
+                           "playback": "realtime" if self.realtime else "frames", "ended": False})
 
     def close(self) -> None:
         if self._cap is not None:
@@ -159,7 +188,9 @@ class FileSource(FrameSource):
                 self._cap = None
 
     def status(self) -> dict[str, Any]:
-        return {"kind": self.kind, "label": self.label, "opened": self._cap is not None, "fps": self.fps}
+        return {"kind": self.kind, "label": self.label, "opened": self._cap is not None, "fps": self.fps,
+                "position_seconds": self._position, "duration_seconds": self._frame_count / self.fps if self.fps else 0,
+                "ended": self.ended}
 
 
 class MjpegSource(FrameSource):
@@ -263,6 +294,7 @@ class SyntheticSource(FrameSource):
         self._seq = 0
         self._started_at = 0.0
         self._closed = False
+        self.ended = False
         self.duration = self._duration()
 
     @staticmethod
@@ -275,6 +307,7 @@ class SyntheticSource(FrameSource):
     def open(self) -> None:
         self._started_at = time.time()
         self._closed = False
+        self.ended = False
 
     def close(self) -> None:
         self._closed = True
@@ -296,6 +329,7 @@ class SyntheticSource(FrameSource):
         elapsed = max(0.0, (time.time() - self._started_at) * self.speed)
         if elapsed > self.duration:
             if not self.loop:
+                self.ended = True
                 return None
             self._started_at = time.time()
             elapsed = 0.0
@@ -344,7 +378,7 @@ def source_from_spec(spec: dict[str, Any] | str) -> FrameSource:
         if kind in {"usb", "camera"}:
             return UsbSource(int(spec.get("index", 0)), int(spec.get("width", 640)), int(spec.get("height", 480)))
         if kind == "file":
-            return FileSource(spec["path"], fps=spec.get("fps"), loop=bool(spec.get("loop", True)))
+            return FileSource(spec["path"], fps=spec.get("fps"), loop=bool(spec.get("loop", True)), realtime=bool(spec.get("realtime", True)))
         if kind in {"mjpeg", "http", "url"}:
             return MjpegSource(str(spec["url"]))
         if kind in {"synthetic", "simulated", "sim"}:
@@ -359,6 +393,10 @@ def source_from_spec(spec: dict[str, Any] | str) -> FrameSource:
             )
         raise ValueError(f"未知的视频源类型：{kind}")
     text = str(spec).strip()
+    if text.casefold().startswith("fileonce:"):
+        return FileSource(text[len("fileonce:"):], loop=False)
+    if text.casefold().startswith("file:"):
+        return FileSource(text[len("file:"):], loop=False)
     if text.lower().startswith(("http://", "https://", "rtsp://")):
         return MjpegSource(text)
     if text.lower().startswith("synthetic"):

@@ -188,8 +188,10 @@ class App:
             length = int(environ.get("CONTENT_LENGTH") or 0)
         except ValueError:
             length = 0
-        if length < 0 or length > 16 * 1024 * 1024:
-            raise HTTPError(413, "请求过大，图片文件请控制在 10 MB 以内")
+        video_upload = environ.get("PATH_INFO") == "/api/videos/import"
+        limit = (64 if video_upload else 16) * 1024 * 1024
+        if length < 0 or length > limit:
+            raise HTTPError(413, "视频文件请控制在 64 MB 以内" if video_upload else "请求过大，图片文件请控制在 10 MB 以内")
         body = environ["wsgi.input"].read(length) if length > 0 else b""
         method = str(environ.get("REQUEST_METHOD", "GET")).upper()
         raw_path = str(environ.get("PATH_INFO") or "/")
@@ -205,7 +207,7 @@ class App:
                         form = parsed
                 except (ValueError, UnicodeDecodeError):
                     form = {}
-            else:
+            elif not video_upload:
                 form = {key: values[0] for key, values in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
         cookie = SimpleCookie()
         try:

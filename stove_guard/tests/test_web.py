@@ -64,8 +64,9 @@ class Client:
         form: dict | None = None,
         payload: dict | None = None,
         headers: dict | None = None,
+        raw: bytes | None = None,
     ) -> Result:
-        body = None
+        body = raw
         merged = dict(headers or {})
         if form is not None:
             body = urllib.parse.urlencode(form).encode()
@@ -171,6 +172,103 @@ def test_anonymous_requests_are_redirected_to_login(site):
     health = client.get("/healthz")
     assert health.status == 200
     assert health.body.strip() == b"ok"
+
+
+def test_defense_page_permissions_and_csrf(site):
+    client = site["client"]
+    assert client.get("/defense").status == 303
+    client.login("viewer", "Viewer12345")
+    assert client.get("/defense").status == 200
+    assert 'id="video-import-form"' not in client.get("/defense").text
+    for path in ("/defense/start", "/defense/stop", "/api/videos/import"):
+        assert client.post(path, form={"csrf": client.csrf}).status == 403
+    client.login("admin", "Admin12345")
+    assert 'id="video-import-form"' in client.get("/defense").text
+    assert client.post("/defense/start", form={"camera": "1", "profile": "demo"}).status == 403
+    invalid = client.post("/defense/start", form={"csrf": client.csrf, "camera": "999", "profile": "demo"})
+    assert invalid.status == 303 and "err=" in invalid.headers["location"]
+
+
+def test_video_import_validates_decode_and_does_not_autostart(site, tmp_path):
+    from test_video_replay import make_video
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    headers = {"Content-Type": "application/octet-stream", "X-Csrf": client.csrf, "X-Video-Name": "clip.avi"}
+    assert client.post("/api/videos/import", raw=b"invalid", headers=headers).status == 400
+    payload = make_video(tmp_path / "clip.avi")
+    response = client.post("/api/videos/import", raw=payload, headers=headers)
+    assert response.status == 200
+    camera_id = response.json()["camera_id"]
+    assert response.json()["video"]["duration_seconds"] == 2
+    camera = site["storage"].get_camera(camera_id)
+    assert not camera["enabled"]
+    assert camera["source"].startswith("fileonce:")
+    assert site["service"].status()["monitor"]["state"] == "stopped"
+    repeated = client.post("/api/videos/import", raw=payload, headers=headers)
+    assert repeated.json()["camera_id"] == camera_id
+
+
+def test_defense_replay_isolates_sources_and_never_saves_compressed_thresholds(site, monkeypatch):
+    service, storage = site["service"], site["storage"]
+    original = service.settings.copy()
+    storage.add_camera(name="不要打开的 USB", source="0")
+    opened = []
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: opened.append(runtime.camera_id))
+    service.start_replay(1, compressed=True, user="admin")
+    assert opened == ["1"]
+    assert service.status()["settings"]["notice_seconds"] == 8
+    assert service.settings == original
+    service.update_settings({"sound_volume": 30})
+    assert service._runtimes["1"].machine.thresholds.notice_seconds == 8
+    assert "replay-8-16-24" in service._runtimes["1"].recorder.policy.rule_version
+    service.pause("admin")
+    assert service.status()["settings"]["notice_seconds"] == original["notice_seconds"]
+
+
+def test_eof_closes_event_with_explicit_reason_without_acknowledging_risk(site):
+    from stove_guard.sources import FileSource
+    service, storage = site["service"], site["storage"]
+    runtime = service._create_runtime(storage.get_camera(1))
+    event_id = _open_event(storage, level="emergency")
+    runtime.recorder.event_id = event_id
+    source = FileSource("test.mp4", fps=10, loop=False)
+    source.ended = True
+    service._finish_video(runtime, source)
+    event = storage.get_event(event_id)
+    assert event["end_reason"] == "video_ended"
+    assert event["peak_level"] == "emergency" and not event.get("acked_at")
+    assert runtime.latest["playback_ended"]
+    assert "不代表风险解除" in runtime.latest["reason"]
+
+
+def test_selected_replay_eof_releases_source_and_allows_restart(site, monkeypatch):
+    from stove_guard.sources import FrameSource
+
+    class FinishedSource(FrameSource):
+        kind = "file"
+        ended = True
+        closed = False
+
+        def read(self):
+            return None
+
+        def close(self):
+            self.closed = True
+
+    source = FinishedSource()
+    service = site["service"]
+    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda spec: source)
+    service.start_replay(1, compressed=True)
+    runtime = service._runtimes["1"]
+    runtime.thread.join(timeout=3)
+    assert not runtime.is_running()
+    assert source.closed and runtime.source is None
+    assert runtime.latest["playback_ended"]
+    assert service.status()["monitor"]["state"] == "stopped"
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
+    service.start()
+    assert service._replay_camera_id is None
+    assert service._replay_thresholds is None
 
 
 def test_login_session_and_dashboard(site):
@@ -432,7 +530,7 @@ def test_all_pages_render_for_admin(site):
     client = site["client"]
     client.login("admin", "Admin12345")
     _open_event(site["storage"])
-    for path in ("/", "/monitor", "/images", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
+    for path in ("/", "/monitor", "/defense", "/images", "/events", "/events/1", "/stats", "/cameras", "/settings", "/models", "/users", "/account", "/help"):
         page = client.get(path)
         assert page.status == 200, f"{path} 渲染失败"
         assert "服务器内部错误" not in page.text

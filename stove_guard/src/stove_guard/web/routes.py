@@ -680,6 +680,7 @@ def build_router(site: Site) -> Router:
   </div>
   <div class="frame-tools"><div class="detection-legend" aria-label="检测框图例"><span class="legend-flame">火焰</span><span class="legend-person">人体</span><span class="legend-pot">锅具</span></div><label><input type="checkbox" data-show-zones>显示标定区域</label></div>
   <p class="frame-explanation hint">{"SIM 框来自演示脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
+  <p class="playback-progress hint" data-video-progress hidden></p>
   <div class="demo-context" {"" if is_simulated else "hidden"}><strong>Blender 三维场景 · 预渲染状态回放</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不运行 YOLO，不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
   </div>
   <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>持续状态与处置</h3><p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
@@ -1568,6 +1569,8 @@ def build_router(site: Site) -> Router:
         return _csv_response(header, data, "stove_guard_stats.csv")
 
     # ------------------------------------------------------------------- routes
+    from .defense import register_defense
+    register_defense(router, site, render, _camera_card)
     router.add("GET", "/login", login_page, public=True)
     router.add("POST", "/login", login_submit, public=True)
     router.add("POST", "/logout", logout)
