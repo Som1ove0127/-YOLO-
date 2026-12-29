@@ -14,6 +14,7 @@ import pytest
 from stove_guard.auth import AuthService
 from stove_guard.notifier import Notifier
 from stove_guard.service import MonitorService
+from stove_guard.service import CameraRuntime
 from stove_guard.storage import Storage, utc_now
 from stove_guard.web import create_app
 from stove_guard.web import routes as web_routes
@@ -297,6 +298,39 @@ def test_csv_export_uses_bom_and_headers(site):
     assert "编号" in text
     assert "规则版本" in text
     assert "rules-test" in text
+
+
+def test_preview_conditional_requests_and_real_capture_age(site):
+    client, service = site["client"], site["service"]
+    assert client.get("/api/frame/1").status == 303
+    client.login("admin", "Admin12345")
+    runtime = CameraRuntime("1", "厨房 1", site["storage"].get_camera(1))
+    runtime.latest = {"state": "fault", "fault_detail": "恢复确认中"}
+    service._runtimes["1"] = runtime
+    runtime.preview.set(b"\xff\xd8first\xff\xd9", utc_now().timestamp() - 10)
+    first = client.get("/api/frame/1")
+    assert first.status == 200 and first.body == b"\xff\xd8first\xff\xd9"
+    assert first.headers["cache-control"] == "no-store"
+    assert float(first.headers["x-frame-age"]) >= 10
+    old_etag = first.headers["etag"]
+    same = client.get("/api/frame/1", headers={"If-None-Match": old_etag})
+    assert same.status == 304 and same.body == b""
+    assert int(same.headers["content-length"]) == len(first.body)
+    assert float(same.headers["x-frame-age"]) >= 10, "轮询不能把旧采集时间刷新为当前时间"
+    runtime.preview.set(b"\xff\xd8second\xff\xd9", utc_now().timestamp())
+    changed = client.get("/api/frame/1", headers={"If-None-Match": old_etag})
+    assert changed.status == 200 and changed.body == b"\xff\xd8second\xff\xd9"
+    assert changed.headers["etag"] != old_etag, "即使处于 fault 也能读取更新画面"
+    assert float(changed.headers["x-frame-age"]) < 2
+    runtime.preview.set(changed.body, utc_now().timestamp())
+    unchanged_pixels = client.get("/api/frame/1", headers={"If-None-Match": 'W/' + changed.headers["etag"]})
+    assert unchanged_pixels.status == 304
+    assert float(unchanged_pixels.headers["x-frame-age"]) < 2
+
+
+def test_static_assets_do_not_keep_stale_frontend_code(site):
+    response = site["client"].get("/static/app.js")
+    assert response.status == 200 and response.headers["cache-control"] == "no-store"
 
 
 def test_all_pages_render_for_admin(site):

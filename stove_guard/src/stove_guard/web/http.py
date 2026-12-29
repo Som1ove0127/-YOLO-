@@ -174,7 +174,7 @@ class App:
         payload = response.body
         start_response(
             f"{response.status} {_reason(response.status)}",
-            [("Content-Type", response.content_type), ("Content-Length", str(len(payload)))]
+            ([] if response.status == 304 else [("Content-Type", response.content_type), ("Content-Length", str(len(payload)))])
             + [("Cache-Control", "no-store")]
             + response.headers,
         )
@@ -268,7 +268,6 @@ class App:
             raise HTTPError(404, "资源不存在")
         content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
         response = Response.file(candidate.read_bytes(), content_type)
-        response.headers.append(("Cache-Control", "public, max-age=300"))
         return response
 
     def _error_response(self, status: int, message: str) -> Response:
@@ -297,6 +296,7 @@ def _escape(value: str) -> str:
 _REASONS = {
     200: "OK",
     303: "See Other",
+    304: "Not Modified",
     400: "Bad Request",
     401: "Unauthorized",
     403: "Forbidden",

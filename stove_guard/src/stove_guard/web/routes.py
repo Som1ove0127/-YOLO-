@@ -12,6 +12,7 @@ import base64
 import binascii
 from datetime import datetime, timedelta, timezone
 import io
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -1414,14 +1415,26 @@ def build_router(site: Site) -> Router:
                 ],
                 "server_time": status["server_time"],
                 "sound_volume": site.service.settings.get("sound_volume", 60),
+                "preview_fps": site.service.settings.get("preview_fps", 5),
             }
         )
 
     def api_frame(req: Request, camera_id: str) -> Response:
-        data = site.service.live_jpeg(str(camera_id))
+        data, captured_at = site.service.live_preview(str(camera_id))
         if not data:
             raise HTTPError(404, "暂无画面")
-        return Response.file(data, "image/jpeg")
+        etag = '"' + hashlib.sha256(data).hexdigest() + '"'
+        matches = [value.strip().removeprefix("W/") for value in req.headers.get("If-None-Match", "").split(",")]
+        unchanged = etag in matches or "*" in matches
+        response = Response.file(b"" if unchanged else data, "image/jpeg", status=304 if unchanged else 200)
+        response.headers.extend([
+            ("ETag", etag),
+            ("X-Frame-Timestamp", f"{captured_at:.6f}"),
+            ("X-Frame-Age", f"{max(0.0, time.time() - captured_at):.3f}"),
+        ])
+        if unchanged:
+            response.headers.append(("Content-Length", str(len(data))))
+        return response
 
     def api_snapshot(req: Request, event_id: str) -> Response:
         event = site.storage.get_event(int(event_id))

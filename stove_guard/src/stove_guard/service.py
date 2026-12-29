@@ -551,11 +551,15 @@ class MonitorService:
         return {"cameras": cameras, "settings": self.settings, "server_time": _now_iso()}
 
     def live_jpeg(self, camera_id: str) -> bytes:
+        return self.live_preview(camera_id)[0]
+
+    def live_preview(self, camera_id: str) -> tuple[bytes, float]:
+        """Read JPEG and acquisition timestamp from the same cached frame."""
         with self._lock:
             runtime = self._runtimes.get(camera_id)
         if runtime is None:
-            return b""
-        return runtime.preview.get()[0]
+            return b"", 0.0
+        return runtime.preview.get()
 
     def exempt(self, event_id: int, user: str, minutes: int = 30) -> dict[str, Any]:
         with self._lock:

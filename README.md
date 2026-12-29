@@ -15,7 +15,7 @@
 - **通知**：页面弹卡 + 浏览器标题 + WebAudio + 本机蜂鸣已实现；webhook 与邮件通道代码已实现但**未做真实联调**。确认后静默覆盖全部等级，风险继续计时分级，静默到期恢复提醒。
 - **数据与模型**：火焰三类准备集（`flame`、`flame-reflection`、`no-flame`）已审计，人员检测由独立 COCO 模型承担。Kitchen Safety v9 单类锅具模型已训练 30 轮并完成公开分组留出评估，现已接入独立实时检测后端。页面分别展示火焰、人体、锅具后端状态及锅具检测状态。公开数据表现不能代表家庭厨房泛化或干烧识别。
 - **训练**：GPU 训练与 ONNX 导出链路已跑通。30 轮混合精度任务在第 2 轮发生 CUDA illegal instruction 后中止，随后关闭 AMP 的 10 轮基线完成。验证记录和权重哈希见 `stove_guard/docs/training_run_gc_kitchen_v6_baseline.md`。来源 train/valid 近似图像泄漏风险仍在，验证数字只作项目内初始基线，不能声称识别真实干烧或泛化到家用环境。
-- **测试**：127 项 pytest 通过（需用项目内 `--basetemp` 避开本机 `%TEMP%` 权限问题），`compileall` 与 `git diff --check` 通过。真实灶台场景效果仍需独立采集数据验证。
+- **测试**：130 项 pytest 通过（需用项目内 `--basetemp` 避开本机 `%TEMP%` 权限问题），`compileall` 与 `git diff --check` 通过。真实灶台场景效果仍需独立采集数据验证。
 - 历史兼容：早期 `outputs/events.csv` 事件日志与 `scripts/run_monitor.py` 窗口入口仍保留，但新功能以 SQLite + Web 为准。
 
 ## 目录

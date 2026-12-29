@@ -284,15 +284,12 @@
   window.addEventListener("popstate",function () { window.location.reload(); });
   function initFrame(card) {
     var shell = card.querySelector(".preview-shell"), images = Array.from(shell.querySelectorAll(".frame-layer"));
-    var frame = { card:card,shell:shell,images:images,index:0,version:null,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false };
+    var frame = { card:card,shell:shell,images:images,index:0,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false,hasFrame:false,timer:0,interval:200,camera:null,stateAt:0,clockOffset:0,etag:null };
     frames.set(card.dataset.camera,frame);
     images[0].addEventListener("load",function () {
-      if (!frame.version && frame.running && !document.hidden) {
-        shell.dataset.frameState = "ready"; frame.stamp = Date.now(); frame.healthy = true;
-        text(shell.querySelector("[data-live-label]"),"LIVE · 本机画面");
-      }
+      if (!document.hidden) { frame.hasFrame = true; paintFrameStatus(frame); }
     });
-    images[0].addEventListener("error",function () { if (!frame.version) frameUnavailable(frame,"error","首帧尚未到达，正在重试"); });
+    images[0].addEventListener("error",function () { if (!frame.hasFrame) frameUnavailable(frame,"error","首帧尚未到达，正在重试"); });
     if (images[0].complete && images[0].naturalWidth) images[0].dispatchEvent(new Event("load"));
     return frame;
   }
@@ -301,34 +298,61 @@
     text(frame.shell.querySelector("[data-live-label]"),state === "off" ? "未启动" : state === "paused" ? "已暂停预览" : "画面未更新");
     text(frame.shell.querySelector("[data-frame-message]"),message); frame.healthy = false;
   }
-  async function loadFrame(frame,camera,serverTime) {
-    frame.running = !!camera.running;
-    if (!camera.running) { frameUnavailable(frame,"off","设备未启动 · 暂无监控画面"); frame.version = null; return; }
-    // preview_ts and frames are the existing server's content-version hints. No cache-busting URL.
-    var version = String(camera.preview_ts || camera.frames || ""), ts = Number(camera.preview_ts) * 1000;
-    if (ts && serverTime) frame.stamp = Date.now() - Math.max(0,serverTime - ts);
-    if (camera.state === "fault") { frameUnavailable(frame,"stale","监测不可用，画面仅供参考"); return; }
-    if (frame.busy || !version || version === frame.version) return;
-    frame.busy = true; var generation = frame.generation;
-    try {
-      var headers = { Accept:"image/jpeg" }; if (frame.etag) headers["If-None-Match"] = frame.etag; if (frame.modified) headers["If-Modified-Since"] = frame.modified;
-      var response = await request("/api/frame/" + encodeURIComponent(camera.camera_id),{ headers:headers });
-      if (response.status === 304) { frame.version = version; return; }
-      if (!response.ok || !(response.headers.get("Content-Type") || "").includes("image/")) throw Error("画面暂不可用");
-      var url = URL.createObjectURL(await response.blob()), next = 1 - frame.index, image = frame.images[next], previous = frame.urls[next];
-      image.src = url;
-      try { await image.decode(); } catch (error) { URL.revokeObjectURL(url); image.removeAttribute("src"); throw error; }
-      if (generation !== frame.generation || document.hidden || !frame.running) { URL.revokeObjectURL(url); image.removeAttribute("src"); return; }
-      if (previous) URL.revokeObjectURL(previous); frame.urls[next] = url;
-      frame.etag = response.headers.get("ETag"); frame.modified = response.headers.get("Last-Modified");
-      requestAnimationFrame(function () {
-        if (generation !== frame.generation || document.hidden) return;
-        frame.images[frame.index].classList.remove("is-current"); image.classList.add("is-current"); frame.index = next; frame.shell.dataset.frameState = "ready";
-      });
-      frame.version = version; frame.healthy = true; if (!ts) frame.stamp = Date.now();
+  function paintFrameStatus(frame) {
+    if (!frame.running) { frameUnavailable(frame,"off","设备未启动 · 暂无监控画面"); return; }
+    if (!frame.hasFrame) return;
+    if (frame.stamp && Date.now() - frame.stamp > 6000) { frameUnavailable(frame,"stale","画面已过期，请核对视频源"); return; }
+    if (frame.stateAt && Date.now() - frame.stateAt > 6000) { frameUnavailable(frame,"stale","状态尚未同步，画面仅供参考"); return; }
+    if (frame.camera && frame.camera.state === "fault") {
+      frame.shell.dataset.frameState = "fault"; frame.healthy = false;
+      text(frame.shell.querySelector("[data-live-label]"),"画面更新 · 判定不可用");
+    } else {
+      frame.shell.dataset.frameState = "ready"; frame.healthy = true;
       text(frame.shell.querySelector("[data-live-label]"),"LIVE · 本机画面");
+    }
+  }
+  function scheduleFrame(frame,delay) {
+    clearTimeout(frame.timer); frame.timer = 0;
+    if (document.hidden || disposed || !frame.running || !frame.camera) return;
+    frame.timer = setTimeout(async function () {
+      frame.timer = 0; var started = Date.now();
+      await loadFrame(frame); age(frame);
+      scheduleFrame(frame,Math.max(50,frame.interval - (Date.now() - started)));
+    },delay);
+  }
+  function frameTimestamp(frame,response) {
+    var value = response.headers.get("X-Frame-Age"), ageSeconds = Number(value);
+    if (value !== null && Number.isFinite(ageSeconds) && ageSeconds >= 0) frame.stamp = Date.now() - ageSeconds * 1000;
+    else if (frame.camera && frame.camera.preview_ts) frame.stamp = Number(frame.camera.preview_ts) * 1000 + frame.clockOffset;
+  }
+  async function loadFrame(frame) {
+    if (frame.busy || document.hidden || disposed || !frame.running || !frame.camera) return;
+    frame.busy = true; var generation = frame.generation, url = null, image = null, committed = false;
+    try {
+      var headers = { Accept:"image/jpeg" }; if (frame.etag && frame.hasFrame) headers["If-None-Match"] = frame.etag;
+      var response = await request("/api/frame/" + encodeURIComponent(frame.camera.camera_id),{ headers:headers });
+      if (generation !== frame.generation || document.hidden || disposed || !frame.running) return;
+      if (response.status === 304) { frameTimestamp(frame,response); paintFrameStatus(frame); return; }
+      if (!response.ok || !(response.headers.get("Content-Type") || "").includes("image/")) throw Error("画面暂不可用");
+      url = URL.createObjectURL(await response.blob());
+      var next = 1 - frame.index, previous = frame.urls[next]; image = frame.images[next];
+      image.src = url;
+      await image.decode();
+      await new Promise(function (resolve) {
+        requestAnimationFrame(function () {
+          if (generation === frame.generation && !document.hidden && !disposed && frame.running) {
+            frame.images[frame.index].classList.remove("is-current"); image.classList.add("is-current"); frame.index = next;
+            if (previous) URL.revokeObjectURL(previous); frame.urls[next] = url; committed = true;
+            frame.etag = response.headers.get("ETag"); frame.hasFrame = true; frameTimestamp(frame,response); paintFrameStatus(frame);
+          }
+          resolve();
+        });
+      });
     } catch (_) { if (!document.hidden) frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); }
-    finally { frame.busy = false; }
+    finally {
+      if (url && !committed) { URL.revokeObjectURL(url); if (image && image.getAttribute("src") === url) image.removeAttribute("src"); }
+      frame.busy = false;
+    }
   }
   function age(frame) {
     var label = frame.shell.querySelector("[data-frame-age]");
@@ -336,10 +360,12 @@
     if (!frame.stamp) { text(label,"等待首帧"); return; }
     var elapsed = Math.max(0,Math.floor((Date.now() - frame.stamp) / 1000));
     text(label,elapsed < 1 ? "刚刚更新" : elapsed + " 秒前",true);
-    if (elapsed > 6 && frame.shell.dataset.frameState === "ready") frameUnavailable(frame,"stale","画面已过期，请核对视频源");
+    if (elapsed > 6) frameUnavailable(frame,"stale","画面已过期，请核对视频源");
   }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
+    frame.camera = camera; frame.running = !!camera.running; frame.stateAt = Date.now(); frame.clockOffset = Date.now() - serverTime;
+    frame.interval = Math.max(200,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
     var card = frame.card, state = camera.state || "init";
     if (!camera.running && state !== "fault") state = "init";
     var level = state === "init" ? "none" : camera.level || "none";
@@ -401,7 +427,8 @@
     text(card.querySelector("[data-mode]"),(camera.running ? ({ custom:"自定义权重",coco:"COCO 人体 + 火焰先验",heuristic:"纯颜色先验" }[mode] || "未加载") : "尚未推理") + (camera.simulated ? " · 合成演示" : ""));
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
-    loadFrame(frame,camera,serverTime); age(frame);
+    paintFrameStatus(frame); age(frame);
+    if (!frame.timer && !frame.busy) scheduleFrame(frame,0);
   }
   function updateBanner(data) {
     var cameras = data.cameras || [], events = data.active_events || [], running = cameras.filter(function (c) { return c.running; }).length, faults = cameras.filter(function (c) { return c.state === "fault"; }).length;
@@ -482,13 +509,13 @@
     clearTimeout(pollTimer);
     if (document.hidden) {
       controllers.forEach(function (controller) { controller.abort(); }); finishNumbers();
-      frames.forEach(function (frame) { frame.generation++; frameUnavailable(frame,"paused","页面已隐藏，预览已暂停"); });
+      frames.forEach(function (frame) { clearTimeout(frame.timer); frame.timer = 0; frame.generation++; frameUnavailable(frame,"paused","页面已隐藏，预览已暂停"); });
       if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(function () {});
-    } else schedule(0);
+    } else { schedule(0); frames.forEach(function (frame) { scheduleFrame(frame,0); }); }
   });
   window.addEventListener("pagehide",function () {
     disposed = true; clearTimeout(pollTimer); controllers.forEach(function (controller) { controller.abort(); });
-    frames.forEach(function (frame) { frame.urls.forEach(function (url) { if (url) URL.revokeObjectURL(url); }); });
+    frames.forEach(function (frame) { clearTimeout(frame.timer); frame.timer = 0; frame.generation++; frame.etag = null; frame.hasFrame = false; frame.urls.forEach(function (url) { if (url) URL.revokeObjectURL(url); }); frame.urls = [null,null]; });
   });
   window.addEventListener("pageshow",function () { disposed = false; schedule(0); });
   document.querySelectorAll(".camera-card").forEach(function (card) {
