@@ -1594,6 +1594,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------------------- API
     def api_state(req: Request) -> Response:
         status = site.service.status()
+        replay_limits = getattr(site.service, "_replay_thresholds", None)
         cameras = list(status["cameras"])
         known = {str(item.get("camera_id")) for item in cameras}
         for row in site.storage.list_cameras():
@@ -1624,7 +1625,8 @@ def build_router(site: Site) -> Router:
         return Response.json(
             {
                 "cameras": cameras,
-                "replay_thresholds": {key: status["settings"][key] for key in ("notice_seconds", "warning_seconds", "emergency_seconds")},
+                # 演示回放用的是本次压缩阈值，进度条刻度要跟它一致，不能拿正式设置。
+                "replay_thresholds": {key: (getattr(replay_limits, key) if replay_limits else status["settings"][key]) for key in ("notice_seconds", "warning_seconds", "emergency_seconds")},
                 "active_events": active,
                 "recent_events": [
                     {

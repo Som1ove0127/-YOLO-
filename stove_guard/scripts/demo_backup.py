@@ -107,7 +107,7 @@ def seed(storage: Storage, root: Path) -> int:
     stove = [[float(x), float(y)] for x, y in STOVE_ZONE]
     work = [[float(x), float(y)] for x, y in WORK_ZONE]
     camera_id = storage.add_camera(
-        name="厨房主灶（合成）", source="synthetic:6", location="演示厨房", zone_stove=stove, zone_work=work
+        name="厨房主灶（合成）", source="synthetic:1", location="演示厨房", zone_stove=stove, zone_work=work
     )
     backup_camera = storage.add_camera(name="厨房备灶（未接入）", source="0", location="演示厨房")
     storage.update_camera(backup_camera, enabled=0)
@@ -214,8 +214,9 @@ def main(argv: list[str] | None = None) -> int:
 
     notifier = Notifier(storage, sound=False)
     service = MonitorService(storage, notifier, root, sound=False)
+    # 15 fps 是答辩演示的观感下限：6 fps 时画面像翻页，合成渲染本身只要 1.3 ms/帧。
     service.update_settings({"notice_seconds": 60.0, "warning_seconds": 120.0, "emergency_seconds": 240.0,
-                             "inference_fps": 6.0, "preview_fps": 6.0})
+                             "inference_fps": 15.0, "preview_fps": 15.0})
     live = True
     try:
         service.start()

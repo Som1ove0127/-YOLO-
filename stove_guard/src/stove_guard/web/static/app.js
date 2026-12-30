@@ -543,8 +543,14 @@
   }
   function paintFrameStatus(frame) {
     if (frame.camera && frame.camera.playback_ended) {
-      frameUnavailable(frame,"off","视频播放结束 · 停止检测，不代表风险解除");
-      text(frame.shell.querySelector("[data-live-label]"),"回放已结束"); return;
+      // Keep the last analysed frame on screen: the demo ends with the evidence
+      // the audience is discussing, not with an empty stage.
+      if (frame.hasFrame) {
+        frame.shell.dataset.frameState = "ended"; frame.healthy = false;
+        text(frame.shell.querySelector("[data-live-label]"),"回放已结束 · 保留最后一帧");
+        text(frame.shell.querySelector("[data-frame-message]"),"视频播放结束 · 停止检测，不代表风险解除");
+      } else frameUnavailable(frame,"off","视频播放结束 · 停止检测，不代表风险解除");
+      return;
     }
     if (!frame.running) { frameUnavailable(frame,"off",frame.card?.dataset.simulated === "true" && frame.card.querySelector("[data-clock]") ? "三维场景预览 · 监测未启动" : "设备未启动 · 暂无监控画面"); return; }
     if (frame.camera && frame.camera.playback_paused && frame.hasFrame) {
@@ -611,6 +617,7 @@
   function age(frame) {
     if (frame.camera && frame.camera.playback_paused && frame.hasFrame) return;
     var label = frame.shell.querySelector("[data-frame-age]");
+    if (frame.camera && frame.camera.playback_ended && frame.hasFrame) { text(label,"回放已结束 · 最后一帧"); return; }
     if (!frame.running) { text(label,"尚无画面"); return; }
     if (!frame.stamp) { text(label,"等待首帧"); return; }
     var elapsed = Math.max(0,Math.floor((Date.now() - frame.stamp) / 1000));
@@ -619,11 +626,13 @@
   }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
-    if (!camera.running && frame.running) {
+    if (!camera.running && frame.running && !camera.playback_ended) {
       clearTimeout(frame.timer); frame.timer = 0; frame.generation++;
       frame.hasFrame = false; frame.etag = null; frame.stamp = 0;
       frame.images.forEach(function (image) { image.removeAttribute("src"); });
       frame.urls.forEach(function (url) { if (url) URL.revokeObjectURL(url); }); frame.urls = [null,null];
+    } else if (!camera.running) {
+      clearTimeout(frame.timer); frame.timer = 0;
     }
     frame.camera = camera; frame.running = !!camera.running; frame.stateAt = Date.now(); frame.clockOffset = Date.now() - serverTime;
     var videoMeta = camera.source_meta || {}, progress = frame.card.querySelector("[data-video-progress]");
@@ -631,7 +640,9 @@
       progress.hidden = videoMeta.source !== "file";
       if (!progress.hidden) text(progress,(camera.playback_ended ? "视频已结束" : "本地视频 · 实时抽帧") + " · " + seconds(videoMeta.position_seconds) + " / " + seconds(videoMeta.duration_seconds) + " · 原声音不播放");
     }
-    frame.interval = Math.max(200,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
+    // A 5 fps camera still polls at 200 ms, but the demo replay may be encoded
+    // at 15 fps and would otherwise be clamped into a slideshow.
+    frame.interval = Math.max(60,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
     var card = frame.card, state = camera.state || "init";
     if (!camera.running && state !== "fault") state = "init";
     var level = state === "init" ? "none" : camera.level || "none";
@@ -670,7 +681,9 @@
     }
     var ack = card.querySelector(".ack-form"); if (ack) ack.hidden = isAcked || !id;
     card.dataset.acked = String(isAcked); text(card.querySelector("[data-ack-status]"),isAcked ? "已确认 · 持续风险仍需现场处理" : "确认仅记录处置，不代表风险解除");
-    pill(card.querySelector("[data-state-pill]"),!camera.running && state === "init" ? "未启动" : STATE[state] || "状态待核对",TONE[state] || "muted");
+    var stateLabel = !camera.running && state === "init" ? "未启动" : STATE[state] || "状态待核对";
+    if (camera.playback_ended) stateLabel = "回放结束";
+    pill(card.querySelector("[data-state-pill]"),stateLabel,TONE[state] || "muted");
     pill(card.querySelector("[data-level-pill]"),level === "none" ? "无预警" : LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
     var limits = latestData.replay_thresholds || {};
     if (limits.emergency_seconds) card.dataset.threshold = limits.emergency_seconds;

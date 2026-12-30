@@ -464,6 +464,14 @@ class MonitorService:
             # Recorded-file timers follow media time. Pause never adds away time,
             # speed affects presentation only. A seek always starts a new segment.
             risk_ts = float((packet.meta or {}).get("position_seconds", ts)) if self._replay_camera_id == runtime.camera_id and source.kind == "file" else ts
+            # Evidence always quotes the replay clock of the current material:
+            # media time for recorded files, scripted timeline seconds for the
+            # synthetic scene (its packet ts is wall time and would print epochs).
+            replay_clock = self._replay_camera_id == runtime.camera_id and source.kind in {"file", "synthetic"}
+            replay_position = (
+                float((packet.meta or {}).get("position_seconds" if source.kind == "file" else "virtual_t") or 0.0)
+                if replay_clock else 0.0
+            )
             tick = Tick(
                 ts=risk_ts,
                 flame=observation.flame,
@@ -492,7 +500,7 @@ class MonitorService:
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
             if self._replay_camera_id == runtime.camera_id and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
                 self.storage.add_event_action(effects["event_id"], action="replay_position",
-                    detail=f"回放位置 {risk_ts:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
+                    detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
             latest = self._latest_state(runtime, result, observation, effects)
             latest["source_meta"] = dict(packet.meta or {})
             summary = runtime.replay_summary
@@ -503,8 +511,8 @@ class MonitorService:
                     summary[label + "_frames"] += int(observation.valid and bool(present))
                 summary["max_away_seconds"] = round(max(summary["max_away_seconds"], result.elapsed_seconds), 2)
                 summary["simulated"] = observation.simulated
-                if source.kind == "file" and result.level.value != "none" and observation.valid:
-                    summary["milestones"].setdefault(result.level.value, round(risk_ts, 2))
+                if replay_clock and result.level.value != "none" and observation.valid:
+                    summary["milestones"].setdefault(result.level.value, round(replay_position, 2))
                 if effects.get("event_id") and effects["event_id"] not in summary["event_ids"]:
                     summary["event_ids"].append(effects["event_id"])
             with runtime.replay_lock:
