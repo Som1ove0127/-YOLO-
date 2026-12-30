@@ -66,6 +66,33 @@
   function finishNumbers() {
     numbers.forEach(function (entry, el) { cancelAnimationFrame(entry.raf); el.textContent = entry.final; }); numbers.clear();
   }
+  function loginOptions(form) {
+    var user = form.elements.username, password = form.elements.password;
+    var remember = form.querySelector("[data-remember]"), reveal = form.querySelector("[data-reveal]");
+    var key = "sg-login-name";
+    form.querySelector(".login-options").hidden = false;
+    function mask() { password.type = "password"; reveal.checked = false; }
+    mask();
+    reveal.addEventListener("change", function () { password.type = reveal.checked ? "text" : "password"; });
+    window.addEventListener("pagehide", mask);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) mask(); });
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved && !user.value) user.value = saved;
+      remember.checked = !!saved && saved === user.value;
+    } catch (_) { remember.parentElement.hidden = true; }
+    function forget() { try { localStorage.removeItem(key); } catch (_) {} }
+    remember.addEventListener("change", function () { if (!remember.checked) forget(); });
+    form.addEventListener("submit", function () {
+      mask();
+      if (remember.checked) {
+        try { localStorage.setItem(key, user.value.trim()); } catch (_) {}
+      } else forget();
+    });
+  }
+  var login = document.querySelector("form[data-login]");
+  if (login) loginOptions(login);
+
   function preferences() {
     var off = body.dataset.motion === "off", dark = body.dataset.theme === "dark", wall = body.dataset.wall === "on";
     document.querySelectorAll('[data-pref="motion"]').forEach(function (el) { el.checked = off; });

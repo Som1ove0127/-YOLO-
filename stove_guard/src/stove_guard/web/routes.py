@@ -206,42 +206,43 @@ def build_router(site: Site) -> Router:
         )
 
     # ------------------------------------------------------------------ session
-    def login_page(req: Request) -> Response:
-        if req.user:
-            return Response.redirect(_safe_next(req.query.get("next", "/")))
-        next_url = _safe_next(req.query.get("next", "/"))
+    def _login_form(next_url: str, username: str = "", error: str = "") -> Response:
+        message = f'<p class="login-error" role="alert">{H.esc(error)}</p>' if error else ""
         body = f"""
 <div class="login-shell">
   <div class="login-card">
     <div class="login-brand"><span class="brand-mark" aria-hidden="true"><i></i></span>
-      <div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
-    <form method="post" action="/login" class="stack" autocomplete="on">
+      <div><h1>灶台守护</h1><p>登录本机监测控制台</p></div></div>
+    {message}
+    <form method="post" action="/login" class="stack" data-login>
       <input type="hidden" name="next" value="{H.esc(next_url)}">
-      {H.field("用户名", "username", "", required=True)}
-      {H.field("密码", "password", "", kind="password", required=True)}
+      <label class="field"><span>用户名</span>
+        <input type="text" name="username" value="{H.esc(username)}" autocomplete="username" required></label>
+      <label class="field"><span>密码</span>
+        <input type="password" name="password" autocomplete="current-password" required></label>
+      <div class="login-options" hidden>
+        <label><input type="checkbox" data-remember>记住用户名</label>
+        <label><input type="checkbox" data-reveal>显示密码</label>
+      </div>
       {H.submit("登录", "primary")}
     </form>
-    <p class="hint">桌面端沿用本机账号。首次新建时自行设置管理员密码，命令行部署的初始密码请查看启动终端。</p>
+    <p class="hint">使用本机账号登录。首次启动桌面端时设置管理员密码，命令行部署请查看启动终端。</p>
   </div>
 </div>"""
-        return Response.html(H.page("登录", body, user=None, active=""))
+        return Response.html(H.page("登录", body, user=None, active=""), status=401 if error else 200)
+
+    def login_page(req: Request) -> Response:
+        next_url = _safe_next(req.query.get("next", "/"))
+        if req.user:
+            return Response.redirect(next_url)
+        return _login_form(next_url)
 
     def login_submit(req: Request) -> Response:
         next_url = _safe_next(req.param("next", default="/"))
         try:
             user, token = site.auth.login(req.param("username"), req.param("password"))
         except Exception as exc:  # noqa: BLE001 - AuthError and friends
-            body = f"""
-<div class="login-shell"><div class="login-card">
-<div class="login-brand"><span class="brand-mark" aria-hidden="true"><i></i></span><div><h1>灶台守护</h1><p>本地离人干烧预警控制台</p></div></div>
-<div class="toast toast-error">{H.esc(str(exc))}</div>
-<form method="post" action="/login" class="stack">
-  <input type="hidden" name="next" value="{H.esc(next_url)}">
-  {H.field("用户名", "username", req.param("username"), required=True)}
-  {H.field("密码", "password", "", kind="password", required=True)}
-  {H.submit("登录", "primary")}
-</form></div></div>"""
-            return Response.html(H.page("登录", body, user=None, active=""), status=401)
+            return _login_form(next_url, req.param("username"), str(exc) or "登录失败")
         response = Response.redirect(next_url)
         response.with_cookie("sg_session", token, max_age=int(site.auth.session_ttl_seconds))
         site.storage.log("login", f"用户 {user['username']} 登录", level="info")

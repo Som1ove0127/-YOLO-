@@ -11,6 +11,7 @@ import traceback
 HERE = Path(__file__).resolve().parent
 BASE = HERE if (HERE / "src").is_dir() else HERE.parent
 sys.path.insert(0, str(BASE / "src"))
+sys.path.insert(0, str(HERE))
 USER = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "StoveGuard"
 USER.mkdir(exist_ok=True, parents=True)
 # pythonw.exe has no console. WSGI, logging and inference libraries expect streams.
@@ -20,16 +21,17 @@ os.environ.setdefault("YOLO_OFFLINE", "true")
 os.environ.setdefault("YOLO_CONFIG_DIR", str(USER / "inference"))
 os.environ.setdefault("MPLCONFIGDIR", str(USER / "plot-cache"))
 
-from PySide6.QtCore import QEvent, QTimer, QUrl, QLockFile, QStandardPaths
+from PySide6.QtCore import QEvent, QTimer, QUrl, QLockFile, QStandardPaths, Qt
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-                               QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon)
-from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor
+                               QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon,
+                               QPushButton)
+from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor, QWebEngineProfile, QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 HOST = "127.0.0.1"
-NAME = "灶安 StoveGuard"
+from client_ui import NAME, Preferences, SettingsDialog, Startup, close_question, monitor_summary, new_alerts
 
 
 def workspace():
@@ -94,18 +96,24 @@ def initialize_user(auth):
 class Console:
     server = service = storage = None
 
-    def open(self, root, port):
+    def open(self, root, port, splash=None):
         self.url = f"http://{HOST}:{port}/"
         if existing_console(port):
             return True
+        if splash:
+            splash.step(2, "正在打开本机工作目录和监测数据库")
         from stove_guard.cli import _build, _ensure_default_target, _ensure_synthetic_camera
         from stove_guard.web import create_app, run_server
         root, self.storage, auth, notifier, self.service = _build(argparse.Namespace(root=root))
         if self.storage.count_users() == 0:
+            if splash:
+                splash.hide()
             if not initialize_user(auth):
                 return False
             _ensure_default_target(self.storage)
             _ensure_synthetic_camera(self.storage, speed=1)
+        if splash:
+            splash.step(3, "正在启动本机服务")
         self.storage.close_orphan_events(reason="console_started_standby")
         site = create_app(storage=self.storage, service=self.service, auth=auth, notifier=notifier, root=root)
         self.server = run_server(site, HOST, port)
@@ -140,26 +148,58 @@ class Window(QMainWindow):
         super().__init__()
         self.console = console
         self.notified = {}
+        self.last_event = None
+        self.prefs = Preferences(USER, port)
+        self.force_exit = self.admin = False
+        self.command = None
+        self.signed_in = False
         self.setWindowTitle(NAME)
         self.setMinimumSize(780, 560)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1440, int(screen.width()*.92)), min(940, int(screen.height()*.9)))
+        geometry = self.prefs.store.value("geometry")
+        if geometry:
+            self.restoreGeometry(geometry)
+        # A named profile preserves local display choices and the optional username only.
+        # Session cookies live in memory. Never persist credentials across launches.
+        profile = QWebEngineProfile(f"StoveGuard-{port}", self)
+        profile.setPersistentStoragePath(str(USER / f"web-{port}"))
+        profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.NoPersistentCookies)
+        profile.setHttpCacheType(QWebEngineProfile.HttpCacheType.MemoryHttpCache)
         self.web = QWebEngineView(self)
+        self.web.setPage(QWebEnginePage(profile, self.web))
+        self.profile = profile
         self.setCentralWidget(self.web)
-        profile = self.web.page().profile()
         self.guard = OnlyLocal(port, self)
         profile.setUrlRequestInterceptor(self.guard)
         profile.downloadRequested.connect(self.download)
         self.web.titleChanged.connect(self.on_title)
+        self.web.loadStarted.connect(self.loading)
         self.web.loadFinished.connect(self.loaded)
+        self.statusBar().setSizeGripEnabled(False)
+        self.readout = QLabel()
+        self.readout.setStyleSheet("padding: 4px 10px;")
+        self.statusBar().addWidget(self.readout, 1)
+        for title, slot in [("客户端设置", self.settings_dialog), ("关于灶安", self.about)]:
+            button = QPushButton(title)
+            button.setFlat(True)
+            button.clicked.connect(slot)
+            self.statusBar().addPermanentWidget(button)
         self.web.settings().setAttribute(self.web.settings().WebAttribute.FullScreenSupportEnabled, True)
         self.web.page().fullScreenRequested.connect(self.fullscreen)
         self.web.page().renderProcessTerminated.connect(lambda *_: self.statusBar().showMessage("画面进程已退出，按 F5 重载"))
         self.tray = QSystemTrayIcon(QApplication.windowIcon(), self)
         self.tray.setToolTip(NAME)
         self.menu = QMenu(self)
-        for label, slot, key in [("打开灶安", self.restore, ""), ("刷新页面", self.web.reload, "F5"),
-                                 ("返回总览", self.home, "Alt+Home"), ("退出灶安", self.close, "Ctrl+Q")]:
+        self.tray_state = self.menu.addAction("正在连接")
+        self.tray_state.setEnabled(False)
+        self.menu.addSeparator()
+        self.menu.addAction("打开灶安", self.restore)
+        self.switch = self.menu.addAction("监测开关", self.monitor_action)
+        self.menu.addSeparator()
+        for label, slot, key in [("刷新页面", self.web.reload, "F5"), ("返回总览", self.home, "Alt+Home"),
+                                 ("客户端设置", self.settings_dialog, "Ctrl+,"),
+                                 ("关于灶安", self.about, ""), ("退出灶安", self.quit_client, "Ctrl+Q")]:
             action = QAction(label, self)
             action.triggered.connect(slot)
             if key:
@@ -167,18 +207,19 @@ class Window(QMainWindow):
             self.menu.addAction(action)
             self.addAction(action)
         self.tray.setContextMenu(self.menu)
-        self.tray.messageClicked.connect(self.restore)
+        self.tray.messageClicked.connect(self.open_alert)
         self.tray.activated.connect(self.tray_clicked)
         if self.tray.isSystemTrayAvailable():
             self.tray.show()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.check_alerts)
-        if console.storage:
-            self.timer.start(1500)
+        self.timer.start(1500)
+        self.check_alerts()
         self.home()
 
     def fullscreen(self, request):
         request.accept()
+        self.statusBar().setVisible(not request.toggleOn())
         if request.toggleOn():
             self.was_maximized = self.isMaximized()
             self.showFullScreen()
@@ -190,11 +231,68 @@ class Window(QMainWindow):
     def home(self):
         self.web.setUrl(QUrl(self.console.url))
 
+    def loading(self):
+        self.admin = self.signed_in = False
+        self.switch.setEnabled(False)
+
     def loaded(self, ok):
-        if not ok:
-            self.statusBar().showMessage("页面未加载完成，请确认本机服务可用，按 F5 重试", 7000)
-        elif not self.console.server:
-            self.statusBar().showMessage("已连接现有本机服务，退出窗口后该服务仍会运行。", 5000)
+        # An HTTP 401 after a bad password still has a usable login form.
+        if not ok and self.web.url().path() != "/login":
+            self.statusBar().showMessage("页面未加载完成，请检查本机服务，按 F5 重试", 7000)
+        self.web.page().runJavaScript("""
+            document.body?.dataset.authenticated === 'true'
+                ? (document.body.dataset.admin === 'true' ? 'admin' : 'user') : 'guest'
+        """, self.session_state)
+
+    def session_state(self, role):
+        self.admin = role == "admin"
+        self.signed_in = role in ("admin", "user")
+        self.switch.setEnabled(True)
+        self.update_status()
+
+    def settings_dialog(self):
+        self.restore()
+        try:
+            SettingsDialog(self).exec()
+        except OSError as exc:
+            QMessageBox.warning(self, NAME, f"无法读取启动选项，{exc}")
+
+    def about(self):
+        from stove_guard import __version__
+        self.restore()
+        mode = "客户端管理本机服务" if self.console.server else "连接已有服务，退出客户端不会停止该服务"
+        QMessageBox.about(self, "关于灶安", f"<b>{NAME}　{__version__}</b><p>基于YOLO的灶台离人干烧预警系统的设计与实现</p>"
+                          f"<p>{mode}<br>{self.console.url}</p>系统提示离人用火风险，不能确认锅内是否已干烧。")
+
+    def monitor_action(self):
+        self.restore()
+        command = self.command
+        self.update_status()
+        if not command or command != self.command:
+            self.web.setUrl(QUrl(self.console.url + "monitor"))
+            return
+        start = command == "start"
+        text = ("将启动全部已启用的视频源，可能使用摄像头。" if start else
+                "停止将释放全部视频源并结束当前计时，不能证明风险已解除。")
+        if QMessageBox.question(self, "开始监测？" if start else "停止监测？", text + " 确认后打开监测开关页。",
+                                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        self.update_status()
+        if command != self.command:
+            self.statusBar().showMessage("状态已变化，请重新检查监测开关", 5000)
+            return
+        # Post with the current view's login and CSRF. Server-side checks remain authoritative.
+        self.web.page().runJavaScript("""
+            (() => {
+              const csrf = document.querySelector('meta[name=csrf]')?.content;
+              if (!csrf || document.body.dataset.admin !== 'true') return false;
+              const form = document.createElement('form'), token = document.createElement('input');
+              form.method = 'post'; form.action = '/monitor/%s';
+              token.name = 'csrf'; token.type = 'hidden'; token.value = csrf;
+              form.append(token); document.body.append(form); form.submit(); return true;
+            })()
+        """ % command, lambda ok: None if ok else self.statusBar().showMessage("请重新登录并检查监测开关", 5000))
 
     def download(self, request):
         folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
@@ -209,26 +307,49 @@ class Window(QMainWindow):
     def on_title(self, title):
         self.setWindowTitle(f"{NAME}   —   {title.split(' · ')[0]}")
 
+    def update_status(self):
+        self.command = None
+        label = "打开监测开关"
+        if not self.console.service:
+            title, detail = "连接已有服务", "由独立服务管理监测"
+        else:
+            status = self.console.service.status()
+            title, detail = monitor_summary(status)
+            monitor = status["monitor"]
+            if self.admin and monitor["mode"] != "replay":
+                self.command = "start" if monitor["state"] == "stopped" else "stop"
+                label = "开始监测…" if self.command == "start" else "停止监测…"
+            if self.signed_in:
+                limits = " / ".join(f"{float(status['settings'][k + '_seconds']):g}"
+                                    for k in ("notice", "warning", "emergency"))
+                kind = "分析" if monitor["mode"] == "replay" else "监测"
+                detail += f"    ·    {kind}阈值 {limits} 秒"
+            else:
+                detail = "请登录查看详情"
+        self.switch.setText(label)
+        self.tray_state.setText(title)
+        self.tray.setToolTip(f"{NAME} · {title}")
+        self.readout.setText(f"{title}    ·    {detail}")
+
     def check_alerts(self):
-        from stove_guard.notifier import suppression_reason
-        import time
+        self.update_status()
+        if not self.console.storage:
+            return
         rows = self.console.storage.query(
-            "SELECT id,current_level,repeat_count,quiet_until,exempt_until FROM events "
+            "SELECT id,source_kind,current_level,repeat_count,quiet_until,exempt_until FROM events "
             "WHERE source_kind='live' AND ended_at IS NULL")
-        current = {}
-        for row in rows:
-            key = (row["current_level"], row["repeat_count"])
-            current[row["id"]] = key
-            if suppression_reason(row, time.time()):
-                current.pop(row["id"])
-                continue
-            if self.notified.get(row["id"]) == key:
-                continue
-            level = {"notice": "轻提示", "warning": "警示", "emergency": "紧急"}.get(key[0])
-            if level and not self.isActiveWindow():
-                self.tray.showMessage("灶安 · " + level, "检测到灶台离人用火风险，请及时核查。",
-                                      QSystemTrayIcon.MessageIcon.Warning)
-        self.notified = current
+        self.notified, pending = new_alerts(rows, self.notified)
+        if self.isActiveWindow() or not self.prefs.notify() or not self.tray.isVisible():
+            return
+        for event, level in pending:
+            self.last_event = event
+            self.tray.showMessage("灶安 · " + level, "检测到灶台离人用火风险，请及时核查。",
+                                  QSystemTrayIcon.MessageIcon.Warning)
+
+    def open_alert(self):
+        self.restore()
+        if self.last_event:
+            self.web.setUrl(QUrl(self.console.url + f"events/{int(self.last_event)}"))
 
     def tray_clicked(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
@@ -236,7 +357,8 @@ class Window(QMainWindow):
 
     def restore(self):
         if self.isMinimized() or not self.isVisible():
-            self.showNormal()
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+            self.show()
         self.raise_()
         self.activateWindow()
 
@@ -249,15 +371,34 @@ class Window(QMainWindow):
     def hide_if_minimized(self):
         if self.isMinimized():
             self.hide()
-            self.tray.setToolTip("灶安 · 单击返回控制台")
+
+    def quit_client(self):
+        self.restore()
+        self.force_exit = True
+        self.close()
 
     def closeEvent(self, event):
-        if self.console.service and self.console.service.status()["monitor"]["state"] != "stopped":
-            if QMessageBox.question(self, "停止监测并退出？", "退出将停止监测和本机提醒。需要后台值守请最小化到托盘。",
+        mode = "quit" if self.force_exit or not self.tray.isVisible() else self.prefs.close_mode()
+        self.force_exit = False
+        remember = False
+        if mode == "ask":
+            mode, remember = close_question(self)
+        if mode == "quit" and self.console.service and self.console.service.status()["monitor"]["state"] != "stopped":
+            if QMessageBox.question(self, "停止任务并退出？", "将停止监测或视频分析及本机提醒。需要后台值守请收进托盘。",
                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                     QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
                 event.ignore()
                 return
+        if remember and mode != "cancel":
+            self.prefs.store.setValue("close", mode)
+        if mode != "quit":
+            event.ignore()
+            if mode == "tray":
+                self.hide()
+            return
+        if not self.isFullScreen():
+            self.prefs.store.setValue("geometry", self.saveGeometry())
+        self.prefs.store.sync()
         self.timer.stop()
         self.tray.hide()
         event.accept()
@@ -291,12 +432,18 @@ def main():
         QMessageBox.critical(None, NAME, "无法创建窗口通信通道。")
         return 1
     console = Console()
+    splash = None if args.smoke_test else Startup()
+    window = None
     try:
+        if splash:
+            splash.step(1, "正在检查本机服务与工作目录")
         root = args.root or workspace()
         if args.smoke_test and not existing_console(args.port) and not (root / "outputs/stove_guard.db").exists():
             return 4
-        if not console.open(root, args.port):
+        if not console.open(root, args.port, splash):
             return 0
+        if splash:
+            splash.step(4, "正在打开监测控制台")
         window = Window(console, args.port)
         def activate():
             while ipc.hasPendingConnections():
@@ -307,15 +454,25 @@ def main():
             window.web.loadFinished.connect(lambda ok: app.exit(0 if ok else 2))
             QTimer.singleShot(25000, lambda: app.exit(3))
         else:
-            window.show()
+            def show_window():
+                if splash.isVisible():
+                    splash.hide()
+                    window.show()
+            window.web.loadFinished.connect(show_window)
+            QTimer.singleShot(6000, show_window)
         return app.exec()
     except Exception as exc:
         (USER / "startup-error.log").write_text(traceback.format_exc(), encoding="utf8")
-        if not args.smoke_test:
-            QMessageBox.critical(None, NAME, f"启动失败，{exc}")
+        if splash:
+            splash.hide()
+            QMessageBox.critical(None, NAME, f"启动失败，{exc}\n请查看 {USER / 'startup-error.log'}")
         return 1
     finally:
         ipc.close()
+        if window:
+            window.timer.stop()
+            window.web.deleteLater()
+            app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         console.close()
 
 

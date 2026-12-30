@@ -233,7 +233,7 @@ def page(
 <link rel="stylesheet" href="{asset('app.css')}">
 {extra_head}
 </head>
-<body data-page="{esc(active)}" data-authenticated="{"true" if user else "false"}">
+<body data-page="{esc(active)}" data-authenticated="{"true" if user else "false"}" data-admin="{"true" if user and user.get("role") == "admin" else "false"}">
 <div class="bg" aria-hidden="true"></div>
 <script>
 /* Apply local display choices before the first visible element is parsed. */

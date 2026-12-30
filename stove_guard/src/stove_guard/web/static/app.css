@@ -425,8 +425,13 @@ summary { padding:6px 0; font-size:12.5px; color:var(--accent); cursor:pointer; 
 }
 .login-brand { display:flex; align-items:center; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--line); }
 .login-brand h1 { margin:0; font-size:20px; letter-spacing:-.02em; }
-.login-brand p { margin:3px 0 0; font:500 10.5px/1.4 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
-.login-card > .hint { margin-top:18px; font-size:11.5px; }
+.login-brand p { margin:3px 0 0; font:13px/1.5 var(--sans); color:var(--dim); }
+.login-card > .hint { margin-top:18px; font-size:12.5px; line-height:1.7; }
+.login-options:not([hidden]) { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; }
+.login-options label { display:flex; align-items:center; gap:7px; min-height:36px; font-size:13px; color:var(--muted); cursor:pointer; }
+.login-options input { margin:0; width:16px; height:16px; accent-color:var(--accent); }
+.login-error { color:var(--danger); border-left:3px solid currentColor; padding:8px 12px; background:var(--danger-bg); }
+.login-card .btn { width:100%; min-height:44px; }
 
 /* ---------- 摄像头卡与取景窗 ---------- */
 .camera-card {

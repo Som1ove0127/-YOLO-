@@ -16,7 +16,8 @@ def copy(src, dest):
     dest.parent.mkdir(parents=True, exist_ok=True)
     if src.is_dir():
         shutil.copytree(src, dest, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "*.log", ".env", "direct_url.json"))
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "*.log", ".env", "direct_url.json",
+                                                      "*.debug.pak", "*.debug.bin", "*.lib"))
     else:
         shutil.copy2(src, dest)
 
@@ -58,11 +59,29 @@ def payload():
             copy(ROOT / model, APP / model)
         elif model in (FLAME["v7"], POT["v2"], "models/pretrained/yolo11n.pt"):
             raise FileNotFoundError(model)
-    for name in ["desktop.pyw", "stove.ico"]:
+    for name in ["desktop.pyw", "client_ui.py", "stove.ico"]:
         copy(ROOT / "desktop" / name, APP / name)
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     for target, flag in [(APP / "StoveGuard.exe", "APP"), (OUT / "Setup.exe", "SETUP")]:
-        subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+        resources = []
+        if flag == "SETUP":
+            manifest = OUT / "payload.txt"
+            files = []
+            for path in APP.rglob("*"):
+                if not path.is_file():
+                    continue
+                relative = path.relative_to(APP)
+                if relative.parts[0] == "runtime" and path.name.endswith((".debug.pak", ".debug.bin", ".lib")):
+                    continue
+                if relative.parts[0] not in {"runtime", "src", "models", "docs", "desktop.pyw",
+                                              "client_ui.py", "stove.ico", "StoveGuard.exe"}:
+                    continue
+                if "__pycache__" in relative.parts or path.suffix in {".db", ".pyc", ".log"} or path.name == ".env":
+                    continue
+                files.append(str(relative))
+            manifest.write_text("\n".join(sorted(files)), encoding="utf8")
+            resources.append("/resource:" + str(manifest) + ",payload")
+        subprocess.run([str(compiler), *resources, "/codepage:65001", "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
                         "/reference:System.Windows.Forms.dll", "/define:" + flag,
                         "/win32icon:" + str(APP / "stove.ico"), "/out:" + str(target),
                         str(ROOT / "desktop/Launcher.cs")], check=True)

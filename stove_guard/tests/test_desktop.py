@@ -52,3 +52,60 @@ def test_desktop_never_silently_replaces_missing_workspace(desktop, tmp_path):
     (root / "outputs").mkdir(parents=True)
     (root / "outputs/stove_guard.db").touch()
     assert desktop["workspace"]() == root
+
+
+def test_desktop_alerts_only_new_live_revisions_and_expired_suppression(desktop):
+    alerts = desktop["new_alerts"]
+    live = dict(id=7, current_level="notice", repeat_count=0, source_kind="live")
+    previous, pending = alerts([live, dict(live, id=8, source_kind="video"),
+                                dict(live, id=9, source_kind="demo")], {})
+    assert pending == [(7, "轻提示")]
+    assert alerts([live], previous)[1] == []
+    live.update(current_level="warning")
+    previous, pending = alerts([live], previous)
+    assert pending == [(7, "警示")]
+    for field in ("quiet_until", "exempt_until"):
+        silenced = dict(live, **{field: "2026-01-01T00:00:00+00:00"})
+        previous, pending = alerts([silenced], previous, now=1767225599)
+        assert previous == {} and not pending
+        previous, pending = alerts([silenced], previous, now=1767225601)
+        assert pending == [(7, "警示")]
+    assert alerts([dict(live, repeat_count=1)], previous)[1] == [(7, "警示")]
+    assert alerts([dict(live, ended_at="closed")], previous) == ({}, [])
+
+
+def test_desktop_never_reports_partial_loading_as_ready(desktop):
+    summary = desktop["monitor_summary"]
+    detector = {"loaded": True}
+    camera = {"source": "0", "running": True, "frames": 0, "detector": detector}
+    status = {"monitor": {"state": "running"}, "cameras": [camera]}
+    assert "0/3" in summary(status)[1]
+    detector.update(class_names=["flame"], cookware_backend_loaded=True)
+    assert "2/3" in summary(status)[1]
+    detector.update(person_backend_loaded=True)
+    assert "等待首帧" in summary(status)[1]
+    camera.update(frames=2)
+    assert "就绪 3/3" in summary(status)[1]
+    detector.update(person_backend_loaded=False)
+    assert "人体模型不可用" in summary(status)[1]
+    detector.update(error="load failed")
+    assert "模型异常" in summary(status)[1]
+    camera.update(source="synthetic:1")
+    assert "无模型推理" in summary(status)[1]
+    camera.update(playback_ended=True, running=False)
+    status["monitor"].update(mode="replay", state="stopped")
+    assert summary(status)[0] == "分析结束"
+
+
+def test_desktop_preferences_are_per_port_and_opt_in(desktop, tmp_path):
+    preferences = desktop["Preferences"]
+    prefs = preferences(tmp_path, 19345)
+    assert not prefs.can_start and not prefs.autostart()
+    assert prefs.close_mode() == "ask" and prefs.notify()
+    prefs.save("tray", False, False)
+    other = preferences(tmp_path, 19346)
+    assert other.close_mode() == "ask" and other.notify()
+    restored = preferences(tmp_path, 19345)
+    assert restored.close_mode() == "tray" and not restored.notify()
+    restored.store.setValue("close", "invalid")
+    assert restored.close_mode() == "ask"
