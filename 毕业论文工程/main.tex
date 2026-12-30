@@ -1,8 +1,8 @@
 \documentclass[type=design]{htuthesis}
 
 \htusetup{
-  title       = {基于YOLO的灶台离人干烧预警系统设计},
-  title-en    = {Design of a YOLO-Based Unattended Stove Risk Warning System},
+  title       = {面向燃气灶干烧风险的视觉监测与离人预警系统设计与实现},
+  title-en    = {Design and Implementation of a Vision-Based System for Monitoring Gas Stoves and Issuing Unattended Cooking Alerts to Reduce Boil-Dry Risk},
   student-id  = {2428124170},
   school      = {河南师范大学软件学院},
   major       = {软件工程（Python方向）},
@@ -10,23 +10,33 @@
   author      = {石博宇},
   supervisor  = {梁霄},
   date        = {待确认},
-  keywords    = {目标检测, 灶台监测, 离人预警, 状态机, Web系统},
-  keywords-en = {object detection, stove monitoring, unattended warning, state machine, web system},
+  keywords    = {燃气灶监测, 目标检测, 离人预警, 时间投票, 状态机},
+  keywords-en = {gas stove monitoring, object detection, unattended cooking alerts, temporal voting, state machine},
 }
 
 \begin{document}
+% 仅在封面按语义换行，摘要页及 PDF 属性使用完整题目。
+\begingroup
+\makeatletter
+\patchcmd{\htu@title}{视觉监测}{\\视觉监测}{}{}
+\makeatother
 \makecover
+\endgroup
 \makedeclaration
 \frontmatter
 \begin{abstract}
-针对家庭烹饪过程中使用者短时离开、灶台仍持续有火而传统烟雾或温度报警无法直接覆盖该风险过程的问题，本文设计并实现一套本地运行的灶台离人风险预警原型。系统以视频帧为输入，结合灶台区域与作业区域标定、人体目标检测、火焰候选判断、时间投票和分级状态机，在持续用火且作业区无人达到配置时长时生成事件并发出本机提示。系统还提供用户与摄像头管理、事件查询、统计和参数配置等功能。
+烹饪者离开灶台后，持续燃烧的灶火可能使锅内水分逐渐耗尽。为及时提醒看护人员，本文设计并实现了一套在本地运行的燃气灶视觉监测与离人预警系统。系统以灶台区持续检出火焰且作业区未检出人员作为干烧风险的预警条件，不测量锅内液位或温度，也不诊断锅具是否已发生干烧。
 
-本文完成了系统需求分析、模块设计、SQLite 数据结构设计和本地 Web 原型实现，并通过自动化测试、模拟流程及本地运行检查验证软件链路。当前项目没有经过许可审查并冻结的灶台图像数据集，也没有经项目数据微调的火焰模型。因此，本文不报告火焰检测精度、真实场景误报率或长时间运行指标。火焰启发式仅用于原型流程验证，系统输出表示“持续可见火焰且作业区无人”的风险提示，不能证明锅内已经干烧，也不能替代人工监护或控制燃气设备。
+系统采用两个基于公开数据分别训练的单类 YOLO11n 模型检测火焰和锅具，采用在 COCO 数据集上预训练的模型检测人体。系统依据人工标定的区域和多帧投票结果判断用火与人员在位情况，由状态机累计离人时长，分级发出提示，并在同一条事件中记录预警升级过程。本地 Web 控制台提供视频回放、事件查询和统计功能。
+
+自动化测试和本地视频回放验证了从目标检测、离人计时到分级预警和事件回查的流程。锅具模型在按来源分组的留出集上进行了评估，火焰模型在开发样本上进行了对比。上述结果无法推算家庭厨房现场的检测精度、误报率或长期运行稳定性。系统不能替代人工看护，也不控制燃气阀。
 \end{abstract}
 \begin{abstract*}
-This thesis presents a locally running prototype for warning about unattended stove-use risks in household cooking. The system processes video frames, configured stove and work zones, person detections, flame candidates, temporal voting, and a staged state machine. When visible flame persists while no person is present in the work zone beyond configured thresholds, the system records an event and issues local warnings. A local web console provides user and camera management, event search, statistics, and configuration.
+When a cook leaves a gas burner on and steps away, liquid in the pan may eventually boil away. This thesis presents a locally deployed vision system that alerts users when a flame remains visible in the stove zone and no person is detected in the work zone. The system does not measure liquid level or temperature and does not establish that cookware has boiled dry.
 
-The work implements a software prototype and validates its software paths with automated tests, simulated sequences, and local runtime checks. No licensed and frozen stove-image dataset or project-finetuned flame model is currently available. Therefore, this thesis reports no flame-detection accuracy, real-scene false-alarm rate, or long-duration stability result. The heuristic flame candidate is used only to exercise the prototype workflow. The system warns about persistent visible flame with an unattended work zone and does not establish that cookware has boiled dry, replace human supervision, or control a gas appliance.
+Two single-class YOLO11n models trained separately on public datasets detect flames and cookware. A model pretrained on COCO detects people. The system combines manually defined zones with temporal voting to determine whether a flame is present and whether anyone is in the work zone. A state machine tracks unattended time and escalates alerts within a single event. A local web console supports video replay, event searches, and summary statistics.
+
+Automated tests and local video replay verified the workflow from detection and timing to alert escalation and event review. The cookware model was evaluated on a held-out set grouped by source. Flame models were compared on development samples. These results do not establish detection accuracy, false alarm rates, or long-term stability in home kitchens. The system cannot replace human supervision and does not control the gas valve.
 \end{abstract*}
 \tableofcontents
 \mainmatter
