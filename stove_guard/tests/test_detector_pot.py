@@ -149,3 +149,23 @@ def test_coco_boxes_only_show_person_not_unrelated_objects():
     detector._mode = "coco"
     result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1)
     assert [b.label for b in result.boxes] == ["person"]
+
+
+def test_missing_person_model_is_an_error_even_with_a_working_flame_model(tmp_path, monkeypatch):
+    flame = _NamedBackend({0: "flame"})
+    monkeypatch.setattr("stove_guard.detector._YoloBackend", lambda *args: flame)
+    detector = StoveDetector(DetectorConfig(weights="flame.pt", coco_model=str(tmp_path / "missing.pt")))
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+    assert "人体模型缺失" in result.error
+
+
+def test_wrong_model_classes_make_monitoring_unavailable(tmp_path, monkeypatch):
+    person_path = tmp_path / "wrong.pt"
+    person_path.touch()
+    monkeypatch.setattr("stove_guard.detector._YoloBackend", lambda *args: _NamedBackend({0: "flame"}))
+    detector = StoveDetector(DetectorConfig(weights="flame.pt", coco_model=str(person_path)))
+    frame = np.full((80, 80, 3), 100, dtype=np.uint8)
+    assert "person" in detector.detect(frame, 1.0).error
+    monkeypatch.setattr("stove_guard.detector._YoloBackend", lambda *args: _NamedBackend({0: "cookware"}))
+    detector = StoveDetector(DetectorConfig(weights="wrong.pt"))
+    assert "没有火焰类别" in detector.detect(frame, 1.0).error

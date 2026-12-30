@@ -44,3 +44,18 @@ def test_camera_helper_returns_none_when_all_backends_fail(monkeypatch):
 
     assert camera.open_video_capture(0) is None
     assert calls == [camera.cv2.CAP_DSHOW, camera.cv2.CAP_MSMF, camera.cv2.CAP_ANY]
+
+
+def test_network_capture_has_open_and_read_deadlines(monkeypatch):
+    from unittest.mock import Mock
+
+    cv = camera.cv2
+    factory = Mock()
+    factory.return_value.isOpened.return_value = False
+    monkeypatch.setattr(cv, "VideoCapture", factory)
+    url = "rtsp://127.0.0.1/test"
+    assert camera.open_video_capture(url) is None
+    factory.assert_called_once_with(url, cv.CAP_FFMPEG, [
+        cv.CAP_PROP_OPEN_TIMEOUT_MSEC, 4000, cv.CAP_PROP_READ_TIMEOUT_MSEC, 3000,
+    ])
+    factory.return_value.release.assert_called_once()

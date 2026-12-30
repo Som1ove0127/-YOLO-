@@ -273,7 +273,7 @@ class Window(QMainWindow):
             return
         start = command == "start"
         text = ("将启动全部已启用的视频源，可能使用摄像头。" if start else
-                "停止将释放全部视频源并结束当前计时，不能证明风险已解除。")
+                "停止将释放监测设备并结束对应计时，视频回放不受影响。")
         if QMessageBox.question(self, "开始监测？" if start else "停止监测？", text + " 确认后打开监测开关页。",
                                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                 QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
@@ -316,20 +316,25 @@ class Window(QMainWindow):
             status = self.console.service.status()
             title, detail = monitor_summary(status)
             monitor = status["monitor"]
-            if self.admin and monitor["mode"] != "replay":
+            if self.admin:
                 self.command = "start" if monitor["state"] == "stopped" else "stop"
                 label = "开始监测…" if self.command == "start" else "停止监测…"
             if self.signed_in:
-                limits = " / ".join(f"{float(status['settings'][k + '_seconds']):g}"
-                                    for k in ("notice", "warning", "emergency"))
-                kind = "分析" if monitor["mode"] == "replay" else "监测"
-                detail += f"    ·    {kind}阈值 {limits} 秒"
+                for key, group in (("monitor_settings", "监测"), ("replay_settings", "分析")):
+                    if key == "replay_settings" and monitor["mode"] != "replay":
+                        continue
+                    limits = "/".join(f"{float(status[key][k + '_seconds']):g}"
+                                      for k in ("notice", "warning", "emergency"))
+                    detail += f"   ·   {group} {limits} 秒"
             else:
                 detail = "请登录查看详情"
         self.switch.setText(label)
         self.tray_state.setText(title)
         self.tray.setToolTip(f"{NAME} · {title}")
-        self.readout.setText(f"{title}    ·    {detail}")
+        message = f"{title}    ·    {detail}"
+        self.readout.setToolTip(message)
+        self.readout.setText(self.readout.fontMetrics().elidedText(
+            message, Qt.TextElideMode.ElideRight, max(340, self.width() - 240)))
 
     def check_alerts(self):
         self.update_status()
@@ -383,7 +388,9 @@ class Window(QMainWindow):
         remember = False
         if mode == "ask":
             mode, remember = close_question(self)
-        if mode == "quit" and self.console.service and self.console.service.status()["monitor"]["state"] != "stopped":
+        monitor = self.console.service.status()["monitor"] if self.console.service else {}
+        if mode == "quit" and (monitor.get("enabled") or monitor.get("state") == "stopping"
+                               or monitor.get("replay_state") in {"running", "paused", "stopping"}):
             if QMessageBox.question(self, "停止任务并退出？", "将停止监测或视频分析及本机提醒。需要后台值守请收进托盘。",
                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                     QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:

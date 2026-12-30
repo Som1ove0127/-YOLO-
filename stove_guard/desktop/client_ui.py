@@ -65,6 +65,17 @@ def monitor_summary(status):
     state = monitor["state"]
     replay = monitor.get("mode") == "replay"
     cameras = status["cameras"]
+    if replay and "replay_state" in monitor:
+        analysis = {"running": "分析中", "paused": "分析暂停", "ended": "分析结束",
+                    "stopping": "分析停止中", "fault": "分析异常"}.get(monitor["replay_state"], "分析待机")
+        if state != "stopped":
+            live = [c for c in cameras if not c.get("replay")]
+            title, detail = monitor_summary({"monitor": {"state": state}, "cameras": live})
+            return f"{title} · {analysis}", detail
+        cameras = [c for c in cameras if c.get("replay")]
+        state = "running"
+        if monitor["replay_state"] in {"fault", "stopping"}:
+            return analysis, "设备监测待机"
     if state == "stopping":
         return "正在停止", "等待视频源释放"
     if replay and any(c.get("playback_ended") for c in cameras):

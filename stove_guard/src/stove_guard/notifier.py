@@ -386,11 +386,15 @@ class Notifier:
 
     def _deliver(self, payload: AlertPayload, target: dict[str, Any]) -> None:
         channel = str(target.get("channel") or "")
-        reason = suppression_reason(self.storage.get_event(payload.event_id), self.clock())
+        event = self.storage.get_event(payload.event_id) or {}
+        reason = suppression_reason(event, self.clock())
+        if not reason and event.get("source_kind") in {"video", "demo"} and channel not in {"web", "local"}:
+            reason = "录像和仿真仅作本机提醒，不向外部发送"
         if not reason and channel == "local" and payload.event_id >= 0:
-            event = self.storage.get_event(payload.event_id) or {}
             if event.get("source_kind") in {"video", "demo"} and not self.storage.get_setting("replay_voice", False):
                 reason = "录像与仿真语音未开启"
+            elif event.get("source_kind") in {"video", "demo"} and self._live_alert_active():
+                reason = "实时预警未结束，暂停录像和仿真语音"
             elif not self.sound_enabled or not int(self.storage.get_setting("sound_volume", 60)):
                 reason = "本机已静音"
         if not reason:
@@ -491,6 +495,11 @@ class Notifier:
         finally:
             self._speaker.release()
 
+    def _live_alert_active(self) -> bool:
+        return self.storage.query_one(
+            "SELECT id FROM events WHERE ended_at IS NULL AND source_kind='live' LIMIT 1"
+        ) is not None
+
     def _send_local(self, target: dict[str, Any], payload: AlertPayload) -> tuple[bool, str]:
         if not self.sound_enabled:
             return False, "本地声音已关闭"
@@ -501,6 +510,8 @@ class Notifier:
         source = "test" if payload.event_id < 0 else (event or {}).get("source_kind", "unknown")
 
         def allowed():
+            if source in {"video", "demo"} and self._live_alert_active():
+                return False  # Leave the speaker available for real incidents.
             latest = self.storage.get_event(payload.event_id)
             return (self.sound_enabled and not self._closing.is_set()
                     and int(self.storage.get_setting("sound_volume", 60)) > 0

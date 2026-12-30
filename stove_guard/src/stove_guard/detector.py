@@ -367,15 +367,22 @@ class StoveDetector:
                     self._backend.low_light = self.config.low_light
                     self._mode = "custom"
                     names = self._class_names(self._backend)
-                    if names and any(name.casefold() == "flame" for name in names.values()) and not any(
-                        name.casefold() == "person" for name in names.values()
-                    ):
+                    labels = {name.casefold() for name in names.values()}
+                    if not labels.intersection({"flame", "gas-stove-flame", "flame-under-pot"}):
+                        self._load_error = "所选模型没有火焰类别，无法判断用火状态"
+                    elif "person" not in labels:
                         coco = Path(self.config.coco_model)
                         if coco.exists():
                             try:
-                                self._person_backend = _YoloBackend(str(coco), self.config.imgsz, self.config.device)
+                                person = _YoloBackend(str(coco), self.config.imgsz, self.config.device)
+                                if "person" in {n.casefold() for n in self._class_names(person).values()}:
+                                    self._person_backend = person
+                                else:
+                                    self._load_error = "人体模型未包含 person 类别"
                             except Exception as exc:  # noqa: BLE001 - preserve flame inference but surface missing person capability
                                 self._load_error = f"person_model_load_failed: {type(exc).__name__}: {exc}"
+                        else:
+                            self._load_error = "人体模型缺失，无法判断人员在位"
                     return True
                 except Exception as exc:  # noqa: BLE001 - degrade, never crash the stream
                     self._load_error = f"{type(exc).__name__}: {exc}"
@@ -442,7 +449,9 @@ class StoveDetector:
         pot_present: bool | None = False if self._valid_cookware_backend(self._pot_backend) else None
         pot_conf = 0.0
         boxes: list[Box] = []
-        error = ""
+        error = self._load_error
+        if not error and self._mode == "coco" and not self.config.use_flame_heuristic:
+            error = "火焰模型不可用且未启用颜色辅助检测"
 
         candidate = None
         backend = self._backend

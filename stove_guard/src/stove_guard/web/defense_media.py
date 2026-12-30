@@ -165,12 +165,12 @@ def register_media_routes(router, site):
             cap.release()
 
     def save(req, camera_id):
-        get_row(camera_id)
+        row = get_row(camera_id)
         try:
-            if (
-                str(site.service.status()["monitor"].get("camera_id")) == camera_id
-                and site.service.status()["monitor"]["state"] != "stopped"
-            ):
+            monitor = site.service.status()["monitor"]
+            if row["enabled"] and monitor["enabled"]:
+                raise ValueError("该素材已作为监测源启用，请先在设备管理中停用")
+            if str(monitor.get("camera_id")) == camera_id and monitor["replay_state"] != "ended":
                 raise ValueError("请先停止当前回放，再修改区域")
             name = req.param("name").strip()
             if not name or len(name) > 100:
@@ -198,12 +198,16 @@ def register_media_routes(router, site):
         )
 
     def remove(req, camera_id):
-        get_row(camera_id)
+        row = get_row(camera_id)
         monitor = site.service.status()["monitor"]
-        if str(monitor.get("camera_id")) == camera_id and monitor["state"] != "stopped":
+        if row["enabled"] and monitor["enabled"]:
+            return Response.redirect("/defense?err=" + quote("该素材已作为监测源启用，请先停止回放并在设备管理中停用"))
+        if str(monitor.get("camera_id")) == camera_id and monitor["replay_state"] != "ended":
             return Response.redirect(
                 "/defense?err=" + quote("请先停止当前回放，再移出素材")
             )
+        if str(monitor.get("camera_id")) == camera_id:
+            site.service.stop_replay(user=req.user["username"])
         site.storage.delete_camera(int(camera_id))
         if site.storage.get_setting("defense_featured_id") == int(camera_id):
             site.storage.set_setting("defense_featured_id", None)

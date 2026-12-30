@@ -1101,3 +1101,132 @@ def test_product_labels_and_local_voice_preview(site, monkeypatch):
     assert not site["storage"].list_events() and not site["storage"].deliveries()
     client.login("viewer", "Viewer12345")
     assert client.post(url, form={"level": "notice", "csrf": client.csrf}).status == 403
+
+
+def test_replay_and_monitor_controls_keep_other_worker_and_event(site, monkeypatch):
+    from stove_guard.sources import SyntheticSource, source_from_spec
+
+    client, db, service = site["client"], site["storage"], site["service"]
+    # Exercise a live source identity without opening any physical camera.
+    monkeypatch.setattr("stove_guard.service.source_from_spec",
+                        lambda spec: SyntheticSource() if spec == "0" else source_from_spec(spec))
+    live_id = str(db.add_camera(name="实时测试", source="0"))
+    client.login("admin", "Admin12345")
+
+    def post(path, **values):
+        response = client.post(path, form={"csrf": client.csrf, **values})
+        assert response.status == 303 and "err=" not in response.headers["location"]
+
+    post("/monitor/start")
+    live = service._runtimes[live_id]
+    original = service._runtimes["1"]
+    live_event = _open_event(db, live_id)
+    post("/defense/start", camera=1, profile="demo")
+    replay = service._runtimes["1"]
+    assert not original.is_running() and replay.replay and replay.is_running()
+    assert service._runtimes[live_id] is live and live.is_running()
+    state = client.get("/api/state").json()
+    assert state["monitor"]["state"] == state["monitor"]["replay_state"] == "running"
+    assert state["configured_thresholds"]["notice_seconds"] == 60
+    assert state["replay_thresholds"]["notice_seconds"] == 8
+    assert state["preview_fps"] == 5 and state["replay_preview_fps"] == 15
+    assert client.post("/cameras/1/delete", form={"csrf": client.csrf}).status == 409
+    replay_event = _open_event(db)
+    post("/defense/stop")
+    assert db.get_event(replay_event)["ended_at"] and not db.get_event(live_event)["ended_at"]
+    assert service._runtimes[live_id] is live and live.is_running()
+    assert service._runtimes["1"].is_running() and not service._runtimes["1"].replay
+    post("/defense/start", camera=1, profile="configured")
+    replay = service._runtimes["1"]
+    replay_event = _open_event(db)
+    service.update_settings({"notice_seconds": 45, "repeat_seconds": 90})
+    assert live.machine.thresholds.notice_seconds == 45 and live.recorder.policy.repeat_seconds == 90
+    assert replay.machine.thresholds.notice_seconds == 60
+    with pytest.raises(ValueError):
+        service.update_settings({"warning_seconds": 40, "sound_volume": 72})
+    with pytest.raises(ValueError):
+        service.update_settings({"device": "0"})
+    assert db.get_setting("sound_volume") is None and db.get_setting("warning_seconds") is None
+    post("/monitor/stop")
+    assert not live.is_running() and db.get_event(live_event)["ended_at"]
+    assert not db.get_event(replay_event)["ended_at"] and replay.is_running()
+    post("/monitor/start")
+    assert service._runtimes["1"] is replay and not db.get_event(replay_event)["ended_at"]
+    post("/monitor/stop")
+    post("/defense/stop")
+    assert not service.status()["cameras"] and db.get_event(replay_event)["ended_at"]
+
+
+def test_live_fault_freezes_incident_until_healthy_recovery(site):
+    from stove_guard.state_machine import Tick
+    from stove_guard.temporal import Observation
+
+    service, db = site["service"], site["storage"]
+    row = db.get_camera(1)
+    row["source"] = "0"
+    runtime = service._create_runtime(row)
+
+    def observe(ts):
+        result = runtime.machine.update(Tick(ts=ts, flame=True, person=False))
+        runtime.recorder.apply(result, Observation(ts, True, True, False))
+        return result
+
+    observe(100)
+    assert observe(161).elapsed_seconds == 61
+    event = runtime.recorder.event_id
+    runtime.latest.update(event_id=event, boxes=[{"label": "flame"}], flame=True, flame_confidence=.8)
+    service.clock = lambda: 162
+    service._on_fault(runtime, "no_frame", "断流")
+    assert runtime.latest["flame"] is runtime.latest["flame_confidence"] is None
+    assert not runtime.latest["boxes"] and runtime.latest["event_id"] == event
+    assert observe(300).state.value == "fault"
+    assert observe(303).elapsed_seconds == 61
+    assert observe(304).elapsed_seconds == 62
+    assert runtime.recorder.event_id == event and not db.get_event(event)["ended_at"]
+    assert "fault" in [a["action"] for a in db.event_actions(event)]
+
+
+def test_monitor_stop_cancels_reconnect_wait(site, monkeypatch):
+    from unittest.mock import Mock
+
+    service, db = site["service"], site["storage"]
+    db.update_camera(1, source="0")
+    disconnected = threading.Event()
+    source = Mock()
+    source.open.side_effect = OSError("unavailable")
+    source.close.side_effect = disconnected.set
+    factory = Mock(return_value=source)
+    monkeypatch.setattr("stove_guard.service.source_from_spec", factory)
+    service.start()
+    runtime = service._runtimes["1"]
+    assert disconnected.wait(3)
+    service.pause_monitor()
+    assert not runtime.is_running() and runtime.source is runtime.temporal is runtime.detector is None
+    assert runtime.latest["state"] == "fault"
+    source.close.assert_called_once()
+    factory.assert_called_once()
+
+
+def test_analysis_eof_keeps_enabled_sources_running(site, monkeypatch):
+    from unittest.mock import Mock
+    from stove_guard.sources import source_from_spec
+
+    db, service = site["storage"], site["service"]
+    clip = db.add_camera(name="短视频", source="fileonce:empty.mp4")
+    db.update_camera(clip, enabled=False)
+    eof = Mock(kind="file", ended=True, paused=False)
+    eof.read.return_value = None
+    eof.status.return_value = {"ended": True}
+    monkeypatch.setattr("stove_guard.service.source_from_spec",
+                        lambda spec: eof if spec == "fileonce:empty.mp4" else source_from_spec(spec))
+    service.start()
+    current = service._runtimes["1"]
+    incident = _open_event(db)
+    service.start_replay(clip, compressed=True)
+    replay = service._runtimes[str(clip)]
+    replay.thread.join(4)
+    assert service.status()["monitor"]["replay_state"] == "ended"
+    assert not replay.is_running() and replay.detector is None
+    eof.close.assert_called_once()
+    assert not db.get_event(incident)["ended_at"]
+    assert service._runtimes["1"] is current and current.is_running()

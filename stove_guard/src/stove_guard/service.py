@@ -7,7 +7,7 @@ worker is turned into an explicit ``fault`` observation, never into silence.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 import math
@@ -109,6 +109,8 @@ class CameraRuntime:
     started_at: float = 0.0
     frames: int = 0
     last_frame_ts: float = 0.0
+    replay: bool = False
+    reconnects: int = 0
     replay_lock: Any = field(default_factory=threading.RLock)
     replay_summary: dict[str, Any] = field(default_factory=dict)
 
@@ -139,6 +141,7 @@ class MonitorService:
         self._runtimes: dict[str, CameraRuntime] = {}
         self._stopped = True
         self._pausing = False
+        self._replay_compressed = False
         self._replay_camera_id: str | None = None
         self._replay_thresholds: Thresholds | None = None
         self._replay_start_seconds = 0.0
@@ -182,57 +185,86 @@ class MonitorService:
                 self._image_lock.release()
 
     def update_settings(self, changes: dict[str, Any]) -> dict[str, Any]:
-        validated = validate_settings(changes)
-        changed = {k for k, v in validated.items() if self._settings.get(k) != v}
-        for key, value in validated.items():
-            self.storage.set_setting(key, value)
-        self._settings = self.load_settings()
-        with self._lock:
+        with self._lifecycle_lock:
+            validated = validate_settings(changes)
+            merged = {**self._settings, **validated}
+            Thresholds(*(float(merged[name + "_seconds"]) for name in ("notice", "warning", "emergency")))
+            changed = {k for k, v in validated.items() if self._settings.get(k) != v}
+            model_keys = {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}
+            if changed & model_keys and any(r.is_running() for r in self._runtimes.values()):
+                raise ValueError("请先停止监测和回放再切换推理设备或模型，避免中断正在记录的事件")
+            self.storage.set_settings(validated)
+            self._settings = self.load_settings()
             for runtime in self._runtimes.values():
+                if runtime.replay:
+                    continue  # A segment keeps its original thresholds and detector configuration.
                 if runtime.machine is not None:
-                    runtime.machine.thresholds = self._replay_thresholds or self.thresholds()
-                if runtime.detector is not None:
-                    config = self._detector_config(runtime.row)
-                    if self._replay_thresholds and self._replay_camera_id == runtime.camera_id and "device" not in changed:
-                        config.device = runtime.detector.config.device
-                    runtime.detector.config = config
-        if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}.intersection(changed):
-            self.reload_cameras(force=True)
-        return self.settings
+                    runtime.machine.thresholds = self.thresholds()
+                if runtime.recorder is not None:
+                    runtime.recorder.policy = replace(runtime.recorder.policy, repeat_seconds=float(self._settings["repeat_seconds"]))
+                detector = runtime.detector
+                if detector is not None:
+                    detector.config = self._detector_config(runtime.row)
+            if changed & model_keys:
+                self.reload_cameras(force=True)
+            return self.settings
 
     # ---------------------------------------------------------------- lifecycle
     def start(self) -> None:
         with self._lifecycle_lock:
             if not self._stopped:
                 return
-            if self._pausing or any(runtime.is_running() for runtime in self._runtimes.values()):
+            if self._pausing or any(r.is_running() and not r.replay for r in self._runtimes.values()):
                 raise RuntimeError("上次监测仍在停止中，请稍后重试")
-            self._runtimes.clear()
-            self.storage.close_orphan_events(reason="restart")
-            self._replay_camera_id = None
-            self._replay_thresholds = None
+            previous = self._runtimes.get(self._replay_camera_id)
+            if previous and previous.latest.get("playback_ended") and previous.row.get("enabled"):
+                self._drop_replay("")
             self._stopped = False
             self.reload_cameras()
 
     def start_replay(self, camera_id: int, *, compressed: bool, user: str = "",
                      thresholds: Thresholds | None = None, start_seconds: float = 0) -> None:
-        """Run one file/simulation, using temporary thresholds and no USB cameras."""
+        """Replace only the analysis segment. Never signal another camera's worker."""
         with self._lifecycle_lock:
             row = self.storage.get_camera(camera_id)
             if not row or not str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic")):
                 raise ValueError("请选择登记的本地视频或明确标注的仿真源")
             if not math.isfinite(start_seconds) or start_seconds < 0:
                 raise ValueError("跳转时间无效")
-            self.pause(user=user)
-            self._replay_camera_id = str(camera_id)
-            self._replay_thresholds = Thresholds(notice_seconds=8, warning_seconds=16, emergency_seconds=24,
-                                                recovery_healthy_seconds=3) if compressed else None
-            if thresholds is not None:
-                self._replay_thresholds = thresholds
+            if self._pausing:
+                raise RuntimeError("监测正在停止，请稍后重试")
+            key = str(camera_id)
+            old = self._runtimes.get(key)
+            if old and not old.replay and source_kind(old.row.get("source")) == "live":
+                raise RuntimeError("该编号正在实时监测，请检查设备设置")
+            previous = self._replay_camera_id
+            self._drop_replay(user)
+            # A registered simulation/file has a single preview and event identity.
+            # Reserve that ID for playback, never run two recorders for the same ID.
+            if key in self._runtimes:
+                self._retire([self._runtimes[key]], user)
+            if source_kind(row.get("source")) == "demo":
+                row["source"] = {"kind": "synthetic", "speed": 1.0, "loop": False}
+            self._replay_camera_id = key
+            self._replay_compressed = compressed
+            self._replay_thresholds = thresholds or (Thresholds(8, 16, 24) if compressed else self.thresholds())
             self._replay_start_seconds = start_seconds
-            self._stopped = False
-            self.reload_cameras()
-            self.storage.log("defense_replay", f"{user} 启动单源回放 {camera_id}，分析阈值={compressed}")
+            try:
+                self._launch(row)
+            except Exception:
+                self._drop_replay(user)
+                self._restore_registered(previous)
+                self._restore_registered(key)
+                raise
+            self._restore_registered(previous)
+            self.storage.log("defense_replay", f"{user} 启动独立回放 {camera_id}，压缩计时={compressed}")
+
+    def seek_replay(self, camera_id: int, seconds: float, user: str) -> None:
+        with self._lifecycle_lock:
+            if self._replay_camera_id != str(camera_id):
+                raise ValueError("回放素材已切换，请刷新页面")
+            self.start_replay(camera_id, compressed=self._replay_compressed, thresholds=self._replay_thresholds,
+                              start_seconds=seconds, user=user)
 
     def control_replay(self, *, paused: bool | None = None, speed: float | None = None) -> None:
         with self._lifecycle_lock:
@@ -255,39 +287,77 @@ class MonitorService:
             gc.collect()
             torch.cuda.empty_cache()
 
-    def pause(self, user: str = "") -> None:
-        """Release camera workers while keeping the web console available."""
-        with self._lifecycle_lock:
-            self._stopped = True
-            self._pausing = True
-            with self._lock:
-                runtimes = list(self._runtimes.values())
-            # Signal all cameras first so they stop concurrently.
-            for runtime in runtimes:
-                runtime.stop.set()
-            for runtime in runtimes:
-                self._stop_runtime(runtime)
-            if any(runtime.is_running() for runtime in runtimes):
-                raise RuntimeError("正在等待视频源或推理任务退出，请稍后再次停止；当前不允许重新启动")
-            for event in self.storage.query("SELECT id FROM events WHERE ended_at IS NULL"):
+    def _retire(self, runtimes: list[CameraRuntime], user: str = "") -> None:
+        # Signal every worker first. The worker owns its capture until read() returns.
+        for runtime in runtimes:
+            runtime.stop.set()
+        for runtime in runtimes:
+            self._stop_runtime(runtime)
+        pending = False
+        for runtime in runtimes:
+            if runtime.is_running():
+                pending = True
+                continue
+            for event in self.storage.query("SELECT id FROM events WHERE camera_id=? AND ended_at IS NULL",
+                                            (runtime.camera_id,)):
+                detail = "停止回放，结束本段观察" if runtime.replay else "停止监测，重新启动后重新计时"
                 self.storage.add_event_action(event["id"], action="monitor_stop", user=user,
-                                              detail="手动停止监测，未证明现场风险解除；重新启动后重新计时")
+                                              detail=detail + "，未证明现场风险解除")
                 self.storage.close_event(event["id"], ended_at=_now_iso(), end_reason="monitor_stopped")
             with self._lock:
-                self._runtimes.clear()
+                self._runtimes.pop(runtime.camera_id, None)
+        if pending:
+            raise RuntimeError("正在等待视频源或推理任务退出，请稍后再次停止；当前不允许重新启动")
+
+    def _drop_replay(self, user: str) -> None:
+        runtime = self._runtimes.get(self._replay_camera_id)
+        if runtime and runtime.replay:
+            self._retire([runtime], user)
+        self._replay_camera_id = None
+        self._replay_compressed = False
+        self._replay_thresholds = None
+        self._replay_start_seconds = 0.0
+
+    def _restore_registered(self, key: str | None) -> None:
+        if self._stopped or not key or key in self._runtimes:
+            return
+        row = self.storage.get_camera(int(key))
+        if row and row.get("enabled") and source_kind(row["source"]) in {"demo", "video"}:
+            self._launch(row)
+
+    def stop_replay(self, user: str = "") -> None:
+        with self._lifecycle_lock:
+            previous = self._replay_camera_id
+            self._drop_replay(user)
+            self._restore_registered(previous)
+            if self._stopped:
+                self._release_idle_memory()
+
+    def pause_monitor(self, user: str = "") -> None:
+        with self._lifecycle_lock:
+            self._stopped = self._pausing = True
+            self._retire([r for r in self._runtimes.values() if not r.replay], user)
             self._pausing = False
-            self._replay_camera_id = None
-            self._replay_thresholds = None
-            # Image detection remains an explicit on-demand operation.
             if self._image_lock.acquire(blocking=False):
                 try:
-                    had_image = self._image_detector is not None
-                    self._image_detector = None
-                    self._image_config = None
-                    if runtimes or had_image:
-                        self._release_idle_memory()
+                    self._image_detector = self._image_config = None
                 finally:
                     self._image_lock.release()
+            if not self._runtimes:
+                self._release_idle_memory()
+
+    def pause(self, user: str = "") -> None:
+        """Full shutdown for CLI/desktop only. Web controls stop their own group."""
+        with self._lifecycle_lock:
+            for runtime in self._runtimes.values():
+                runtime.stop.set()
+            try:
+                self.pause_monitor(user)
+            finally:
+                had_replay = self._replay_camera_id is not None
+                self._drop_replay(user)
+                if had_replay and not self._runtimes:
+                    self._release_idle_memory()
 
     def stop(self) -> None:
         try:
@@ -295,39 +365,33 @@ class MonitorService:
         finally:
             self.notifier.close()
 
+    def _launch(self, row: dict[str, Any]) -> None:
+        runtime = self._create_runtime(row)
+        with self._lock:
+            self._runtimes[runtime.camera_id] = runtime
+        self._start_runtime(runtime)
+
     def reload_cameras(self, *, force: bool = False) -> None:
         with self._lifecycle_lock:
             if self._stopped:
                 return
-            self._reload_cameras(force=force)
-
-    def _reload_cameras(self, *, force: bool = False) -> None:
-        """Start/stop workers so the running set matches the enabled camera rows."""
-        rows = self.storage.list_cameras()
-        rows = [row for row in rows if str(row["id"]) == self._replay_camera_id] if self._replay_camera_id else [row for row in rows if row.get("enabled")]
-        if self._replay_camera_id:
-            for row in rows:
-                if str(row.get("source", "")).startswith("synthetic"):
-                    row["source"] = {"kind": "synthetic", "speed": 1.0, "loop": False}
-        wanted = {str(row["id"]): row for row in rows}
-        with self._lock:
-            for camera_id in list(self._runtimes):
-                if camera_id not in wanted:
-                    self._stop_runtime(self._runtimes[camera_id])
-                    if self._runtimes[camera_id].is_running():
-                        raise RuntimeError("视频源仍在退出，请稍后重试")
-                    self._runtimes.pop(camera_id, None)
-            for camera_id, row in wanted.items():
-                runtime = self._runtimes.get(camera_id)
-                if runtime is not None and runtime.is_running() and _same_source(runtime.row, row) and not force:
-                    runtime.row = row
+            wanted = {str(row["id"]): row for row in self.storage.list_cameras()
+                      if row.get("enabled") and str(row["id"]) != self._replay_camera_id}
+            retired = []
+            for key, runtime in self._runtimes.items():
+                if runtime.replay:
                     continue
-                if runtime is not None:
-                    self._stop_runtime(runtime)
-                    if runtime.is_running():
-                        raise RuntimeError("视频源仍在退出，请稍后重试")
-                self._runtimes[camera_id] = self._create_runtime(row)
-                self._start_runtime(self._runtimes[camera_id])
+                row = wanted.get(key)
+                unchanged = row and _same_source(runtime.row, row) and not force
+                if unchanged and not runtime.stop.is_set() and (runtime.is_running() or runtime.latest.get("playback_ended")):
+                    runtime.row = row
+                    runtime.name = str(row.get("name") or key)
+                    wanted.pop(key)
+                else:
+                    retired.append(runtime)
+            self._retire(retired)
+            for row in wanted.values():
+                self._launch(row)
 
     def _create_runtime(self, row: dict[str, Any]) -> CameraRuntime:
         camera_id = str(row["id"])
@@ -335,11 +399,16 @@ class MonitorService:
         stove_zone, work_zone = zones_from_camera(row)
         detector = StoveDetector(self._detector_config(row), stove_zone=stove_zone, work_zone=work_zone)
         temporal = TemporalFilter(detector, self._temporal_config(), self._health_config())
-        machine = RiskStateMachine(self._replay_thresholds or self.thresholds(), confirm_clear=0.6)
+        replay = camera_id == self._replay_camera_id
+        limits = self._replay_thresholds if replay else self.thresholds()
+        machine = RiskStateMachine(limits, confirm_clear=0.6)
+        rule = str(self._settings["rule_version"])
+        if replay:
+            rule += f"-replay-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
-            rule_version=str(self._settings["rule_version"]) + ("-replay-" + "-".join(f"{x:g}" for x in (self._replay_thresholds.notice_seconds, self._replay_thresholds.warning_seconds, self._replay_thresholds.emergency_seconds)) if self._replay_thresholds else "-replay-configured" if self._replay_camera_id else ""),
+            rule_version=rule,
             source_kind=source_kind(row.get("source")),
             model_version=("synthetic" if source_kind(row.get("source")) == "demo"
                            else f"flame-{model_key(detector.config.weights, FLAME)}+pot-{model_key(detector.config.cookware_weights, POT)}+{Path(detector.config.coco_model).stem}"),
@@ -353,7 +422,7 @@ class MonitorService:
             on_alert=lambda payload: self.notifier.dispatch(payload),
             clock=self.clock,
         )
-        runtime = CameraRuntime(camera_id=camera_id, name=name, row=row)
+        runtime = CameraRuntime(camera_id=camera_id, name=name, row=row, replay=replay)
         runtime.replay_summary = {"processed_frames": 0, "valid_frames": 0, "flame_frames": 0,
                                   "person_frames": 0, "pot_frames": 0, "max_away_seconds": 0,
                                   "event_ids": [], "milestones": {}, "simulated": False}
@@ -389,24 +458,48 @@ class MonitorService:
         runtime.stop.set()
         if runtime.thread is not None:
             runtime.thread.join(timeout=5.0)
-        if runtime.source is not None:
-            try:
-                runtime.source.close()
-            except Exception:  # noqa: BLE001
-                pass
-            runtime.source = None
-        if runtime.thread is not None and runtime.thread.is_alive():
-            runtime.thread.join(timeout=1.0)
+        # Never release an OpenCV capture on the caller while read() is in flight.
 
     # ------------------------------------------------------------------- worker
     def _worker(self, runtime: CameraRuntime) -> None:
+        live = source_kind(runtime.row.get("source")) == "live"
+        delay = 1
         try:
-            self._run_camera(runtime)
+            while not runtime.stop.is_set():
+                before = runtime.frames
+                try:
+                    self._run_camera(runtime)
+                except Exception as exc:
+                    if not runtime.stop.is_set():
+                        runtime.error = f"监测任务异常（{type(exc).__name__}）"
+                        self._on_fault(runtime, "worker_error", runtime.error)
+                finally:
+                    source, runtime.source = runtime.source, None
+                    if source is not None:
+                        try:
+                            source.close()
+                        except Exception as exc:
+                            self._log_health(runtime, "fault:close", type(exc).__name__)
+                if not live or runtime.stop.is_set():
+                    break
+                if runtime.frames - before >= 5:
+                    delay = 1
+                runtime.reconnects += 1
+                detail = runtime.error or "视频源中断"
+                runtime.latest.update(fault_detail=f"{detail} · {delay} 秒后重连（第 {runtime.reconnects} 次）")
+                if runtime.stop.wait(delay):
+                    break
+                delay = min(delay * 2, 30)
         finally:
+            runtime.temporal = None
+            runtime.detector = None
             self.storage.flush_health(runtime.camera_id)
+            if runtime.replay and runtime.latest.get("playback_ended") and self._stopped:
+                self._release_idle_memory()
 
     def _run_camera(self, runtime: CameraRuntime) -> None:
-        demo = self._replay_camera_id == runtime.camera_id and self._replay_thresholds is not None
+        demo = runtime.replay and self._replay_compressed
+        live = source_kind(runtime.row.get("source")) == "live"
         # Only auto-select GPU for a compressed local demo with no explicit device.
         if (demo and source_kind(runtime.row.get("source")) == "video" and runtime.detector and runtime.detector.config.weights
                 and self.storage.get_setting("device") is None):
@@ -418,26 +511,26 @@ class MonitorService:
                 pass  # Optional acceleration. The configured CPU backend remains usable.
         try:
             source = source_from_spec(runtime.row.get("source") or "0")
-            if self._replay_camera_id == runtime.camera_id and source.kind == "file":
+            if runtime.replay and source.kind == "file":
                 source.start_seconds = self._replay_start_seconds
                 source.loop = False
-            source.open()
             runtime.source = source
-            if runtime.stop.is_set() or self._stopped:
-                source.close()
-                runtime.source = None
+            source.open()
+            if runtime.stop.is_set():
                 return
-        except Exception as exc:  # noqa: BLE001
-            runtime.error = f"{type(exc).__name__}: {exc}"
-            self._degrade(runtime, "source_unavailable", runtime.error)
+        except Exception as exc:
+            runtime.error = f"视频源无法连接（{type(exc).__name__}）"
+            self._on_fault(runtime, "source_unavailable", runtime.error)
             return
 
+        model_failures = 0
+        reload_after = 0.0
         last_preview = 0.0
         last_ts = 0.0
         consecutive_failures = 0
         next_sample = time.monotonic()
 
-        while not runtime.stop.is_set() and not self._stopped:
+        while not runtime.stop.is_set():
             if getattr(source, "paused", False):
                 runtime.stop.wait(.1)
                 continue
@@ -451,19 +544,21 @@ class MonitorService:
                 packet = source.read()
             except Exception as exc:  # noqa: BLE001 - source died
                 packet = None
-                runtime.error = f"{type(exc).__name__}: {exc}"
-            if runtime.stop.is_set() or self._stopped:
+                runtime.error = f"读取画面失败（{type(exc).__name__}）"
+            if runtime.stop.is_set():
                 break
             if packet is None:
                 if source.kind in {"file", "synthetic"} and getattr(source, "ended", False):
                     self._finish_video(runtime, source)
-                    if self._replay_camera_id == runtime.camera_id:
-                        self._stopped = True
                     break
                 consecutive_failures += 1
+                if consecutive_failures == 1 and live:
+                    self._on_fault(runtime, "no_frame", "未收到画面，暂停风险计时")
                 if consecutive_failures >= 3:
-                    self._on_fault(runtime, "no_frame", "连续 3 次读取画面失败（断流或文件结束）")
-                time.sleep(max(0.05, min(0.5, frame_interval)))
+                    runtime.error = "连续 3 次未收到画面"
+                    self._on_fault(runtime, "no_frame", runtime.error)
+                    break
+                runtime.stop.wait(max(0.05, min(0.5, frame_interval)))
                 continue
             consecutive_failures = 0
             if runtime.source is None:
@@ -471,22 +566,39 @@ class MonitorService:
             if runtime.temporal is None:
                 break
 
-            if source.kind == "file" and self._replay_camera_id == runtime.camera_id and packet.meta:
+            if source.kind == "file" and runtime.replay and packet.meta:
                 packet.meta["replay_clock"] = True
                 packet.meta["speed"] = getattr(source, "speed", 1.0)
             packet.meta["sample_interval"] = frame_interval
-            observation = runtime.temporal.process(packet, now=packet.ts)
-            if runtime.frames == 0 and self._replay_camera_id == runtime.camera_id and hasattr(source, "sync_after_load"):
+            runtime.error = ""
+            try:
+                observation = runtime.temporal.process(packet, now=self.clock() if live else packet.ts)
+            except Exception as exc:
+                runtime.temporal.reset()
+                observation = Observation(packet.ts, False, False, False, fault_kind="inference_error",
+                                          fault_detail=f"画面分析失败（{type(exc).__name__}）")
+            if live and observation.fault_kind in {"inference_error", "model_unavailable", "person_detector_missing"}:
+                model_failures += 1
+                if model_failures >= 3 and time.monotonic() >= reload_after:
+                    stove, work = zones_from_camera(runtime.row)
+                    runtime.detector = StoveDetector(self._detector_config(runtime.row), stove_zone=stove, work_zone=work)
+                    runtime.temporal = TemporalFilter(runtime.detector, self._temporal_config(), self._health_config())
+                    reload_after = time.monotonic() + 30
+                    model_failures = 0
+                    self._log_health(runtime, "model_retry", "连续推理异常，重新加载模型")
+            else:
+                model_failures = 0
+            if runtime.frames == 0 and runtime.replay and hasattr(source, "sync_after_load"):
                 source.sync_after_load()
             ts = max(observation.ts, last_ts + 1e-3)
             last_ts = ts
             # Recorded-file timers follow media time. Pause never adds away time,
             # speed affects presentation only. A seek always starts a new segment.
-            risk_ts = float((packet.meta or {}).get("position_seconds", ts)) if self._replay_camera_id == runtime.camera_id and source.kind == "file" else ts
+            risk_ts = float((packet.meta or {}).get("position_seconds", ts)) if runtime.replay and source.kind == "file" else ts
             # Evidence always quotes the replay clock of the current material:
             # media time for recorded files, scripted timeline seconds for the
             # synthetic scene (its packet ts is wall time and would print epochs).
-            replay_clock = self._replay_camera_id == runtime.camera_id and source.kind in {"file", "synthetic"}
+            replay_clock = runtime.replay and source.kind in {"file", "synthetic"}
             replay_position = (
                 float((packet.meta or {}).get("position_seconds" if source.kind == "file" else "virtual_t") or 0.0)
                 if replay_clock else 0.0
@@ -516,16 +628,16 @@ class MonitorService:
             if jpeg and preview_due:
                 runtime.preview.set(jpeg, packet.ts)
                 last_preview = time.time()
-            if runtime.stop.is_set() or self._stopped:
+            if runtime.stop.is_set():
                 break
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
-            if self._replay_camera_id == runtime.camera_id and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
+            if runtime.replay and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
                 self.storage.add_event_action(effects["event_id"], action="replay_position",
                     detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
             latest = self._latest_state(runtime, result, observation, effects)
             latest["source_meta"] = dict(packet.meta or {})
             summary = runtime.replay_summary
-            if self._replay_camera_id == runtime.camera_id:
+            if runtime.replay:
                 summary["processed_frames"] += 1
                 summary["valid_frames"] += int(observation.valid)
                 for label, present in (("flame", observation.flame), ("person", observation.person), ("pot", observation.pot)):
@@ -540,7 +652,7 @@ class MonitorService:
                 if source.kind == "file":
                     latest["playback_paused"] = source.paused
                     latest["source_meta"].update(paused=source.paused, speed=source.speed)
-                if self._replay_camera_id == runtime.camera_id:
+                if runtime.replay:
                     latest["replay_summary"] = {**summary, "event_ids": list(summary["event_ids"]),
                                                 "milestones": dict(summary["milestones"])}
                 runtime.latest = latest
@@ -555,17 +667,6 @@ class MonitorService:
                 runtime.stop.wait(next_sample - now)
             else:
                 runtime.stop.wait(max(0.01, frame_interval - elapsed))
-
-        if runtime.source is not None:
-            try:
-                runtime.source.close()
-            finally:
-                runtime.source = None
-        # EOF keeps the last image and summary in the console, not the networks.
-        runtime.temporal = None
-        runtime.detector = None
-        if runtime.latest.get("playback_ended") and self._replay_camera_id == runtime.camera_id:
-            self._release_idle_memory()
 
     def _finish_video(self, runtime: CameraRuntime, source: FrameSource) -> None:
         """EOF stops observation and never claims that a stove became safe."""
@@ -658,32 +759,25 @@ class MonitorService:
             runtime.temporal.reset()
         if runtime.machine is not None:
             try:
-                clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0)) + .001 if self._replay_camera_id == runtime.camera_id and str(runtime.row.get("source", "")).startswith(("file:", "fileonce:")) else self.clock()
+                clock = self.clock()
+                if runtime.replay and source_kind(runtime.row.get("source")) == "video":
+                    clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0))
                 result = runtime.machine.update(Tick(ts=clock, flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
                 if runtime.recorder:
                     runtime.recorder.apply(result, Observation(clock, False, False, False, fault_kind=kind, fault_detail=detail))
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as exc:
+                self._log_health(runtime, "fault:record", type(exc).__name__)
         runtime.latest = {
             **runtime.latest,
             "state": RiskState.FAULT.value,
             "state_label": "监测不可用",
+            "flame": None, "person": None, "pot": None, "boxes": [],
+            "flame_confidence": None, "person_confidence": None, "pot_confidence": None,
+            "reason": detail,
             "fault_kind": kind,
             "fault_detail": detail,
             "updated_at": _now_iso(),
             "running": runtime.is_running(),
-        }
-        self._log_health(runtime, "fault:" + kind, detail)
-
-    def _degrade(self, runtime: CameraRuntime, kind: str, detail: str) -> None:
-        runtime.latest = {
-            **runtime.latest,
-            "state": RiskState.FAULT.value,
-            "state_label": "监测不可用",
-            "fault_kind": kind,
-            "fault_detail": detail,
-            "updated_at": _now_iso(),
-            "running": False,
         }
         self._log_health(runtime, "fault:" + kind, detail)
 
@@ -792,6 +886,7 @@ class MonitorService:
                     "name": runtime.name,
                     "running": runtime.is_running(),
                     "frames": runtime.frames,
+                    "replay": runtime.replay, "reconnects": runtime.reconnects,
                     "preview_ts": runtime.preview.get()[1],
                     "error": runtime.error,
                     "source": runtime.row.get("source"),
@@ -800,17 +895,31 @@ class MonitorService:
                     "detector": detector.status() if detector else {},
                 }
             )
-        monitor_state = "running" if not self._stopped else "stopping" if self._pausing or any(r.is_running() for r in runtimes) else "stopped"
-        settings = self.settings
-        if self._replay_thresholds:
-            settings.update(preview_fps=DEMO_FPS, inference_fps=DEMO_FPS,
-                            notice_seconds=self._replay_thresholds.notice_seconds,
-                            warning_seconds=self._replay_thresholds.warning_seconds,
-                            emergency_seconds=self._replay_thresholds.emergency_seconds)
-        return {"cameras": cameras, "settings": settings, "server_time": _now_iso(),
-                "monitor": {"state": monitor_state, "enabled": not self._stopped,
-                            "mode": "replay" if self._replay_camera_id else "monitor",
-                            "camera_id": self._replay_camera_id, "compressed": self._replay_thresholds is not None}}
+        monitor_state = "stopping" if self._pausing else "stopped" if self._stopped else "running"
+        replay = next((r for r in runtimes if r.replay), None)
+        replay_state = "stopped"
+        if replay:
+            if replay.stop.is_set():
+                replay_state = "stopping"
+            elif replay.latest.get("playback_ended"):
+                replay_state = "ended"
+            elif replay.latest.get("state") == "fault" and not replay.is_running():
+                replay_state = "fault"
+            else:
+                replay_state = "paused" if replay.latest.get("playback_paused") else "running"
+        configured = self.settings
+        analysis = configured.copy()
+        if replay and replay.machine:
+            limits = replay.machine.thresholds
+            analysis.update(notice_seconds=limits.notice_seconds, warning_seconds=limits.warning_seconds,
+                            emergency_seconds=limits.emergency_seconds)
+            if self._replay_compressed:
+                analysis.update(preview_fps=DEMO_FPS, inference_fps=DEMO_FPS)
+        return {"cameras": cameras, "settings": analysis if self._stopped and replay else configured,
+                "monitor_settings": configured, "replay_settings": analysis, "server_time": _now_iso(),
+                "monitor": {"state": monitor_state, "enabled": not self._stopped, "replay_state": replay_state,
+                            "mode": "replay" if replay else "monitor",
+                            "camera_id": replay.camera_id if replay else None, "compressed": self._replay_compressed}}
 
     def live_jpeg(self, camera_id: str) -> bytes:
         return self.live_preview(camera_id)[0]

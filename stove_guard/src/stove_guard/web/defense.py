@@ -115,7 +115,7 @@ def register_defense(router, site, render, camera_card) -> None:
 {H.field("计时方案", "profile", "demo", kind="select", options=[("demo", "自定义压缩阈值 · 默认 8 / 16 / 24 秒"), ("configured", "使用当前设置中的阈值")])}
 <details><summary>调整本次分析阈值</summary><div class="row">
 {H.field("轻提示秒数", "notice", "8", kind="number")}{H.field("警示秒数", "warning", "16", kind="number")}{H.field("紧急秒数", "emergency", "24", kind="number")}</div><p class="hint">只在压缩方案生效，需满足 0 &lt; 轻提示 &lt; 警示 &lt; 紧急，不改变正式设置。过短素材仍受投票窗口影响。</p></details>
-<p class="hint">正式设计阈值为 60 / 120 / 240 秒。压缩方案只作用于本次回放，不修改设置。开始或重新开始会停止其他监测源并从头计时。</p>
+<p class="hint">运行中的回放保留本段阈值。重新分析仅重置本段计时，不中断实时摄像头。</p>
 <button class="btn btn-primary" type="submit" {'' if options else 'disabled'}>开始 / 从头重新分析</button></form>
 '''
         upload = ""
@@ -128,11 +128,11 @@ def register_defense(router, site, render, camera_card) -> None:
         for camera in status["cameras"]:
             if str(camera.get("camera_id")) == str(status.get("monitor", {}).get("camera_id")):
                 event = next((e for e in site.storage.list_events(limit=100) if str(e["camera_id"]) == str(camera["camera_id"]) and not e.get("ended_at")), None)
-                cards.append(camera_card(req, camera, event, status["settings"]))
+                cards.append(camera_card(req, camera, event, status["replay_settings"]))
         sim = next((row for row in rows if str(row["source"]).startswith("synthetic")), None)
         spotlight = restart = stop = seek = start = ""
         if cards:
-            restart = quick_start(req, active_id, "重新播放", status["settings"], monitor["compressed"])
+            restart = quick_start(req, active_id, "重新播放", status["replay_settings"], monitor["compressed"])
             if req.is_admin:
                 stop = f'''<form method="post" action="/defense/stop"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><button class="btn btn-secondary" type="submit">停止回放</button></form>'''
                 seek = f'''<details data-seek-options><summary>跳转并开始新的分析段</summary><form method="post" action="/defense/seek" class="stack" data-seek-form><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}"><label>跳转位置（秒）<input type="range" min="0" max="1" step=".1" value="0" name="seconds" data-replay-seek></label><output data-seek-label>0 秒</output><button class="btn btn-secondary">从此处建立新的分析段</button><p class="hint">跳转会结束旧分析段并清零计时和汇总，跳过的画面不算已观察。离人计时按视频时间推进，暂停不累计。</p></form></details>'''
@@ -163,19 +163,19 @@ def register_defense(router, site, render, camera_card) -> None:
     <div class="replay-steps" aria-label="本次分析阈值">{steps}</div>
     <div class="stage-actions">{start}<a class="btn btn-secondary" href="/images">图片检测</a></div>
     <ol class="stage-flow"><li><b>01</b>{"抽帧检测" if featured else "脚本回放"}</li><li><b>02</b>离人计时</li><li><b>03</b>分级预警</li><li><b>04</b>事件回查</li></ol>
-    <small>{note}。仅本次压缩计时，启动时停止其他监测源。</small>
+    <small>{note}。压缩计时仅用于本次分析，实时摄像头继续监测。</small>
   </div></section>'''
         player = ''.join(cards)
         admin_tools = '''<div class="row replay-buttons"><button type="button" class="btn btn-secondary" data-replay-pause>暂停检测与计时</button>
 <label>播放速度<select data-replay-speed><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label></div>''' if req.is_admin else ""
         details_open = "open" if req.param("camera") or not (cards or featured or sim) else ""
         body = f'''<section class="hero replay-heading"><div><h1>本地视频分析</h1>
-<p class="muted">视频连续检测 · 离人计时 · 分级预警 · 事件回查</p></div>
+<p class="muted"><span data-analysis-live>设备监测{"已开启" if monitor["enabled"] else "待机"}</span> · 视频单独计时，停止回放不影响摄像头</p></div>
 <div class="hero-actions">{H.link("图片检测", "/images", "default")}{H.link("预警记录", "/events", "default")}</div></section>
 {spotlight}
 <section data-replay-tools {"" if cards else "hidden"}>
 <div class="replay-transport"><div><strong data-replay-status>正在准备</strong><span data-replay-thresholds></span>
-<p data-replay-position></p><span>{voice_status}</span><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
+<p data-replay-position></p><span>{voice_status}</span><span data-voice-priority hidden> · 实时预警优先，回放语音暂停</span><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
 <div class="replay-ticks" data-replay-ticks hidden aria-hidden="true"><i data-tick="notice"></i><i data-tick="warning"></i><i data-tick="emergency"></i></div></div></div>
 {admin_tools}{stop}<button type="button" class="btn btn-secondary" data-replay-immersive aria-pressed="false">全屏查看</button></div>
 <div class="replay-steps replay-milestones" aria-label="各级首次触发的回放位置" aria-live="polite" hidden>
@@ -240,7 +240,7 @@ def register_defense(router, site, render, camera_card) -> None:
 
     def stop(req: Request) -> Response:
         try:
-            site.service.pause(user=req.user["username"])
+            site.service.stop_replay(user=req.user["username"])
         except RuntimeError as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))
         return Response.redirect("/defense")
@@ -269,8 +269,7 @@ def register_defense(router, site, render, camera_card) -> None:
             seconds = float(req.param("seconds"))
             if not 0 <= seconds < metadata['duration_seconds']:
                 raise ValueError("跳转位置必须在视频有效时长内")
-            thresholds = site.service._replay_thresholds
-            site.service.start_replay(cid, compressed=monitor['compressed'], thresholds=thresholds, start_seconds=seconds, user=req.user['username'])
+            site.service.seek_replay(cid, seconds, req.user["username"])
             site.storage.log("replay_seek", f"跳转到 {seconds} 秒，开始新分析段")
         except (ValueError, RuntimeError, TypeError) as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))

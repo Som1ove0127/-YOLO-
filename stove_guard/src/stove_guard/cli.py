@@ -144,21 +144,12 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     _ensure_default_target(storage)
     if demo:
         _ensure_synthetic_camera(storage, speed=float(getattr(args, "speed", 6.0)))
-        service.update_settings(
-            {
-                "notice_seconds": 8.0,
-                "warning_seconds": 16.0,
-                "emergency_seconds": 24.0,
-                "inference_fps": 10.0,
-                "preview_fps": 10.0,
-            }
-        )
-    if getattr(args, "autostart", False):
-        service.start()
-    else:
-        storage.close_orphan_events(reason="console_started_standby")
     app = create_app(storage=storage, service=service, notifier=notifier, auth=auth, root=base)
     server = run_server(app, args.host, args.port)
+    autostart = getattr(args, "autostart", False)
+    storage.close_orphan_events(reason="console_started" if autostart else "console_started_standby")
+    if autostart:
+        service.start()
     url = f"http://{args.host}:{args.port}/"
     print("灶台守护控制台已启动")
     print(f"  数据库  : {base / 'outputs' / 'stove_guard.db'}")
@@ -166,7 +157,7 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     _print_admin(username, password)
     print("  监测开关: 默认待机，请登录后进入“监测开关”点击开始；--autostart 可显式自动启动")
     if demo:
-        print("  仿真模式: 开始监测后模拟画面循环播放，阈值已压缩为 8/16/24 秒")
+        print("  仿真源已登记。实时监测使用正式设置，压缩计时请在视频分析中选择。")
     if (demo and not args.no_open) or (not demo and getattr(args, "open", False)):
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print("  按 Ctrl+C 退出")
@@ -420,7 +411,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--open", action="store_true", help="启动后打开浏览器")
     serve.set_defaults(func=cmd_serve)
 
-    demo = sub.add_parser("demo", help="灶台场景仿真（自动建摄像头并压缩阈值）")
+    demo = sub.add_parser("demo", help="登记仿真源并打开控制台，保留监测设置")
     add_common(demo)
     demo.add_argument("--host", default="127.0.0.1")
     demo.add_argument("--port", type=int, default=8080)

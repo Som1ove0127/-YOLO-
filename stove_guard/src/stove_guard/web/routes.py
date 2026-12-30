@@ -347,7 +347,7 @@ def build_router(site: Site) -> Router:
         label = "监测运行中" if running else "正在停止监测" if stopping else "监测已停止 · 待机"
         detail = ("正在采集已启用的视频源并执行检测。" if running else
                   "仍有任务正在退出，请稍后再次点击停止，完成前不能重新启动。" if stopping else
-                  "不采集摄像头、不运行后台模型推理，也不请求实时画面。")
+                  "摄像头待机，视频分析可独立运行。")
         controls = f'<p class="muted">普通用户可查看状态，由管理员控制监测启停。</p>'
         if req.is_admin:
             controls = f'''<div class="monitor-switch-actions">
@@ -359,7 +359,7 @@ def build_router(site: Site) -> Router:
 <button class="btn btn-secondary" type="submit">停止监测</button></form>
 {H.link("仅检测本地图片", "/images", "default")}</div>'''
         if compact:
-            scope = '<small class="monitor-scope">启停范围为全部已启用设备</small>' if req.is_admin else ""
+            scope = '<small class="monitor-scope">仅控制已启用设备，回放独立运行</small>' if req.is_admin else ""
             return f'''<div class="monitor-strip" data-monitor-control data-monitor-state="{H.esc(state)}">
 <span class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</span>
 <span class="hint" data-monitor-detail>{H.esc(detail)}</span>
@@ -367,7 +367,7 @@ def build_router(site: Site) -> Router:
         return f'''<section class="card monitor-switch" data-monitor-control data-monitor-state="{H.esc(state)}" aria-labelledby="monitor-switch-title">
 <div><h2 id="monitor-switch-title">监测开关</h2><p class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</p>
 <p class="muted" data-monitor-detail>{H.esc(detail)}</p></div>{controls}
-<p class="hint">停止监测期间无法产生新的风险提醒。重新启动后重新计时。关闭网页不会停止后台监测，请使用此开关。</p>
+<p class="hint">停止监测会结束摄像头计时，正在分析的视频继续播放。关闭网页不会停止监测。</p>
 {'' if full else H.link("打开监测开关页面", "/monitor")}</section>'''
 
     def monitor_page(req: Request) -> Response:
@@ -377,7 +377,7 @@ def build_router(site: Site) -> Router:
 <section class="card"><h2>按需使用</h2><ul>
 <li>控制台启动后默认待机，查看记录、统计和设置不会开启监测。</li>
 <li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维仿真。</li>
-<li>停止时结束当前监测事件，记录原有风险与手动停止原因，保留截图和处置记录。</li>
+<li>停止监测只结束对应设备的事件，保留截图和处置记录。视频分析在独立页面启停。</li>
 <li>本地图片检测按点击执行，可在监测停止时单独使用。</li>
 <li>网页服务保持待机以便再次开启。桌面端可从托盘退出，命令行启动时按 Ctrl+C 退出。</li>
 </ul></section>'''
@@ -392,7 +392,7 @@ def build_router(site: Site) -> Router:
 
     def monitor_stop(req: Request) -> Response:
         try:
-            site.service.pause(user=req.user["username"])
+            site.service.pause_monitor(user=req.user["username"])
         except RuntimeError as exc:
             return Response.redirect("/monitor?err=" + quote(str(exc)))
         return Response.redirect("/monitor?flash=" + quote("已停止监测并释放视频源，重新启动后重新计时"))
@@ -434,7 +434,7 @@ def build_router(site: Site) -> Router:
                 }
             event = active_by_camera.get(str(camera["camera_id"]))
             camera = {**camera, "source": row.get("source")}
-            limits = status["settings"] if str(row["id"]) == replay_id and camera.get("running") else configured
+            limits = status["replay_settings"] if str(row["id"]) == replay_id and camera.get("running") else configured
             camera_cards.append(_camera_card(req, camera, event, limits, overview=True))
         library = ""
         if videos:
@@ -1222,6 +1222,8 @@ def build_router(site: Site) -> Router:
         return Response.redirect("/cameras?flash=" + quote(f"已添加摄像头 #{camera_id}"))
 
     def camera_update(req: Request, camera_id: str) -> Response:
+        if site.service.status()["monitor"]["camera_id"] == camera_id:
+            raise HTTPError(409, "请先在视频分析页停止该素材的回放")
         row = site.storage.get_camera(int(camera_id))
         if row is None:
             raise HTTPError(404, "摄像头不存在")
@@ -1243,6 +1245,8 @@ def build_router(site: Site) -> Router:
         return Response.redirect("/cameras?flash=" + quote("已保存摄像头设置"))
 
     def camera_toggle(req: Request, camera_id: str) -> Response:
+        if site.service.status()["monitor"]["camera_id"] == camera_id:
+            raise HTTPError(409, "请先在视频分析页停止该素材的回放")
         row = site.storage.get_camera(int(camera_id))
         if row is None:
             raise HTTPError(404, "摄像头不存在")
@@ -1251,6 +1255,8 @@ def build_router(site: Site) -> Router:
         return Response.redirect("/cameras?flash=" + quote("已切换启停状态"))
 
     def camera_delete(req: Request, camera_id: str) -> Response:
+        if site.service.status()["monitor"]["camera_id"] == camera_id:
+            raise HTTPError(409, "请先在视频分析页停止该素材的回放")
         site.storage.delete_camera(int(camera_id))
         site.service.reload_cameras()
         site.storage.log("camera", f"删除摄像头 {camera_id}", level="warn")
@@ -1323,9 +1329,9 @@ def build_router(site: Site) -> Router:
 {banner}
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
 <p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器仅显示提醒，避免多个页面重复发声。</p>
-{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">保存后立即应用到运行设备，请核对阈值顺序</span>{H.submit("保存设置")}</div></form>')}
+{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">监测阈值立即生效。回放沿用本段开始时的阈值。</span>{H.submit("保存设置")}</div></form>')}
 <section class="card stack" id="voice-preview"><h2>离线语音预警</h2>
-<p>实时监测播报离人时长。视频与仿真使用本机预录短句，建议以 1 倍速播放。可在上方“录像与仿真语音”开启自动播报。</p>
+<p>实时监测播报离人时长。视频与仿真使用本机预录短句，建议以 1 倍速播放。可在上方“录像与仿真语音”开启自动播报。实时预警未结束时，回放语音暂停。录像和仿真不向外部发送通知。</p>
 <form action="/settings/voice-preview" method="post" class="row">
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
 {H.field("试听场景", "voice_source", "video", kind="select", options=[("video", "视频分析"), ("demo", "场景仿真"), ("test", "实时监测")])}
@@ -1408,7 +1414,6 @@ def build_router(site: Site) -> Router:
             site.service.update_settings(changes)
         except (ValueError, StorageError) as exc:
             return settings_page(req, str(exc))
-        site.service.reload_cameras()
         site.storage.log("settings", "更新阈值与检测参数", level="info")
         return Response.redirect("/settings?flash=" + quote("设置已保存"))
 
@@ -1634,11 +1639,12 @@ def build_router(site: Site) -> Router:
         return Response.redirect("/account?flash=" + quote("密码已修改"))
 
     def help_page(req: Request) -> Response:
+        limits = site.service.thresholds()
         body = f"""
 <section class="hero"><div><h1>使用说明</h1><p class="muted">这一页解释状态机、预警等级与系统边界及使用方法。</p></div></section>
 <section class="grid grid-2">
 {H.card("五种状态", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(key)}</strong> {H.esc(text)}</li>" for key, text in STATE_LABELS.items())}</ul>')}
-{H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时超过 {seconds} 秒</li>" for (text, seconds) in (("轻提示", 60), ("警示", 120), ("紧急", 240)))}</ul><p class="muted small">阈值可在「阈值与通知」页修改。</p>')}
+{H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时达到 {seconds:g} 秒</li>" for (text, seconds) in (("轻提示", limits.notice_seconds), ("警示", limits.warning_seconds), ("紧急", limits.emergency_seconds)))}</ul><p class="muted small">阈值可在「阈值与通知」页修改。</p>')}
 </section>
 {H.card("判定逻辑", '''
 <ol class="plain">
@@ -1706,7 +1712,7 @@ def build_router(site: Site) -> Router:
                 "cameras": cameras,
                 # Only the selected replay uses compressed thresholds.
                 "configured_thresholds": {key: configured[key] for key in limit_keys},
-                "replay_thresholds": {key: status["settings"][key] for key in limit_keys},
+                "replay_thresholds": {key: status["replay_settings"][key] for key in limit_keys},
                 "active_events": active,
                 "recent_events": [
                     {
@@ -1721,7 +1727,8 @@ def build_router(site: Site) -> Router:
                 ],
                 "server_time": status["server_time"],
                 "sound_volume": site.service.settings.get("sound_volume", 60),
-                "preview_fps": status["settings"].get("preview_fps", 5),
+                "preview_fps": configured.get("preview_fps", 5),
+                "replay_preview_fps": status["replay_settings"].get("preview_fps", 5),
                 "monitor": status.get("monitor", {"state": "stopped", "enabled": False}),
             }
         )

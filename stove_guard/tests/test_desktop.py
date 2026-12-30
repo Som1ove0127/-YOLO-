@@ -109,3 +109,16 @@ def test_desktop_preferences_are_per_port_and_opt_in(desktop, tmp_path):
     assert restored.close_mode() == "tray" and not restored.notify()
     restored.store.setValue("close", "invalid")
     assert restored.close_mode() == "ask"
+
+
+def test_desktop_displays_both_tasks_and_keeps_live_fault_visible(desktop):
+    summary = desktop["monitor_summary"]
+    camera = {"source": "0", "running": True, "state": "monitoring"}
+    replay = {"source": "synthetic:1", "running": False, "replay": True, "playback_ended": True}
+    monitor = {"state": "running", "mode": "replay", "replay_state": "ended"}
+    status = {"monitor": monitor, "cameras": [camera, replay]}
+    assert summary(status)[0] == "监测中 · 分析结束"
+    camera.update(state="fault")
+    assert summary(status)[0] == "视频源异常 · 分析结束"
+    monitor.update(state="stopped")
+    assert summary(status)[0] == "分析结束"

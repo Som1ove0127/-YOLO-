@@ -6,7 +6,7 @@ import pytest
 
 from scripts.compact_health import compact
 from stove_guard import storage
-from stove_guard.service import MonitorService
+from stove_guard.service import CameraRuntime, MonitorService
 from stove_guard.state_machine import RiskState
 from stove_guard.storage import Storage, iso, source_kind, utc_now
 
@@ -90,8 +90,9 @@ def test_recovering_frame_does_not_write_false_transition(tmp_path):
     db = Storage(tmp_path / "health.db")
     svc = SimpleNamespace(storage=db, _settings={"retention_days":30})
     svc._log_health = lambda *args: MonitorService._log_health(svc, *args)
-    runtime = SimpleNamespace(camera_id="a", latest={})
-    MonitorService._degrade(svc, runtime, "black", "dark")
+    runtime = CameraRuntime("a", "test", {})
+    MonitorService._on_fault(svc, runtime, "black", "dark")
+    assert runtime.latest["state"] == "fault"
     obs = SimpleNamespace(valid=True, simulated=False, frame_age=0)
     for state in [RiskState.FAULT, RiskState.MONITORING]:
         MonitorService._maybe_write_health(svc, runtime, SimpleNamespace(state=state), obs)

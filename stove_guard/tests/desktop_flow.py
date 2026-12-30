@@ -33,6 +33,8 @@ def run():
         AuthService(db).create_user(username=name, password="Temporary12345", role=role,
                                     must_change_password=False)
     db.add_camera(name="测试厨房", source="synthetic:1", kitchen="仿真", location="测试")
+    analysis_id = db.add_camera(name="独立分析", source="synthetic:2", kitchen="仿真", location="测试")
+    db.update_camera(analysis_id, enabled=False)
     db.close()
     splash = ui["Startup"]()
     splash.step(2, "正在打开本机工作目录和监测数据库")
@@ -115,9 +117,23 @@ def run():
             wait(lambda: win.command == "stop" and win.web.url().path() == "/monitor", "start")
             assert owner.service.status()["monitor"]["state"] == "running"
             capture("monitor")
+            first = owner.service._runtimes["1"]
+            owner.service.start_replay(analysis_id, compressed=True)
+            win.web.setUrl(ui["QUrl"](owner.url + "defense"))
+            wait(lambda: win.signed_in and js("document.querySelector('[data-replay-status]')?.textContent") == "视频分析中", "replay")
+            wait(lambda: "分析 8/16/24 秒" in win.readout.toolTip(), "parallel status")
+            assert "监测 60/120/240 秒" in win.readout.toolTip()
+            assert win.command == "stop" and "停止监测" in win.switch.text()
+            assert owner.service._runtimes["1"] is first and first.is_running()
+            capture("parallel")
+            assert js("document.documentElement.scrollWidth <= innerWidth")
             win.switch.trigger()
             wait(lambda: win.command == "start", "stop")
             assert owner.service.status()["monitor"]["state"] == "stopped"
+            assert owner.service.status()["monitor"]["replay_state"] == "running"
+            assert "开始监测" in win.switch.text() and not first.is_running()
+            owner.service.stop_replay()
+            assert not owner.service.status()["cameras"]
         if win.tray.isVisible():
             from datetime import datetime, timezone
             win.hide()

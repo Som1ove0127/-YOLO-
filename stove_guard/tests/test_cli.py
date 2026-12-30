@@ -35,3 +35,26 @@ def test_default_target_is_local_channel(tmp_path):
         assert len(storage.list_targets()) == 1
     finally:
         storage.close()
+
+
+def test_demo_startup_preserves_custom_settings(tmp_path, monkeypatch):
+    import argparse
+    import signal
+
+    monkeypatch.setattr(signal, "signal", lambda *args: None)
+    monkeypatch.setattr(cli, "_print_admin", lambda *args: None)
+    args = argparse.Namespace(root=tmp_path, host="127.0.0.1", port=0, no_sound=True, no_open=True,
+                              seconds=.01, autostart=True)
+    path = tmp_path / "outputs" / "stove_guard.db"
+    settings = dict(notice_seconds=50, warning_seconds=110, emergency_seconds=220, preview_fps=4)
+    db = Storage(path)
+    db.set_settings(settings)
+    event = db.open_event(camera_id="8", started_at="2026-01-01T00:00:00+00:00")
+    db.close()
+    assert cli.cmd_demo(args) == 0
+    db = Storage(path)
+    try:
+        assert all(db.get_setting(k) == v for k, v in settings.items())
+        assert db.get_event(event)["end_reason"] == "console_started"
+    finally:
+        db.close()

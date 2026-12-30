@@ -772,11 +772,17 @@ class Storage:
             return row["value"]
 
     def set_setting(self, key: str, value: Any) -> None:
-        self.execute(
-            "INSERT INTO settings(key, value, updated_at) VALUES(?,?,?)"
-            " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
-            (key, json.dumps(value, ensure_ascii=False), iso()),
-        )
+        self.set_settings({key: value})
+
+    def set_settings(self, values: dict[str, Any]) -> None:
+        """Commit related settings (especially a threshold triple) together."""
+        stamp = iso()
+        with self.transaction() as conn:
+            conn.executemany(
+                "INSERT INTO settings(key, value, updated_at) VALUES(?,?,?)"
+                " ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+                [(k, json.dumps(v, ensure_ascii=False), stamp) for k, v in values.items()],
+            )
 
     # ---------------------------------------------------------- notifications
     def list_targets(self, *, enabled_only: bool = False) -> list[dict[str, Any]]:

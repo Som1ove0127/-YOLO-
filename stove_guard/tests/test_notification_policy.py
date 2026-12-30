@@ -386,3 +386,28 @@ def test_premade_speech_fits_replay_spacing_and_respects_volume(monkeypatch, sou
     np.testing.assert_allclose(medium, full * .6, atol=1)
     assert not samples(0).any()
     assert np.sqrt(np.mean(medium[:12000] ** 2)) > 900
+
+
+@pytest.mark.parametrize("kind", ["video", "demo"])
+def test_recordings_stay_local_and_yield_to_live_alerts(db, monkeypatch, kind):
+    speaker = Mock(return_value=(True, "ok"))
+    monkeypatch.setattr(audio, "speak_local_warning", speaker)
+    sender = Mock(return_value=(True, "ok"))
+    db.set_setting("replay_voice", True)
+    db.add_target(name="测试", channel="webhook", contact="https://example.invalid")
+    replay = db.open_event(camera_id="1", started_at=iso(), source_kind=kind)
+    live = db.open_event(camera_id="2", started_at=iso(), source_kind="live")
+    notifier = Notifier(db, sound=True, senders={"webhook": sender})
+    try:
+        assert notifier.dispatch(payload(replay)) == 1
+        assert notifier.flush()
+        sender.assert_not_called()
+        assert not notifier._send_local({}, payload(replay))[0]
+        speaker.assert_not_called()
+        assert notifier.dispatch(payload(live)) == 1 and notifier.flush()
+        sender.assert_called_once()
+        db.close_event(live, ended_at=iso(), end_reason="clear")
+        assert notifier._send_local({}, payload(replay))[0]
+        speaker.assert_called_once()
+    finally:
+        notifier.close()
