@@ -1323,14 +1323,15 @@ def build_router(site: Site) -> Router:
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
 <p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器仅显示提醒，避免多个页面重复发声。</p>
 {H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">保存后立即应用到运行设备，请核对阈值顺序</span>{H.submit("保存设置")}</div></form>')}
-<section class="card stack"><h2>离线语音预警</h2>
-<p>实时监测按轻提示、警示和紧急三级阈值播报。语音由低到高，合成失败时改用蜂鸣。录像与仿真默认静音，可在上方单独开启。</p>
+<section class="card stack" id="voice-preview"><h2>离线语音预警</h2>
+<p>实时监测播报离人时长。视频与仿真使用本机预录短句，建议以 1 倍速播放。可在上方“录像与仿真语音”开启自动播报。</p>
 <form action="/settings/voice-preview" method="post" class="row">
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+{H.field("试听场景", "voice_source", "video", kind="select", options=[("video", "视频分析"), ("demo", "场景仿真"), ("test", "实时监测")])}
 {H.field("试听等级", "level", "notice", kind="select", options=[("notice", "轻提示"), ("warning", "警示"), ("emergency", "紧急")])}
 <button class="btn btn-secondary" type="submit">试听本机语音</button>
 </form>
-<p class="hint">试听仅使用已保存的阈值和音量，不创建预警或发送外部通知。需 Windows 中文语音包和音频输出。音量为 0 或启动参数 --no-sound 均会静音。</p>
+<p class="hint">试听使用已保存的音量，不创建预警或发送外部通知。实时语音需 Windows 中文语音包。音量为 0 或启动参数 --no-sound 均会静音。</p>
 <p class="hint">正式播报需启用本机通知对象。确认静默及 10、20、30 分钟提醒豁免期间继续计时，豁免到期后风险仍在时补报。</p></section>
 {H.card("本机显示偏好", '''
 <div class="display-preferences">
@@ -1440,7 +1441,10 @@ def build_router(site: Site) -> Router:
         level = req.param("level")
         if level not in {"notice", "warning", "emergency"}:
             raise HTTPError(400, "请选择有效的试听等级")
-        ok, message = site.notifier.preview_voice(level, site.service.settings[f"{level}_seconds"])
+        source = req.param("voice_source", default="test")
+        if source not in {"video", "demo", "test"}:
+            raise HTTPError(400, "请选择有效的试听场景")
+        ok, message = site.notifier.preview_voice(level, site.service.settings[f"{level}_seconds"], source)
         return Response.redirect("/settings?" + ("flash=" if ok else "err=") + quote(message))
 
     def settings_test(req: Request) -> Response:

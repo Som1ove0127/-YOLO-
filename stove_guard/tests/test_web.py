@@ -1090,9 +1090,14 @@ def test_product_labels_and_local_voice_preview(site, monkeypatch):
     assert client.post(url, form={"level": "notice"}).status == 403
     calls = []
     monkeypatch.setattr(site["service"].notifier, "preview_voice",
-                        lambda level, seconds: (calls.append((level, seconds)) is None, "成功"))
+                        lambda level, seconds, source: (calls.append((level, seconds, source)) is None, "成功"))
     assert client.post(url, form={"level": "emergency", "csrf": client.csrf}).status == 303
-    assert calls == [("emergency", site["service"].settings["emergency_seconds"])]
+    assert calls == [("emergency", site["service"].settings["emergency_seconds"], "test")]
+    assert client.post(url, form={"level": "notice", "voice_source": "video", "csrf": client.csrf}).status == 303
+    assert calls[-1][2] == "video"
+    assert client.post(url, form={"level": "notice", "voice_source": "other", "csrf": client.csrf}).status == 400
+    assert "试听场景" in client.get("/settings").text
+    assert "试听与设置" in client.get("/defense").text
     assert not site["storage"].list_events() and not site["storage"].deliveries()
     client.login("viewer", "Viewer12345")
     assert client.post(url, form={"level": "notice", "csrf": client.csrf}).status == 403

@@ -213,7 +213,7 @@ def test_replay_voice_opt_in_and_stop_on_end(db, monkeypatch):
         db.set_setting("replay_voice", True)
         assert notifier._send_local({}, payload(event))[0]
         _, words, allowed = speech.call_args.args
-        assert "录像分析" in words[0] and allowed()
+        assert "视频" in words[0] and allowed()
         db.close_event(event, ended_at=utc_now(), end_reason="video_ended")
         assert not allowed()
     finally:
@@ -359,3 +359,30 @@ def test_voice_does_not_wait_for_slow_webhook(db):
         release.set()
         notifier.flush()
         notifier.close()
+
+
+@pytest.mark.parametrize("source", ["video", "demo"])
+@pytest.mark.parametrize("level", ["notice", "warning", "emergency"])
+def test_premade_speech_fits_replay_spacing_and_respects_volume(monkeypatch, source, level):
+    import io
+    import wave
+    import numpy as np
+
+    def forbid_synthesis(*args, **kwargs):
+        pytest.fail("replay must start without a synthesizer subprocess")
+
+    monkeypatch.setattr(audio.subprocess, "run", forbid_synthesis)
+    words = audio.voice_text(level, 8, source)
+    assert ("视频" if source == "video" else "仿真") in "".join(words)
+    def samples(volume):
+        with wave.open(io.BytesIO(audio.synthesize_warning(volume, words))) as clip:
+            assert clip.getframerate() == 24000 and clip.getnchannels() == 1
+            assert 1 < clip.getnframes() / 24000 < (2.85 if level == "emergency" else 2.35)
+            return np.frombuffer(clip.readframes(clip.getnframes()), "<i2").astype(float)
+
+    full = samples(100)
+    assert 12000 < np.max(np.abs(full)) < 32767
+    medium = samples(60)
+    np.testing.assert_allclose(medium, full * .6, atol=1)
+    assert not samples(0).any()
+    assert np.sqrt(np.mean(medium[:12000] ** 2)) > 900

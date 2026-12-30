@@ -125,9 +125,42 @@ def suppression_reason(event: Mapping[str, Any] | None, now: float) -> str:
     return ""
 
 
+# Short offline speech leaves a pause before the next 2/5/8-second replay milestone.
+_REPLAY_LINES = {
+    ("video", "notice"): ("视频提醒，", "人已离开。"),
+    ("video", "warning"): ("视频警告，", "发现明火。"),
+    ("video", "emergency"): ("紧急提醒，", "视频中有干烧风险。"),
+    ("demo", "notice"): ("仿真提醒，", "人已离开。"),
+    ("demo", "warning"): ("仿真警告，", "发现明火。"),
+    ("demo", "emergency"): ("仿真警报，", "存在干烧风险。"),
+}
+_CLIPS = {words: Path(__file__).with_name("voice_assets") / f"{source}_{level}.wav"
+          for (source, level), words in _REPLAY_LINES.items()}
+
+
+def _clip_audio(path: Path, volume: int) -> bytes:
+    """Apply the user's output gain to mastered mono PCM, never amplify past full scale."""
+    import numpy as np
+
+    with wave.open(str(path), "rb") as reader:
+        if reader.getnchannels() != 1 or reader.getsampwidth() != 2 or reader.getframerate() != 24000:
+            raise ValueError("预录语音格式不匹配")
+        samples = np.frombuffer(reader.readframes(reader.getnframes()), dtype="<i2")
+        if not len(samples) or len(samples) != reader.getnframes():
+            raise ValueError("预录语音不完整")
+    gain = min(100, max(0, volume)) / 100
+    result = io.BytesIO()
+    with wave.open(result, "wb") as writer:
+        writer.setparams((1, 2, 24000, 0, "NONE", "NONE"))
+        writer.writeframes((samples * gain).astype("<i2").tobytes())
+    return result.getvalue()
+
+
 def voice_text(level: str, elapsed: float, source: str = "live") -> tuple[str, str]:
     """Speak observations and risk, never assert that a pan has boiled dry."""
-    prefix = {"demo": "仿真场景。", "video": "录像分析。", "test": "语音测试。"}.get(source, "")
+    if (source, level) in _REPLAY_LINES:
+        return _REPLAY_LINES[source, level]
+    prefix = "语音测试。" if source == "test" else ""
     seconds = max(0, int(elapsed))
     duration = f"{seconds}秒" if seconds % 60 or seconds < 60 else f"{seconds // 60}分钟"
     lead = {"notice": "用火提醒", "warning": "用火警示", "emergency": "紧急提醒"}[level]
@@ -136,13 +169,17 @@ def voice_text(level: str, elapsed: float, source: str = "live") -> tuple[str, s
         "warning": "明火仍在，请尽快返回厨房查看。",
         "emergency": "仍有明火，存在干烧风险，请立即核查。",
     }[level]
-    if source in {"video", "demo"}:
-        action = "画面中仍有明火，请核对记录。"
     return f"{prefix}{lead}，灶台已无人值守{duration}。", action
 
 
 def synthesize_warning(volume: int, phrases: tuple[str, str]) -> bytes:
-    """Offline SAPI to in-memory PCM. User data never enters executable text."""
+    """Use local clips for replay and SAPI for dynamic live speech or missing assets."""
+    clip = _CLIPS.get(phrases)
+    if clip:
+        try:
+            return _clip_audio(clip, volume)
+        except (OSError, ValueError, wave.Error, EOFError):
+            pass
     if os.name != "nt":
         raise RuntimeError("离线语音需要 Windows 中文语音包")
     script = r'''
@@ -193,12 +230,12 @@ def speak_local_warning(volume: int, phrases: tuple[str, str], allowed: Callable
             filename = Path(temp) / "speech.wav"
             filename.write_bytes(data)
             winsound.PlaySound(str(filename), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
-            deadline = time.monotonic() + duration + .15
+            deadline = time.monotonic() + duration + .04
             try:
                 while time.monotonic() < deadline:
                     if not allowed():
                         return False, "预警状态已更新"
-                    time.sleep(.15)
+                    time.sleep(min(.08, max(0, deadline - time.monotonic())))
             finally:
                 winsound.PlaySound(None, 0)
         return True, "已播报"
@@ -441,7 +478,7 @@ class Notifier:
         """The page picks alerts up by polling; nothing to push from the server."""
         return True, "页面轮询可见"
 
-    def preview_voice(self, level: str, seconds: float) -> tuple[bool, str]:
+    def preview_voice(self, level: str, seconds: float, source: str = "test") -> tuple[bool, str]:
         """Audition only the local output. Do not dispatch or log a fake incident."""
         volume = int(self.storage.get_setting("sound_volume", 60))
         if not self.sound_enabled or volume <= 0:
@@ -449,7 +486,7 @@ class Notifier:
         if not self._speaker.acquire(blocking=False):
             return False, "正在播报，请稍后试听"
         try:
-            return speak_local_warning(volume, voice_text(level, seconds, "test"),
+            return speak_local_warning(volume, voice_text(level, seconds, source),
                                        lambda: not self._closing.is_set() and int(self.storage.get_setting("sound_volume", 60)) > 0)
         finally:
             self._speaker.release()

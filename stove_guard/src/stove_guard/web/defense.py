@@ -90,6 +90,18 @@ def register_defense(router, site, render, camera_card) -> None:
                 if str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic"))]
         monitor = status["monitor"]
         active_id = monitor.get("camera_id")
+        settings = site.service.settings
+        volume = int(settings.get("sound_volume", 60))
+        if not site.notifier.sound_enabled or volume <= 0:
+            voice_status = "本机已静音"
+        elif not settings.get("replay_voice"):
+            voice_status = "回放语音已关闭"
+        elif not any(t["channel"] == "local" for t in site.storage.list_targets(enabled_only=True)):
+            voice_status = "未启用本机语音通知"
+        else:
+            voice_status = f"语音提醒已开启 · 音量 {volume}"
+        if req.is_admin:
+            voice_status = f'<a class="replay-voice" href="/settings#voice-preview">{voice_status} · 试听与设置</a>'
         featured_id = site.storage.get_setting("defense_featured_id")
         featured = featured_video(rows, featured_id)
         fallback = featured_id if featured else (rows[0]["id"] if rows else "")
@@ -145,7 +157,7 @@ def register_defense(router, site, render, camera_card) -> None:
             spotlight = f'''<section class="defense-stage" data-replay-idle aria-label="视频分析工作区">
   <img class="stage-cover" src="{cover}" width="1280" height="720" alt="{H.esc(title)}封面">
   <div class="stage-copy">
-    <span class="stage-kicker">本地视频分析　 /　{kind}</span>
+    <span class="stage-kicker">{kind}　 /　{voice_status}</span>
     <h2>{H.esc(title)}</h2>
     <p>{description}</p>
     <div class="replay-steps" aria-label="本次分析阈值">{steps}</div>
@@ -163,7 +175,7 @@ def register_defense(router, site, render, camera_card) -> None:
 {spotlight}
 <section data-replay-tools {"" if cards else "hidden"}>
 <div class="replay-transport"><div><strong data-replay-status>正在准备</strong><span data-replay-thresholds></span>
-<p data-replay-position></p><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
+<p data-replay-position></p><span>{voice_status}</span><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
 <div class="replay-ticks" data-replay-ticks hidden aria-hidden="true"><i data-tick="notice"></i><i data-tick="warning"></i><i data-tick="emergency"></i></div></div></div>
 {admin_tools}{stop}<button type="button" class="btn btn-secondary" data-replay-immersive aria-pressed="false">全屏查看</button></div>
 <div class="replay-steps replay-milestones" aria-label="各级首次触发的回放位置" aria-live="polite" hidden>

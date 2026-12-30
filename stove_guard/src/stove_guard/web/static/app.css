@@ -599,6 +599,8 @@ body[data-theme="dark"] .legend-pot::before { border-color:#41aeee !important; }
 .image-signal { border-bottom:1px solid var(--line-2); font-weight:600; }
 
 /* 视频分析 */
+.replay-voice { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+.replay-voice:hover { text-decoration-thickness:2px; }
 .defense-workspace { display:grid; grid-template-columns:1.12fr 1fr; gap:18px; align-items:start; }
 .defense-workspace .card { min-width:0; }
 .playback-progress { font-family:var(--mono); font-variant-numeric:tabular-nums; }
