@@ -1,0 +1,541 @@
+{
+  "python": "3.13.2",
+  "manifest_sha256": "a612e1bdcab5973f461c54f35c5759c37f5642d265e22c3c50fd04352cb204d9",
+  "exported": {
+    "rows": 12336,
+    "unique_uids": 11737,
+    "unique_sha": 11284,
+    "boxes": 9280,
+    "negative": 4009,
+    "original_test": 532,
+    "original_val": 1130
+  },
+  "hard_links": 12336,
+  "empty_group_ids": 12336,
+  "stale_status_rows": 12336,
+  "recovered_lock_groups": 3560,
+  "source_count_matches": 12336,
+  "duplicate_boxes": 0,
+  "split": {
+    "flame": {
+      "train": {
+        "rows": 6736,
+        "unique_uids": 6736,
+        "unique_sha": 6477,
+        "boxes": 4305,
+        "negative": 2766,
+        "original_test": 322,
+        "original_val": 688
+      },
+      "val": {
+        "rows": 1435,
+        "unique_uids": 1435,
+        "unique_sha": 1389,
+        "boxes": 937,
+        "negative": 591,
+        "original_test": 85,
+        "original_val": 149
+      },
+      "test": {
+        "rows": 1543,
+        "unique_uids": 1543,
+        "unique_sha": 1499,
+        "boxes": 991,
+        "negative": 605,
+        "original_test": 83,
+        "original_val": 155
+      }
+    },
+    "cookware": {
+      "train": {
+        "rows": 1908,
+        "unique_uids": 1908,
+        "unique_sha": 1802,
+        "boxes": 2230,
+        "negative": 28,
+        "original_test": 25,
+        "original_val": 103
+      },
+      "val": {
+        "rows": 357,
+        "unique_uids": 357,
+        "unique_sha": 354,
+        "boxes": 413,
+        "negative": 13,
+        "original_test": 10,
+        "original_val": 16
+      },
+      "test": {
+        "rows": 357,
+        "unique_uids": 357,
+        "unique_sha": 348,
+        "boxes": 404,
+        "negative": 6,
+        "original_test": 7,
+        "original_val": 19
+      }
+    }
+  },
+  "cross_family_by_source": {
+    "kaggle_airguardian_mini_gas_safety": 66
+  },
+  "cross_family_touch_train": 65,
+  "across": {
+    "sha": 0,
+    "pixels": 0,
+    "group": 0,
+    "lock_group": 0,
+    "uid": 0
+  },
+  "overlaps_old_held": 0,
+  "exact_old_held": 0,
+  "exact_old_train_in_eval": 0,
+  "old_train_candidates_in_eval": 44,
+  "quarantine_exported": [
+    "N000158",
+    "N000723",
+    "N000799",
+    "N001140",
+    "N001203",
+    "N007005"
+  ],
+  "dark_uids": [
+    "N000238",
+    "N001941",
+    "N002091",
+    "N002159",
+    "N002210",
+    "N002414",
+    "N006195",
+    "N006206",
+    "N006207",
+    "N007576",
+    "N030980",
+    "N031000",
+    "N031033",
+    "N031034",
+    "N031049",
+    "N031058",
+    "N031064",
+    "N031182",
+    "N031293",
+    "N031332",
+    "N031404",
+    "N031494",
+    "N031605",
+    "N031628",
+    "N031636",
+    "N031641",
+    "N031693",
+    "N031787",
+    "N031810",
+    "N031879",
+    "N031891",
+    "N031960",
+    "N031996",
+    "N032030",
+    "N032040",
+    "N032065",
+    "N032090",
+    "N032100",
+    "N032185",
+    "N032190",
+    "N032194",
+    "N032395",
+    "N032411",
+    "N032429",
+    "N032449",
+    "N032650",
+    "N032812",
+    "N032819",
+    "N032834",
+    "N032880",
+    "N032890",
+    "N032919",
+    "N032936",
+    "N032942",
+    "N032974",
+    "N033015",
+    "N033098",
+    "N033120",
+    "N033128",
+    "N033250",
+    "N033263",
+    "N033494",
+    "N033628",
+    "N033730",
+    "N034108",
+    "N034223",
+    "N034659",
+    "N034848",
+    "N035020",
+    "N035025",
+    "N035082",
+    "N035411",
+    "N035421",
+    "N035428",
+    "N035430",
+    "N035522",
+    "N037212"
+  ],
+  "tasks": {
+    "flame": {
+      "kaggle_airguardian_mini_gas_safety": {
+        "splits": {
+          "train": {
+            "rows": 3993,
+            "unique_uids": 3993,
+            "unique_sha": 3906,
+            "boxes": 1803,
+            "negative": 2190,
+            "original_test": 189,
+            "original_val": 405
+          },
+          "val": {
+            "rows": 901,
+            "unique_uids": 901,
+            "unique_sha": 877,
+            "boxes": 415,
+            "negative": 486,
+            "original_test": 52,
+            "original_val": 93
+          },
+          "test": {
+            "rows": 1151,
+            "unique_uids": 1151,
+            "unique_sha": 1134,
+            "boxes": 630,
+            "negative": 522,
+            "original_test": 64,
+            "original_val": 115
+          }
+        },
+        "eval_families": 1419,
+        "source_classes": {
+          "2": 2171,
+          "1": 2848,
+          "3": 1370,
+          "0": 2148
+        },
+        "ta_blue": null
+      },
+      "roboflow_dayo-ayoadeyinka-dxmyq__stove-fire-detection": {
+        "splits": {
+          "train": {
+            "rows": 68,
+            "unique_uids": 68,
+            "unique_sha": 68,
+            "boxes": 142,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 1
+          },
+          "val": {
+            "rows": 15,
+            "unique_uids": 15,
+            "unique_sha": 15,
+            "boxes": 33,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 0
+          },
+          "test": {
+            "rows": 10,
+            "unique_uids": 10,
+            "unique_sha": 10,
+            "boxes": 22,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 0
+          }
+        },
+        "eval_families": 13,
+        "source_classes": {
+          "0": 197
+        },
+        "ta_blue": null
+      },
+      "roboflow_flame-stove__ta-final-uwlvb": {
+        "splits": {
+          "train": {
+            "rows": 1219,
+            "unique_uids": 1219,
+            "unique_sha": 1219,
+            "boxes": 1221,
+            "negative": 0,
+            "original_test": 52,
+            "original_val": 111
+          },
+          "val": {
+            "rows": 62,
+            "unique_uids": 62,
+            "unique_sha": 62,
+            "boxes": 62,
+            "negative": 0,
+            "original_test": 1,
+            "original_val": 4
+          },
+          "test": {
+            "rows": 108,
+            "unique_uids": 108,
+            "unique_sha": 108,
+            "boxes": 108,
+            "negative": 0,
+            "original_test": 3,
+            "original_val": 12
+          }
+        },
+        "eval_families": 68,
+        "source_classes": {
+          "1": 402,
+          "0": 989
+        },
+        "ta_blue": {
+          "train": 900,
+          "val": 24,
+          "test": 65
+        }
+      },
+      "roboflow_gas-stove-detetction__gas-stove-safety": {
+        "splits": {
+          "train": {
+            "rows": 171,
+            "unique_uids": 171,
+            "unique_sha": 171,
+            "boxes": 0,
+            "negative": 171,
+            "original_test": 13,
+            "original_val": 25
+          },
+          "val": {
+            "rows": 24,
+            "unique_uids": 24,
+            "unique_sha": 24,
+            "boxes": 0,
+            "negative": 24,
+            "original_test": 0,
+            "original_val": 4
+          },
+          "test": {
+            "rows": 30,
+            "unique_uids": 30,
+            "unique_sha": 30,
+            "boxes": 0,
+            "negative": 30,
+            "original_test": 0,
+            "original_val": 1
+          }
+        },
+        "eval_families": 54,
+        "source_classes": {
+          "3": 148,
+          "0": 244,
+          "2": 12,
+          "1": 7
+        },
+        "ta_blue": null
+      },
+      "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": {
+        "splits": {
+          "train": {
+            "rows": 391,
+            "unique_uids": 391,
+            "unique_sha": 378,
+            "boxes": 320,
+            "negative": 113,
+            "original_test": 25,
+            "original_val": 57
+          },
+          "val": {
+            "rows": 106,
+            "unique_uids": 106,
+            "unique_sha": 106,
+            "boxes": 93,
+            "negative": 22,
+            "original_test": 10,
+            "original_val": 12
+          },
+          "test": {
+            "rows": 102,
+            "unique_uids": 102,
+            "unique_sha": 101,
+            "boxes": 84,
+            "negative": 25,
+            "original_test": 7,
+            "original_val": 10
+          }
+        },
+        "eval_families": 207,
+        "source_classes": {
+          "0": 497,
+          "3": 710,
+          "2": 217,
+          "1": 547
+        },
+        "ta_blue": null
+      },
+      "roboflow_kitchensafety__kitchen-safety-w3pai": {
+        "splits": {
+          "train": {
+            "rows": 778,
+            "unique_uids": 778,
+            "unique_sha": 778,
+            "boxes": 618,
+            "negative": 292,
+            "original_test": 29,
+            "original_val": 62
+          },
+          "val": {
+            "rows": 304,
+            "unique_uids": 304,
+            "unique_sha": 304,
+            "boxes": 294,
+            "negative": 59,
+            "original_test": 19,
+            "original_val": 32
+          },
+          "test": {
+            "rows": 116,
+            "unique_uids": 116,
+            "unique_sha": 116,
+            "boxes": 101,
+            "negative": 28,
+            "original_test": 6,
+            "original_val": 13
+          }
+        },
+        "eval_families": 205,
+        "source_classes": {
+          "1": 1013,
+          "4": 660,
+          "3": 906,
+          "0": 341,
+          "2": 243
+        },
+        "ta_blue": null
+      },
+      "roboflow_stove-with-fire__stove-with-fire": {
+        "splits": {
+          "train": {
+            "rows": 116,
+            "unique_uids": 116,
+            "unique_sha": 116,
+            "boxes": 201,
+            "negative": 0,
+            "original_test": 14,
+            "original_val": 27
+          },
+          "val": {
+            "rows": 23,
+            "unique_uids": 23,
+            "unique_sha": 23,
+            "boxes": 40,
+            "negative": 0,
+            "original_test": 3,
+            "original_val": 4
+          },
+          "test": {
+            "rows": 26,
+            "unique_uids": 26,
+            "unique_sha": 26,
+            "boxes": 46,
+            "negative": 0,
+            "original_test": 3,
+            "original_val": 4
+          }
+        },
+        "eval_families": 49,
+        "source_classes": {
+          "0": 287
+        },
+        "ta_blue": null
+      }
+    },
+    "cookware": {
+      "roboflow_cookingdataset__pot-et5ce": {
+        "splits": {
+          "train": {
+            "rows": 1517,
+            "unique_uids": 1517,
+            "unique_sha": 1424,
+            "boxes": 1751,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 46
+          },
+          "val": {
+            "rows": 251,
+            "unique_uids": 251,
+            "unique_sha": 248,
+            "boxes": 291,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 4
+          },
+          "test": {
+            "rows": 255,
+            "unique_uids": 255,
+            "unique_sha": 247,
+            "boxes": 295,
+            "negative": 0,
+            "original_test": 0,
+            "original_val": 9
+          }
+        },
+        "eval_families": 230,
+        "source_classes": {
+          "0": 2337
+        },
+        "ta_blue": null
+      },
+      "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": {
+        "splits": {
+          "train": {
+            "rows": 391,
+            "unique_uids": 391,
+            "unique_sha": 378,
+            "boxes": 479,
+            "negative": 28,
+            "original_test": 25,
+            "original_val": 57
+          },
+          "val": {
+            "rows": 106,
+            "unique_uids": 106,
+            "unique_sha": 106,
+            "boxes": 122,
+            "negative": 13,
+            "original_test": 10,
+            "original_val": 12
+          },
+          "test": {
+            "rows": 102,
+            "unique_uids": 102,
+            "unique_sha": 101,
+            "boxes": 109,
+            "negative": 6,
+            "original_test": 7,
+            "original_val": 10
+          }
+        },
+        "eval_families": 207,
+        "source_classes": {
+          "0": 497,
+          "3": 710,
+          "2": 217,
+          "1": 547
+        },
+        "ta_blue": null
+      }
+    }
+  },
+  "on_as_negative": [
+    "N035845",
+    "N035905",
+    "N035904",
+    "N036035",
+    "N035933",
+    "N035927"
+  ],
+  "orig_test_backflow_uids": 322
+}

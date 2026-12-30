@@ -1,0 +1,138 @@
+{
+  "ultralytics": "8.4.262",
+  "torch": "2.14.1+cu130",
+  "partitions": {
+    "flame/train": {
+      "indexed": 6736,
+      "boxes": 4305,
+      "batch_uids": [
+        "N000188",
+        "N000189",
+        "N000138",
+        "N000139"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    },
+    "flame/val": {
+      "indexed": 1435,
+      "boxes": 937,
+      "batch_uids": [
+        "N000187",
+        "N000191",
+        "N000149",
+        "N000152"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    },
+    "flame/test": {
+      "indexed": 1543,
+      "boxes": 991,
+      "batch_uids": [
+        "N000201",
+        "N000210",
+        "N000137",
+        "N000142"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    },
+    "cookware/train": {
+      "indexed": 1908,
+      "boxes": 2230,
+      "batch_uids": [
+        "N028161",
+        "N028162",
+        "N036585",
+        "N036686"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    },
+    "cookware/val": {
+      "indexed": 357,
+      "boxes": 413,
+      "batch_uids": [
+        "N028171",
+        "N028172",
+        "N036596",
+        "N036905"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    },
+    "cookware/test": {
+      "indexed": 357,
+      "boxes": 404,
+      "batch_uids": [
+        "N028167",
+        "N028168",
+        "N036607",
+        "N036684"
+      ],
+      "batch_boxes": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "shape": [
+        4,
+        3,
+        640,
+        640
+      ]
+    }
+  }
+}

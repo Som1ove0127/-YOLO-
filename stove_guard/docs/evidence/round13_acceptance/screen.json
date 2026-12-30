@@ -1,0 +1,83 @@
+{
+  "dataset": "round13_v1",
+  "release": "blocked",
+  "approved": 0,
+  "manifest_sha256": "a612e1bdcab5973f461c54f35c5759c37f5642d265e22c3c50fd04352cb204d9",
+  "inventory_count": 81897,
+  "historical_references": 43206,
+  "conflicts": {
+    "flame": {
+      "groups": 229,
+      "rows": 501,
+      "differing_counts": 214,
+      "opposite_labels_by_split": {
+        "train": 156,
+        "val": 28,
+        "test": 29
+      }
+    },
+    "cookware": {
+      "groups": 46,
+      "rows": 94,
+      "differing_counts": 1,
+      "opposite_labels_by_split": {}
+    }
+  },
+  "queues": {
+    "flame": {
+      "counts": {
+        "hold": 9504,
+        "review_eval": 91,
+        "review_train": 119
+      },
+      "flags": {
+        "license_and_flame_semantics": 6045,
+        "split_link": 402,
+        "cross_family": 196,
+        "original_test": 322,
+        "test_link": 2731,
+        "val_link": 3453,
+        "different_labels": 501,
+        "listed_for_quarantine": 6,
+        "other_split_candidate": 958,
+        "dark": 77,
+        "repeat_copy": 78,
+        "historic_train_candidate": 19,
+        "prior_overlap_review": 12,
+        "series_review": 2358,
+        "state_only": 225,
+        "on_as_negative": 6,
+        "gray_auxiliary": 1198,
+        "whole_stove_box_review": 165
+      },
+      "review_sources": {
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 119
+      }
+    },
+    "cookware": {
+      "counts": {
+        "hold": 1273,
+        "review_train": 845,
+        "review_eval": 504
+      },
+      "flags": {
+        "val_link": 833,
+        "test_link": 516,
+        "split_link": 468,
+        "historic_train_candidate": 81,
+        "prior_overlap_review": 32,
+        "repeat_copy": 70,
+        "other_split_candidate": 215,
+        "different_labels": 94,
+        "original_test": 25,
+        "series_review": 300
+      },
+      "review_sources": {
+        "roboflow_cookingdataset__pot-et5ce": 726,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 119
+      }
+    }
+  },
+  "mixed_partitions": 61,
+  "decisions_sha256": "e7b24307a45a45ab115af952d0278506dafe5185f4a5d52058c9eb16b77c449e"
+}
