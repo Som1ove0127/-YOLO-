@@ -1,0 +1,15 @@
+{
+  "manifest": "4b0ec13360b023aec8cffa2c8ddc9d21937729ca6a8156de12005fd51d463f20",
+  "task": "flame",
+  "start": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+  "best": "166b6d66d5c634e60dcfcc29f4789f7ca256f5f4304f275c79f8d434f07f952f",
+  "peak_reserved_mib": 3138,
+  "settings": {
+    "imgsz": 832,
+    "batch": 8,
+    "freeze": 5,
+    "lr0": 0.00022,
+    "mosaic": 0.15,
+    "scale": 0.33
+  }
+}

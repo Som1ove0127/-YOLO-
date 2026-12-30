@@ -73,14 +73,14 @@ def audit():
     return rows
 
 
-def score(path, threshold=0.45):
+def score(path, threshold=0.45, size=640):
     model = YOLO(path)
     items = inbox()
     result = []
     for i, b in BOXES.items():
         image = cv2.imread(str(photo(items[i])))
         h, w = image.shape[:2]
-        preds = model.predict(image, conf=threshold, imgsz=640, device=0, verbose=False)[0]
+        preds = model.predict(image, conf=threshold, imgsz=size, device=0, verbose=False)[0]
         boxes = [
             {
                 "xyxy": [x * 240 / w, y * 135 / h, r * 240 / w, s * 135 / h],
@@ -106,7 +106,7 @@ def score(path, threshold=0.45):
                 model.predict(
                     cv2.imread(str(ROOT / p)),
                     conf=threshold,
-                    imgsz=640,
+                    imgsz=size,
                     device=0,
                     verbose=False,
                 )[0].boxes

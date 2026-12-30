@@ -861,6 +861,30 @@ def test_model_selection_and_diagnostics(site):
     assert site["service"]._detector_config({}).cookware_conf == .50
 
 
+def test_round14_opt_in_and_restore(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, POT
+
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    assert "留出 mAP50" in client.get("/models").text
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    form = dict(csrf=client.csrf, weights_path="r13", cookware_weights_path="r14", confidence="keep")
+    assert "err=" in client.post("/models/select", form=form).headers["location"]
+    for relative in (FLAME["r13"], FLAME["r14"], POT["r14"]):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    page = client.get("/models").text
+    assert "R14 · 蓝火专项候选" in page and "R14 · 混合训练候选" in page
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    service = site["service"]
+    assert service.settings["weights_path"] == FLAME["r13"]
+    assert service.settings["cookware_weights_path"] == POT["r14"]
+    form.update(weights_path="auto", cookware_weights_path="auto")
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    assert service.settings["weights_path"] == service.settings["cookware_weights_path"] == ""
+
+
 def test_regular_user_cannot_change_profile(site):
     client = site["client"]
     client.login("viewer", "Viewer12345")

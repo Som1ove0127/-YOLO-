@@ -1,0 +1,160 @@
+{
+  "pure": {
+    "key": "blue",
+    "conf": 0.45,
+    "size": 640,
+    "sha256": "1b89aeec5b50703702aef623fd8efbdff3f44d5919455bb3905c310ccfb56daf",
+    "new": {
+      "images": 34,
+      "tp": 9,
+      "fp": 8,
+      "fn": 16,
+      "empty": 10,
+      "empty_with_fp": 1,
+      "precision": 0.529412,
+      "recall": 0.36,
+      "f1": 0.428571
+    },
+    "prior": {
+      "images": 17,
+      "tp": 4,
+      "fp": 4,
+      "fn": 5,
+      "empty": 8,
+      "empty_with_fp": 1,
+      "precision": 0.5,
+      "recall": 0.444444,
+      "f1": 0.470588
+    },
+    "video": {
+      "blue": [
+        4,
+        5
+      ],
+      "warm": [
+        10,
+        10
+      ],
+      "negative": [
+        0,
+        5
+      ],
+      "extra_negative": [
+        1,
+        10
+      ],
+      "extra_warm": [
+        1,
+        4
+      ]
+    },
+    "photos": {
+      "tp": 6,
+      "fp": 1,
+      "fn": 11
+    },
+    "night_fp": 0,
+    "night_images": 20,
+    "blue": {
+      "images": 22,
+      "tp": 8,
+      "fp": 7,
+      "fn": 15,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.533333,
+      "recall": 0.347826,
+      "f1": 0.421053
+    },
+    "ta": {
+      "images": 9,
+      "tp": 0,
+      "fp": 1,
+      "fn": 9,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "selected": {
+    "key": "blue_r13",
+    "conf": 0.55,
+    "size": 640,
+    "sha256": "6abdd907fc94ae916b0490f9b70872d9edafc6258b1c83923b924587551a54b7",
+    "new": {
+      "images": 34,
+      "tp": 5,
+      "fp": 2,
+      "fn": 20,
+      "empty": 10,
+      "empty_with_fp": 1,
+      "precision": 0.714286,
+      "recall": 0.2,
+      "f1": 0.3125
+    },
+    "prior": {
+      "images": 17,
+      "tp": 3,
+      "fp": 1,
+      "fn": 6,
+      "empty": 8,
+      "empty_with_fp": 1,
+      "precision": 0.75,
+      "recall": 0.333333,
+      "f1": 0.461538
+    },
+    "video": {
+      "blue": [
+        4,
+        5
+      ],
+      "warm": [
+        10,
+        10
+      ],
+      "negative": [
+        0,
+        5
+      ],
+      "extra_negative": [
+        1,
+        10
+      ],
+      "extra_warm": [
+        0,
+        4
+      ]
+    },
+    "photos": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 16
+    },
+    "night_fp": 0,
+    "night_images": 20,
+    "blue": {
+      "images": 22,
+      "tp": 5,
+      "fp": 1,
+      "fn": 18,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.833333,
+      "recall": 0.217391,
+      "f1": 0.344828
+    },
+    "ta": {
+      "images": 9,
+      "tp": 0,
+      "fp": 0,
+      "fn": 9,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  }
+}

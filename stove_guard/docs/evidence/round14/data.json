@@ -1,0 +1,18 @@
+{
+  "cookware": {
+    "boxes": 731,
+    "min_v9_replay_phash": 16,
+    "negatives": 141,
+    "original": 229,
+    "replay": 336,
+    "total": 565
+  },
+  "flame": {
+    "boxes": 212,
+    "min_v9_replay_phash": 16,
+    "negatives": 107,
+    "original": 97,
+    "replay": 140,
+    "total": 237
+  }
+}

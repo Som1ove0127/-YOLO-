@@ -1,0 +1,15 @@
+{
+  "manifest": "4b0ec13360b023aec8cffa2c8ddc9d21937729ca6a8156de12005fd51d463f20",
+  "task": "cookware",
+  "start": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e",
+  "best": "bbd2441c55be281e6632857265bc4f678eaa0eb7dcbdf35294ab1240565a481f",
+  "peak_reserved_mib": 2890,
+  "settings": {
+    "imgsz": 640,
+    "batch": 12,
+    "freeze": 5,
+    "lr0": 0.00018,
+    "mosaic": 0.25,
+    "scale": 0.38
+  }
+}

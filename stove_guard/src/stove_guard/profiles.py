@@ -4,6 +4,8 @@ from pathlib import Path
 
 FLAME = {
     "v7": "models/runs/flame_v7/weights/best.pt",
+    "r13": "models/runs/r13v21_flame_balance/blend50.pt",
+    "r14": "models/runs/r14_blue/weights/best.pt",
     "baseline": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
     "v6": "models/runs/flame_v6/weights/last.pt",
 }
@@ -11,6 +13,7 @@ IMAGE_TRIAL = "models/runs/flame_v11_context/weights/best.pt"
 POT = {
     "v2": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
     "v3": "models/runs/pot_v3/weights/last.pt",
+    "r14": "models/runs/r14_mix_cookware/weights/best.pt",
 }
 
 

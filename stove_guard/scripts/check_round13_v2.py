@@ -35,10 +35,15 @@ def resolve(task, variant):
 def run(variant, rows):
     flame, fc = resolve('flame', variant)
     pot, pc = resolve('cookware', variant)
+    return run_detector(rows, flame, fc, pot, pc)
+
+
+def run_detector(rows, flame, fc, pot, pc, size=640, pot_size=640):
     coco = ROOT / 'models/pretrained/yolo11n.pt'
     detector = StoveDetector(DetectorConfig(
         weights=str(flame), cookware_weights=str(pot), coco_model=str(coco),
         device='0', flame_conf=fc, cookware_conf=pc, use_flame_heuristic=False,
+        imgsz=size, cookware_imgsz=pot_size,
     ))
     detector.load()
     status = detector.status()

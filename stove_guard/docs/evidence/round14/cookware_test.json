@@ -1,0 +1,119 @@
+{
+  "baseline": {
+    "key": "base",
+    "size": 640,
+    "conf": 0.35,
+    "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e",
+    "new": {
+      "images": 31,
+      "tp": 4,
+      "fp": 9,
+      "fn": 23,
+      "empty": 7,
+      "empty_with_fp": 0,
+      "precision": 0.307692,
+      "recall": 0.148148,
+      "f1": 0.2
+    },
+    "prior": {
+      "images": 1232,
+      "tp": 942,
+      "fp": 192,
+      "fn": 303,
+      "empty": 673,
+      "empty_with_fp": 27,
+      "precision": 0.830688,
+      "recall": 0.756627,
+      "f1": 0.791929
+    },
+    "hd_new": {
+      "images": 31,
+      "tp": 1,
+      "fp": 8,
+      "fn": 26,
+      "empty": 7,
+      "empty_with_fp": 0,
+      "precision": 0.111111,
+      "recall": 0.037037,
+      "f1": 0.055556
+    }
+  },
+  "pure": {
+    "key": "mix",
+    "size": 640,
+    "conf": 0.35,
+    "sha256": "bbd2441c55be281e6632857265bc4f678eaa0eb7dcbdf35294ab1240565a481f",
+    "new": {
+      "images": 31,
+      "tp": 15,
+      "fp": 6,
+      "fn": 12,
+      "empty": 7,
+      "empty_with_fp": 0,
+      "precision": 0.714286,
+      "recall": 0.555556,
+      "f1": 0.625
+    },
+    "prior": {
+      "images": 1232,
+      "tp": 951,
+      "fp": 258,
+      "fn": 294,
+      "empty": 673,
+      "empty_with_fp": 45,
+      "precision": 0.7866,
+      "recall": 0.763855,
+      "f1": 0.775061
+    },
+    "hd_new": {
+      "images": 31,
+      "tp": 15,
+      "fp": 12,
+      "fn": 12,
+      "empty": 7,
+      "empty_with_fp": 2,
+      "precision": 0.555556,
+      "recall": 0.555556,
+      "f1": 0.555556
+    }
+  },
+  "selected": {
+    "key": "base",
+    "size": 640,
+    "conf": 0.35,
+    "sha256": "fa2ef6c5448608b3be9c055ec2ccea22d174e5e2df33dc2fd12f036616ba727e",
+    "new": {
+      "images": 31,
+      "tp": 4,
+      "fp": 9,
+      "fn": 23,
+      "empty": 7,
+      "empty_with_fp": 0,
+      "precision": 0.307692,
+      "recall": 0.148148,
+      "f1": 0.2
+    },
+    "prior": {
+      "images": 1232,
+      "tp": 942,
+      "fp": 192,
+      "fn": 303,
+      "empty": 673,
+      "empty_with_fp": 27,
+      "precision": 0.830688,
+      "recall": 0.756627,
+      "f1": 0.791929
+    },
+    "hd_new": {
+      "images": 31,
+      "tp": 1,
+      "fp": 8,
+      "fn": 26,
+      "empty": 7,
+      "empty_with_fp": 0,
+      "precision": 0.111111,
+      "recall": 0.037037,
+      "f1": 0.055556
+    }
+  }
+}

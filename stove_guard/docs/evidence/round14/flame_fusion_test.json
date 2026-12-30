@@ -1,0 +1,58 @@
+{
+  "new": {
+    "images": 34,
+    "tp": 10,
+    "fp": 4,
+    "fn": 15,
+    "empty": 10,
+    "empty_with_fp": 1,
+    "precision": 0.714286,
+    "recall": 0.4,
+    "f1": 0.512821
+  },
+  "prior": {
+    "images": 17,
+    "tp": 4,
+    "fp": 2,
+    "fn": 5,
+    "empty": 8,
+    "empty_with_fp": 1,
+    "precision": 0.666667,
+    "recall": 0.444444,
+    "f1": 0.533333
+  },
+  "diagnostic_primary": {
+    "localization": 0,
+    "below_threshold": 7,
+    "no_match_at_015": 8,
+    "duplicate_or_competing": 0
+  },
+  "diagnostic_helper": {
+    "localization": 3,
+    "below_threshold": 5,
+    "no_match_at_015": 8,
+    "duplicate_or_competing": 0
+  },
+  "blue": {
+    "images": 22,
+    "tp": 10,
+    "fp": 2,
+    "fn": 13,
+    "empty": 0,
+    "empty_with_fp": 0,
+    "precision": 0.833333,
+    "recall": 0.434783,
+    "f1": 0.571429
+  },
+  "ta": {
+    "images": 9,
+    "tp": 1,
+    "fp": 2,
+    "fn": 8,
+    "empty": 0,
+    "empty_with_fp": 0,
+    "precision": 0.333333,
+    "recall": 0.111111,
+    "f1": 0.166667
+  }
+}

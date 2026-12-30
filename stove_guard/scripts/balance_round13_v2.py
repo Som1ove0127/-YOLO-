@@ -28,13 +28,13 @@ def interpolate(start, tuned, alpha, path):
     a.save(str(path))
 
 
-def predict(model, task, base, split, batch):
+def predict(model, task, base, split, batch, size=640, nms=None):
     files = sorted((base/'images'/split).glob('*.*'))
     rows = []
     for i in range(0,len(files),batch):
         fs = files[i:i+batch]
         ims = [cv2.imdecode(np.frombuffer(f.read_bytes(),np.uint8),1) for f in fs]
-        results = model.predict(ims, conf=.15, iou=NMS[task], imgsz=640, device=0,
+        results = model.predict(ims, conf=.15, iou=NMS[task] if nms is None else nms, imgsz=size, device=0,
                                 verbose=False, half=False)
         for f,pred in zip(fs,results,strict=True):
             boxes = [dict(xyxy=b,confidence=c) for b,c in zip(

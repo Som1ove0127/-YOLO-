@@ -1,0 +1,36 @@
+{
+  "new": {
+    "images": 31,
+    "tp": 8,
+    "fp": 10,
+    "fn": 19,
+    "empty": 7,
+    "empty_with_fp": 0,
+    "precision": 0.444444,
+    "recall": 0.296296,
+    "f1": 0.355556
+  },
+  "prior": {
+    "images": 1232,
+    "tp": 953,
+    "fp": 206,
+    "fn": 292,
+    "empty": 673,
+    "empty_with_fp": 32,
+    "precision": 0.822261,
+    "recall": 0.765462,
+    "f1": 0.792845
+  },
+  "diagnostic_primary": {
+    "localization": 8,
+    "below_threshold": 5,
+    "no_match_at_015": 10,
+    "duplicate_or_competing": 0
+  },
+  "diagnostic_helper": {
+    "localization": 3,
+    "below_threshold": 3,
+    "no_match_at_015": 6,
+    "duplicate_or_competing": 0
+  }
+}

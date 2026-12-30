@@ -1,0 +1,239 @@
+{
+  "baseline": {
+    "key": "base",
+    "size": 640,
+    "conf": 0.45,
+    "sha256": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+    "new": {
+      "images": 34,
+      "tp": 6,
+      "fp": 7,
+      "fn": 19,
+      "empty": 10,
+      "empty_with_fp": 2,
+      "precision": 0.461538,
+      "recall": 0.24,
+      "f1": 0.315789
+    },
+    "prior": {
+      "images": 17,
+      "tp": 3,
+      "fp": 2,
+      "fn": 6,
+      "empty": 8,
+      "empty_with_fp": 1,
+      "precision": 0.6,
+      "recall": 0.333333,
+      "f1": 0.428571
+    },
+    "video": {
+      "blue": [
+        4,
+        5
+      ],
+      "warm": [
+        10,
+        10
+      ],
+      "negative": [
+        0,
+        5
+      ],
+      "extra_negative": [
+        1,
+        10
+      ],
+      "extra_warm": [
+        1,
+        4
+      ]
+    },
+    "photos": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 14
+    },
+    "night_fp": 0,
+    "night_images": 20,
+    "blue": {
+      "images": 22,
+      "tp": 5,
+      "fp": 4,
+      "fn": 18,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.555556,
+      "recall": 0.217391,
+      "f1": 0.3125
+    },
+    "ta": {
+      "images": 9,
+      "tp": 0,
+      "fp": 2,
+      "fn": 9,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "pure": {
+    "key": "mix",
+    "size": 640,
+    "conf": 0.45,
+    "sha256": "166b6d66d5c634e60dcfcc29f4789f7ca256f5f4304f275c79f8d434f07f952f",
+    "new": {
+      "images": 34,
+      "tp": 7,
+      "fp": 1,
+      "fn": 18,
+      "empty": 10,
+      "empty_with_fp": 0,
+      "precision": 0.875,
+      "recall": 0.28,
+      "f1": 0.424242
+    },
+    "prior": {
+      "images": 17,
+      "tp": 5,
+      "fp": 0,
+      "fn": 4,
+      "empty": 8,
+      "empty_with_fp": 0,
+      "precision": 1.0,
+      "recall": 0.555556,
+      "f1": 0.714286
+    },
+    "video": {
+      "blue": [
+        1,
+        5
+      ],
+      "warm": [
+        10,
+        10
+      ],
+      "negative": [
+        0,
+        5
+      ],
+      "extra_negative": [
+        1,
+        10
+      ],
+      "extra_warm": [
+        0,
+        4
+      ]
+    },
+    "photos": {
+      "tp": 5,
+      "fp": 2,
+      "fn": 12
+    },
+    "night_fp": 0,
+    "night_images": 20,
+    "blue": {
+      "images": 22,
+      "tp": 7,
+      "fp": 1,
+      "fn": 16,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.875,
+      "recall": 0.304348,
+      "f1": 0.451613
+    },
+    "ta": {
+      "images": 9,
+      "tp": 0,
+      "fp": 0,
+      "fn": 9,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  },
+  "selected": {
+    "key": "r13",
+    "size": 640,
+    "conf": 0.45,
+    "sha256": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592",
+    "new": {
+      "images": 34,
+      "tp": 10,
+      "fp": 4,
+      "fn": 15,
+      "empty": 10,
+      "empty_with_fp": 1,
+      "precision": 0.714286,
+      "recall": 0.4,
+      "f1": 0.512821
+    },
+    "prior": {
+      "images": 17,
+      "tp": 4,
+      "fp": 2,
+      "fn": 5,
+      "empty": 8,
+      "empty_with_fp": 1,
+      "precision": 0.666667,
+      "recall": 0.444444,
+      "f1": 0.533333
+    },
+    "video": {
+      "blue": [
+        4,
+        5
+      ],
+      "warm": [
+        10,
+        10
+      ],
+      "negative": [
+        0,
+        5
+      ],
+      "extra_negative": [
+        1,
+        10
+      ],
+      "extra_warm": [
+        1,
+        4
+      ]
+    },
+    "photos": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 14
+    },
+    "night_fp": 0,
+    "night_images": 20,
+    "blue": {
+      "images": 22,
+      "tp": 10,
+      "fp": 2,
+      "fn": 13,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.833333,
+      "recall": 0.434783,
+      "f1": 0.571429
+    },
+    "ta": {
+      "images": 9,
+      "tp": 1,
+      "fp": 2,
+      "fn": 8,
+      "empty": 0,
+      "empty_with_fp": 0,
+      "precision": 0.333333,
+      "recall": 0.111111,
+      "f1": 0.166667
+    }
+  }
+}
