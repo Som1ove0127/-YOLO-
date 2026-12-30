@@ -249,6 +249,7 @@ def test_video_library_calibration_guard_and_removal_preserves_file(site, tmp_pa
     response = client.post("/defense/start", form={"csrf":client.csrf,"camera":cid,"profile":"demo","notice":1,"warning":2,"emergency":3})
     assert "err=" not in response.headers["location"]
     assert service.status()["settings"]["emergency_seconds"] == 3
+    assert client.get("/api/state").json()["configured_thresholds"]["emergency_seconds"] == site["service"].settings["emergency_seconds"]
     assert client.get("/api/state").json()["replay_thresholds"] == {"notice_seconds":1,"warning_seconds":2,"emergency_seconds":3}
     assert service.settings["emergency_seconds"] == 240
     assert client.post("/defense/seek",form={"csrf":client.csrf,"seconds":1}).status == 303
@@ -807,6 +808,9 @@ def test_regular_user_cannot_open_admin_pages(site):
     client = site["client"]
     client.login("viewer", "Viewer12345")
     assert client.get("/").status == 200
+    for path in ("/cameras", "/settings", "/users"):
+        assert f'href="{path}"' not in client.get("/").text
+    assert 'href="/models"' in client.get("/").text
     assert client.get("/cameras").status == 403
     assert client.get("/users").status == 403
     assert client.get("/settings").status == 403
@@ -1042,3 +1046,35 @@ def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):
     service.pause()
     video_path(row).unlink()
     assert "开始 25 秒演示" not in client.get("/defense").text
+
+def test_library_is_not_a_live_camera_in_standby(site):
+    client, db = site["client"], site["storage"]
+    video_id = db.add_camera(name="本地录像", source="fileonce:clip.mp4")
+    db.update_camera(video_id, enabled=False)
+    db.add_camera(name="厨房镜头", source="0")
+    client.login("viewer", "Viewer12345")
+    page = client.get("/").text
+    assert 'data-kind="video" hidden' in page and '视频库 · 1' in page
+    assert 'data-kind="live" hidden' not in page
+    assert 'src="/api/frame/' not in page
+    kinds = {c["name"]: c["source_kind"] for c in client.get("/api/state").json()["cameras"]}
+    assert kinds["厨房镜头"] == "live" and kinds["本地录像"] == "video"
+
+
+def test_record_timeline_shows_actor_and_closed_reason(site):
+    client, db = site["client"], site["storage"]
+    client.login("viewer", "Viewer12345")
+    event = _open_event(db)
+    db.add_event_action(event, action="ack", user="viewer", detail="<现场>")
+    db.close_event(event, ended_at=utc_now(), end_reason="video_ended")
+    page = client.get(f"/events/{event}").text
+    assert "视频播放结束" in page and "video_ended" not in page
+    assert "已确认</strong> viewer" in page and "&lt;现场&gt;" in page
+
+
+def test_trial_bars_use_evidence_and_show_the_denominators():
+    from stove_guard.web.model_panel import comparison
+    page = comparison(Path(__file__).resolve().parents[1])
+    assert page.count("<meter ") == 15
+    assert page.count('max="5"') == page.count('max="14"') == page.count('max="15"') == 5
+    assert "越少越好" in page and "仅用于开发对比" in page

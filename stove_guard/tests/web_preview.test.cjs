@@ -315,3 +315,45 @@ test('EOF during an in-flight preview fetch still requests the final frame exact
   assert.equal(h.requests.length, 2);
   assert.equal(h.timers.size, 0);
 });
+
+test('replay limits follow the selected stream and remain on its final frame only on the player',()=>{
+  const scope={};vm.runInNewContext(previewFunctions,scope);
+  const data={monitor:{mode:'replay',camera_id:'4'},replay_thresholds:{emergency_seconds:8},configured_thresholds:{emergency_seconds:240}};
+  assert.equal(scope.cameraLimits(data,{camera_id:4,running:true},false).emergency_seconds,8);
+  assert.equal(scope.cameraLimits(data,{camera_id:2,running:true},false).emergency_seconds,240);
+  assert.equal(scope.cameraLimits(data,{camera_id:4,running:false},false).emergency_seconds,240);
+  assert.equal(scope.cameraLimits(data,{camera_id:4,running:false},true).emergency_seconds,8);
+});
+
+test('frame summary uses percent labels, counts all boxes and warns on empty results',()=>{
+  const scope={};vm.runInNewContext(previewFunctions,scope);
+  assert.match(scope.frameScores([]),/未检出不代表安全/);
+  assert.match(scope.frameScores([{label:'cookware',confidence:0.723}]),/锅具 72.3%/);
+  assert.match(scope.frameScores(Array(8).fill({label:'flame',confidence:.89})),/8 个目标.*…/);
+});
+
+test('overview keeps video archives off the live feed while exposing running and faulted sources',()=>{
+  const cards=['live','demo','video','video'].map((kind,i)=>({dataset:{kind,camera:String(i)},classList:{contains(){return false;}}}));
+  const buttons=['all','real','demo','video'].map(view=>({dataset:{view},setAttribute(){}}));
+  const group={querySelectorAll:()=>buttons};
+  const scope={sourceGroup:group,sourceView:'all',sourceSignature:'',frames:new Map(),scheduleFrame(){},
+    document:{querySelectorAll:()=>cards,querySelector:()=>({})}};
+  vm.runInNewContext(source.slice(source.indexOf('  function syncSources('),source.indexOf('  if (sourceGroup) {')),scope);
+  const data={cameras:cards.map((c,i)=>({camera_id:i,running:false})),active_events:[]};
+  data.cameras[2].playback_ended=true;
+  scope.syncSources(data);
+  assert.deepEqual(cards.map(c=>c.hidden),[false,false,true,true]);
+  data.cameras[3].running=true;
+  data.cameras[2].state='fault';
+  scope.syncSources(data);
+  assert.deepEqual(cards.map(c=>c.hidden),[false,false,false,false]);
+  scope.sourceView='real';
+  scope.syncSources(data);
+  assert.deepEqual(cards.map(c=>c.hidden),[false,true,true,true]);
+  scope.sourceView='video';
+  data.cameras[3].running=false;
+  data.cameras[2].state='init';
+  scope.syncSources(data);
+  assert.equal(scope.sourceView,'all');
+  assert.deepEqual(cards.map(c=>c.hidden),[false,false,true,true]);
+});

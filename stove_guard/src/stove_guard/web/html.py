@@ -183,7 +183,7 @@ def page(
 ) -> str:
     nav, management = [], []
     for href, label, key in NAV:
-        if key == "users" and not (user and user.get("role") == "admin"):
+        if key in {"users", "settings", "cameras"} and not (user and user.get("role") == "admin"):
             continue
         current = ' aria-current="page"' if key == active else ""
         cls = "nav-item active" if current else "nav-item"

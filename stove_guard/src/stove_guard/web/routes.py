@@ -22,7 +22,7 @@ from urllib.parse import quote
 from ..detector import Zone, default_zones
 from ..notifier import AlertPayload, suppression_reason
 from ..state_machine import LEVEL_LABELS, STATE_LABELS
-from ..storage import EVENT_SOURCES, StorageError
+from ..storage import EVENT_SOURCES, StorageError, source_kind
 from . import charts
 from . import html as H
 from .http import HTTPError, Request, Response, Router
@@ -259,22 +259,41 @@ def build_router(site: Site) -> Router:
         if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
             trial = H.field("本次火焰模型", "image_model", "current", kind="select",
                             options=[("current", "当前监测配置"), ("v11", "V11 · 图片实验")],
-                            hint="只影响本次图片。可对同一张图片切换模型后再次检测，视频监测配置保持不变。")
+                            hint="切换后可用同一张图复测，不影响视频监测。")
         body = f'''
-<section class="hero"><div><h1>本地图片检测</h1><p class="muted">选择电脑中的厨房图片，查看火焰、人体与锅具检测框，无需启动摄像头。</p></div></section>
-<form id="image-detection-form" class="card stack" action="/api/detect-image" method="post">
+<section class="hero"><div><h1>本地图片检测</h1><p class="muted">识别火焰、人体和锅具。图片仅在本机处理，无需启动摄像头。</p></div></section>
+<form id="image-detection-form" class="image-workspace" action="/api/detect-image" method="post">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
-  <label class="field"><span>选择图片</span><input id="detection-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" required aria-describedby="image-file-help"></label>
-  <p id="image-file-help" class="hint">支持 JPG、PNG、WebP，最大 10 MB、2000 万像素。长边超过 1600 像素会等比例缩小。图片仅在本地服务内存中处理，默认不保存。</p>
-  {trial}
-  <div><button type="submit" class="btn btn-primary">开始检测</button></div>
-  <p id="image-detection-status" role="status" aria-live="polite">请选择一张图片。首次检测需要加载模型，耗时会较长。</p>
-  <noscript><p>图片检测需要启用浏览器 JavaScript。</p></noscript>
+  <section class="card image-canvas">
+    <div class="work-head"><h2>图片与检测框</h2>
+      <div class="image-tools">
+        <button type="button" id="image-compare" class="btn btn-small" hidden>查看原图</button>
+        <button type="button" class="btn btn-small" data-enlarge="image-detection-preview" id="image-expand" hidden>放大查看</button>
+      </div>
+    </div>
+    <div id="image-drop" class="image-detection-preview">
+      <input id="detection-file" type="file" name="image" accept="image/jpeg,image/png,image/webp" required aria-describedby="image-file-help">
+      <label for="detection-file" id="image-placeholder">
+        <svg viewBox="0 0 64 56" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="5" y="7" width="47" height="42" rx="7"/><circle cx="19" cy="20" r="4"/><path d="m6 41 12-10 8 6 12-14 14 15"/><path d="M51 2v14m-7-7h14"/></svg>
+        <strong>选择图片或拖到这里</strong><span>JPG、PNG、WebP · 最大 10 MB</span>
+      </label>
+      <img id="image-detection-preview" alt="所选图片预览" hidden>
+    </div>
+    <div class="work-head image-file-bar"><span id="image-filename" class="muted">尚未选择图片</span>
+      <label class="btn btn-secondary" for="detection-file">选择图片</label>
+    </div>
+  </section>
+  <section class="card image-inspector">
+    <h2>检测设置</h2>
+    {trial}
+    <button type="submit" class="btn btn-primary">开始检测</button>
+    <p id="image-detection-status" role="status" aria-live="polite">选图后点击开始检测，首次加载模型可能较慢。</p>
+    <noscript><p>请启用浏览器 JavaScript 后再检测。</p></noscript>
+    <h2>检测结果</h2>
+    <div id="image-detection-results" aria-live="polite"><p class="muted">等待检测。这里将显示三类目标的检测状态、置信度和框坐标。</p></div>
+  </section>
 </form>
-<div class="image-workspace">
-  <section class="card"><h2>图片与检测框</h2><div class="image-detection-preview"><p id="image-placeholder">选择图片后在这里预览</p><img id="image-detection-preview" alt="所选图片预览" hidden></div></section>
-  <section class="card"><h2>检测结果</h2><div id="image-detection-results" aria-live="polite"><p class="muted">等待检测。结果针对整张图片，不套用摄像头区域标定。</p></div></section>
-</div>
+<p id="image-file-help" class="hint">最多 2000 万像素，长边超过 1600 像素会等比例缩小。按整张图片检测，不套用摄像头区域。图片默认不保存。</p>
 <section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p><p>自动发现优先使用 V7 best，缺失时尝试开发基线，跨来源样例中存在蓝色灶火漏检，尚未通过实际厨房泛化验证。“模型已加载”仅表示后端可运行，“未检测到”不能解释为安全。自定义权重的验证状态需单独核对。</p></section>'''
         return render(req, "images", "本地图片检测", body)
 
@@ -387,6 +406,9 @@ def build_router(site: Site) -> Router:
         camera_cards = []
         runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
         camera_rows = site.storage.list_cameras()
+        videos = sum(source_kind(row.get("source")) == "video" for row in camera_rows)
+        replay_id = str(status.get("monitor", {}).get("camera_id"))
+        configured = site.service.settings
         # Keep live inputs first during monitoring. In standby show the labelled
         # demonstration cover before inactive cameras.
         standby = status.get("monitor", {}).get("state") == "stopped"
@@ -410,13 +432,19 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             event = active_by_camera.get(str(camera["camera_id"]))
-            camera_cards.append(_camera_card(req, camera, event, status["settings"], overview=True))
+            camera = {**camera, "source": row.get("source")}
+            limits = status["settings"] if str(row["id"]) == replay_id and camera.get("running") else configured
+            camera_cards.append(_camera_card(req, camera, event, limits, overview=True))
+        library = ""
+        if videos:
+            library = f'<a class="library-link" href="/defense">视频库 · {videos} ↗</a>'
         if not camera_cards:
+            empty_help = (f'请先到{H.link("设备管理", "/cameras")}添加视频源。' if req.is_admin else
+                          '请联系管理员添加视频源。')
             camera_cards.append(
                 H.card(
                     "还没有摄像头",
-                    f'<p class="muted">请先到{H.link("设备管理", "/cameras")}添加一个视频源，'
-                    "或直接使用合成演示源 <code>synthetic</code> 体验完整流程。</p>",
+                    f'<p class="muted">{empty_help}也可以直接使用{H.link("本地图片检测", "/images")}。</p>',
                 )
             )
 
@@ -442,10 +470,13 @@ def build_router(site: Site) -> Router:
   <div class="source-switch" title="仅切换显示，开始监测将启动全部启用的设备" role="group" aria-label="筛选画面，不改变监测状态" hidden>
     <button type="button" data-view="all" aria-pressed="true">全部</button>
     <button type="button" data-view="real" aria-pressed="false">实时画面</button>
+    <button type="button" data-view="video" aria-pressed="false">本地回放</button>
     <button type="button" data-view="demo" aria-pressed="false">3D 演示</button>
   </div>
+  {library}
 </section>
-<section class="grid grid-cameras monitor-workspace" aria-label="实时摄像头">{"".join(camera_cards)}</section>
+<section class="grid grid-cameras monitor-workspace" aria-label="监测画面">{"".join(camera_cards)}</section>
+<div class="card" data-empty-sources hidden>暂无监测画面。<a href="/defense">打开本地视频库</a> 或 <a href="/events?source=video">查看回放记录</a></div>
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
 <div id="recent-events">{H.card("最近记录", _events_table(recent, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="全部来源 · 最近 8 条", actions=H.link("全部记录", "/events"))}</div>
 <section class="card boundary-note"><h2>现场说明</h2>
@@ -711,6 +742,8 @@ def build_router(site: Site) -> Router:
         detector = camera.get("detector") or {}
         mode = _mode_label(str(detector.get("mode") or camera.get("mode") or "none")) if running else "尚未推理"
         is_simulated = _synthetic_source(camera)
+        kind = "demo" if is_simulated else source_kind(camera.get("source"))
+        archived = overview and kind == "video" and not running and state != "fault" and event is None
         simulated = " · 合成演示" if is_simulated else ""
         if is_simulated:
             mode = "Blender 三维场景 · 脚本驱动"
@@ -763,21 +796,22 @@ def build_router(site: Site) -> Router:
                 for key, label in (("notice_seconds", "轻提示"), ("warning_seconds", "警示"), ("emergency_seconds", "紧急"))
             ) + "</div>"
             below = f"""
-  <section class="recognition"><header><h3>当前识别</h3><small>{"脚本模拟 · 非模型推理" if is_simulated else "连续帧判定"}</small></header>
+  <section class="recognition"><header><h3>当前识别</h3><small>{"脚本模拟 · 非模型推理" if is_simulated else "本地视频 · 抽帧" if kind == "video" else "连续帧判定"}</small></header>
     <div class="signal-list">
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5-4 6-3 11-2-1-3-3-3-4-7 13 13 18 14 5 0-3-2-6-4-8 1 4-1 5-1 5 0-4-1-6-3-9Z"/></svg><span>灶台火焰<strong data-flame>{H.esc(flame)}</strong></span></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h20M4 9l1 10h14l1-10M5 6h14M10 3h4"/></svg><span>锅具<strong data-pot>{H.esc(cookware)}</strong></span></div>
       <div><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>作业区人员<strong data-person>{H.esc(person)}</strong></span></div>
     </div>
+    <p class="frame-scores" data-frame-scores hidden></p>
   </section>
   <section class="history"><header><h3>事件时间线</h3><a href="/events?camera={H.esc(camera_id)}">查看记录 ›</a></header>
     <div data-history>等待同步记录</div>
   </section>"""
         return f"""<section class="card camera-card state-{H.esc(state)}" data-camera="{H.esc(camera_id)}"
   data-level="{H.esc(level)}" data-running="{str(running).lower()}" data-event="{H.esc(event_id)}" data-acked="{str(acked).lower()}"
-  data-threshold="{threshold:g}" data-simulated="{str(is_simulated).lower()}">
+  data-threshold="{threshold:g}" data-simulated="{str(is_simulated).lower()}" data-kind="{kind}" {"hidden" if archived else ""}>
   <div class="card-head"><div><h2>{H.esc(camera.get("name"))}</h2>
-  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")} · {"合成流程演示" if is_simulated else "本地视频" if str(camera.get("source", "")).startswith(("file:", "fileonce:")) else "真实视频源"}</p></div>
+  <p class="sub">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")} · {EVENT_SOURCES[kind]}</p></div>
   <div class="camera-head-actions"><span data-state-pill>{H.state_pill(state, label)}</span><button type="button" class="btn btn-secondary" data-expand-camera aria-pressed="false" aria-label="放大{H.esc(camera.get('name'))}画面">放大画面</button></div></div>
   <div class="camera-stage">
   <div class="preview-shell" data-frame-state="{"loading" if running else "off"}">
@@ -897,17 +931,25 @@ def build_router(site: Site) -> Router:
                 ]
             )
         headers = ["开始时间", "摄像头", "来源", "最高等级", "持续", "状态", "确认", "操作"]
+        if not table_rows:
+            return '<p class="muted">暂无匹配记录。可尝试扩大日期范围，或将来源切换为全部。</p>'
         return H.table(headers, table_rows, classes="events-table")
 
     def event_detail(req: Request, event_id: str) -> Response:
         event = site.storage.get_event(int(event_id))
         if event is None:
             raise HTTPError(404, "记录不存在")
+        action_labels = {
+            "ack": "已确认", "exempt": "限时豁免", "exemption_expired": "豁免到期",
+            "monitor_stop": "停止监测", "fault": "监测故障", "replay_position": "回放节点",
+            "video_ended": "回放结束",
+        }
         action_items = []
         for row in site.storage.event_actions(int(event_id)):
+            label = action_labels.get(row.get("action"), row.get("action") or "处置")
             detail = f'<p class="muted">{H.esc(row.get("detail"))}</p>' if row.get("detail") else ""
             action_items.append(
-                f'<li><strong>{H.esc(row.get("action"))}</strong> {H.esc(row.get("user") or "系统")}'
+                f'<li><strong>{H.esc(label)}</strong> {H.esc(row.get("user_id") or "系统")}'
                 f'<span class="muted"> · {H.fmt_time(row.get("ts"))}</span>{detail}</li>'
             )
         actions = "".join(action_items)
@@ -931,42 +973,48 @@ def build_router(site: Site) -> Router:
   {H.submit("已查看并确认", "warn")}
 </form>"""
         ack_form += _exemption_form(event, req.csrf_token)
-        if event.get("exempt_until"):
+        if event.get("exempt_until") and not event.get("ended_at"):
             ack_form += f'<p class="toast toast-warn">提醒豁免截止 {H.fmt_time(event["exempt_until"])}，风险持续计时；到期将重新核对。</p>'
         snapshot_title = {"video": "视频截图", "demo": "模拟截图", "live": "现场截图"}.get(event["source_kind"], "事件截图")
-        snapshot = ""
+        enlarge = ""
         if event.get("snapshot_path"):
-            snapshot = f'<img class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
+            snapshot = f'<img id="event-snapshot" class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
+            enlarge = '<button type="button" class="btn btn-small" data-enlarge="event-snapshot">放大查看</button>'
         else:
-            snapshot = '<p class="muted">该记录没有保存截图（可能关闭了截图或截图写入失败）。</p>'
-        info = H.table(
-            ["项目", "内容"],
-            [
-                ["记录编号", int(event["id"])],
-                ["事件来源", EVENT_SOURCES[event["source_kind"]]],
-                ["摄像头", f'<span data-camera-name="{H.esc(event.get("camera_id"))}">设备 #{H.esc(event.get("camera_id"))}（名称同步中）</span>'],
-                ["开始时间", H.fmt_time(event.get("started_at"))],
-                ["结束时间", H.fmt_time(event.get("ended_at")) if event.get("ended_at") else "进行中"],
-                ["触发时间", H.fmt_time(event.get("triggered_at")) if event.get("triggered_at") else "—"],
-                ["当前/最高等级", H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level"))))],
-                ["持续时长", _duration(event)],
-                ["结束原因", H.esc(event.get("end_reason") or "—")],
-                ["确认", f'{H.esc(event.get("acked_by") or "未确认")} {H.fmt_time(event.get("acked_at")) if event.get("acked_at") else ""}'],
-                ["规则版本", H.esc(event.get("rule_version") or "—")],
-                ["模型版本", H.esc(event.get("model_version") or "—")],
-                ["区域版本", H.esc(event.get("zone_version") or "—")],
-            ],
-        )
+            snapshot = '<p class="muted">该记录没有保存截图，可能已关闭截图或写入失败。</p>'
+        closed = bool(event.get("ended_at"))
+        reason = str(event.get("end_reason") or "—")
+        reason = {"monitor_stopped": "手动停止监测", "video_ended": "视频播放结束"}.get(
+            reason, reason.replace("cleared: ", "预警解除 · "))
+        facts = [
+            ("视频源", f'<span data-camera-name="{H.esc(event.get("camera_id"))}">设备 #{H.esc(event.get("camera_id"))}</span>'),
+            ("开始时间", H.fmt_time(event.get("started_at"))),
+            ("首次触发", H.fmt_time(event.get("triggered_at")) if event.get("triggered_at") else "—"),
+            ("结束时间", H.fmt_time(event.get("ended_at")) if closed else "进行中"),
+            ("结束原因", H.esc(reason) if closed else "尚未结束"),
+            ("确认", f'{H.esc(event.get("acked_by") or "未确认")} {H.fmt_time(event.get("acked_at")) if event.get("acked_at") else ""}'),
+        ]
+        info = '<dl class="record-facts">' + "".join(
+            f"<div><dt>{label}</dt><dd>{value}</dd></div>" for label, value in facts
+        ) + "</dl>"
+        versions = " · ".join(f"{title} {H.esc(event.get(key) or '—')}" for title, key in
+                              [("规则", "rule_version"), ("模型", "model_version"), ("区域", "zone_version")])
+        info += f'<details class="record-version"><summary>规则、模型与区域版本</summary><p>{versions}</p></details>'
+        if not ack_form:
+            ack_form = '<p class="muted">已记录确认，详见处置时间线。</p>'
+        timeline = f'<ol class="timeline">{actions}</ol>' if actions else '<p class="muted">暂无处置记录。</p>'
+        peak = str(event.get("peak_level"))
         body = f"""
-<section class="hero"><div><h1>记录 #{int(event_id)}</h1><p class="muted">本页把「触发原因、处置记录、通知投递」放在一起，便于复盘。</p></div>
+<section class="hero"><div><h1>记录 #{int(event_id)} · {H.esc(EVENT_SOURCES[event["source_kind"]])}</h1>
+<p class="muted record-status">{"事件已结束" if closed else "事件进行中"} · 持续 {_duration(event)} · 最高等级 {H.level_pill(peak, _level_label(peak))}</p></div>
 <div class="hero-actions">{H.link("返回列表", "/events")}</div></section>
-<section class="grid grid-2">
-{H.card("记录信息", info)}
-{H.card(snapshot_title, snapshot)}
-</section>
-{H.card("处置", ack_form or f'<p class="muted">已于 {H.fmt_time(event.get("acked_at"))} 由 {H.esc(event.get("acked_by") or "—")} 确认。</p>')}
-{H.card("处置时间线", f'<ul class="timeline">{actions or "<li class=muted>暂无</li>"}</ul>')}
-{H.card("通知投递", H.table(["时间", "通道", "等级", "状态", "错误"], delivery_rows))}
+<div class="record-grid">
+{H.card(snapshot_title, snapshot, actions=enlarge, classes="record-shot")}
+<div id="record-info">{H.card("记录信息", info)}</div>
+<div id="record-timeline">{H.card("处置时间线", timeline)}</div>
+<div id="record-response">{H.card("处置", ack_form)}</div>
+</div>
+{H.card("通知投递", H.table(["时间", "通道", "等级", "状态", "错误"], delivery_rows) if delivery_rows else '<p class="muted">此事件没有通知投递记录。</p>')}
 """
         return render(req, "events", f"记录 #{event_id}", body)
 
@@ -1596,12 +1644,19 @@ def build_router(site: Site) -> Router:
         status = site.service.status()
         cameras = list(status["cameras"])
         known = {str(item.get("camera_id")) for item in cameras}
-        for row in site.storage.list_cameras():
+        rows = site.storage.list_cameras()
+        kinds = {str(row["id"]): source_kind(row.get("source")) for row in rows}
+        cameras = [
+            dict(item, source_kind=kinds.get(str(item.get("camera_id")), "unknown"))
+            for item in cameras
+        ]
+        for row in rows:
             if str(row["id"]) in known:
                 continue
             cameras.append(
                 {
                     "camera_id": str(row["id"]),
+                    "source_kind": kinds[str(row["id"])],
                     "name": row.get("name"),
                     "running": False,
                     "state": "init",
@@ -1621,11 +1676,14 @@ def build_router(site: Site) -> Router:
             event["source_label"] = EVENT_SOURCES[event["source_kind"]]
             event["suppression_reason"] = suppression_reason(event, time.time())
         recent = site.storage.list_events(limit=5)
+        configured = site.service.settings
+        limit_keys = ("notice_seconds", "warning_seconds", "emergency_seconds")
         return Response.json(
             {
                 "cameras": cameras,
-                # 演示回放用的是本次压缩阈值，进度条刻度要跟它一致，不能拿正式设置。
-                "replay_thresholds": {key: status["settings"][key] for key in ("notice_seconds", "warning_seconds", "emergency_seconds")},
+                # Only the selected replay uses compressed thresholds.
+                "configured_thresholds": {key: configured[key] for key in limit_keys},
+                "replay_thresholds": {key: status["settings"][key] for key in limit_keys},
                 "active_events": active,
                 "recent_events": [
                     {

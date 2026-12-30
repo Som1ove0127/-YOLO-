@@ -48,6 +48,29 @@ def resources():
         return result
 
 
+def _comparison_chart(rows):
+    """Show the same frame counts as the table, with a shared scale per column."""
+    groups = []
+    for index, title, direction in [(2, "蓝火命中", "越多越好"), (3, "明火命中", "越多越好"),
+                                    (4, "无火误报", "越少越好")]:
+        bars = []
+        for row in rows:
+            hits, total = (int(value) for value in row[index].split("/"))
+            label = f"{H.esc(row[0])} · {H.esc(row[1])}"
+            bars.append(
+                f'<div><span>{label}</span><meter min="0" max="{total}" value="{hits}" '
+                f'aria-label="{label} {title}" aria-valuetext="{hits} / {total}"></meter>'
+                f'<b>{hits} / {total}</b></div>'
+            )
+        groups.append(f'<section><h3>{title}<small>{direction}</small></h3>{"".join(bars)}</section>')
+    return H.card(
+        "火焰检测对比",
+        f'<div class="trial-bars">{"".join(groups)}</div>',
+        subtitle="同一组 34 个视频检查点 · 每行标明版本和推理尺寸 · 仅用于开发对比",
+        actions='<a class="link" href="#experiment-detail">查看数据表 ↓</a>',
+    )
+
+
 def comparison(root):
     def load(name):
         return json.loads(
@@ -169,7 +192,8 @@ def comparison(root):
     except (OSError, ValueError, KeyError, TypeError):
         return "<p>本机缺少完整实验记录，暂不能显示对比。</p>"
     return (
-        H.card(
+        _comparison_chart(detail_rows)
+        + H.card(
             "火焰 · 开发样本",
             H.table(["权重", "蓝火命中", "明火命中", "无火误报", "俯视命中"], rows)
             + "<p>阈值 0.45。视频 20 帧按框中心落入粗标区域统计，已用于选型。俯视按 IoU ≥ 0.5 匹配，同一录像 7 个原标注均未匹配，部分标注位置有疑点。不能据此估算家庭场景准确率。</p>",
@@ -196,7 +220,7 @@ def comparison(root):
         )
         + H.card(
             "火焰 · 分辨率与局部训练对照",
-            H.table(
+            '<div id="experiment-detail"></div>' + H.table(
                 ["模型", "推理尺寸", "蓝火命中", "明火命中", "无火误框帧"], detail_rows
             )
             + "<p>同一组 34 个视频检查点，仅比较单帧模型。V10 在 832 下训练。V11 在照片中匹配 7/17 个粗标目标，V7 为 3/17，但 V11 视频蓝火漏检更多，俯视仍为 0/7。仅供图片页切换对比。</p>",
@@ -276,15 +300,18 @@ def panel(req, root, config, requested=False):
         if config.blue_weights
         else "仅局部放大，V9 辅助未配置。"
     )
-    summary += f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
+    overview = summary
+    summary = f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
     state = "开启" if config.low_light else "未生效" if requested else "关闭"
     summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"
+    instruction = "停止监测和回放后可切换。" if req.is_admin else "当前为只读视图，配置由管理员调整。"
     return (
         H.card(
             "全局检测配置",
-            summary
+            overview
+            + f'<details class="model-notes"><summary>灶台局部复查 · {zoom_state}　暗光增强 · {state}</summary>{summary}</details>'
             + selection
-            + "<p>停止监测和回放后可切换。设备单独指定的火焰权重优先。下方为固定实验记录，切换配置不会重新评测。</p>",
+            + f'<p class="hint">{instruction}设备单独指定的火焰权重优先。下方为固定实验记录，切换配置不会重新评测。</p>',
         )
         + H.card(
             "主机资源",

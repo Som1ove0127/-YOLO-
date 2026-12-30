@@ -16,7 +16,7 @@ function harness() {
     removeAttribute(name) { delete this[name]; },
     addEventListener(type, handler) { this[type] = handler; }
   }; }
-  ['detection-file','image-detection-preview','image-placeholder','image-detection-status','image-detection-results'].forEach(id=>elements.set(id,element()));
+  ['detection-file','image-detection-preview','image-placeholder','image-detection-status','image-detection-results','image-compare','image-expand','image-filename'].forEach(id=>elements.set(id,element()));
   const file=elements.get('detection-file'); file.files=[];
   const form={action:'/api/detect-image',dataset:{},querySelector(){return null;}};
   let serial=0;
@@ -87,4 +87,20 @@ test('experimental selection affects only the requested still image',async()=>{
   assert.equal(chooser.disabled,false);
   chooser.value='current'; await h.detect();
   assert.equal(JSON.parse(h.requests[1].options.body).image_model,'current');
+});
+
+test('original and annotation switch locally and reset on replacement',async()=>{
+  const h=harness(), compare=h.elements.get('image-compare'), preview=h.elements.get('image-detection-preview');
+  h.select('first.jpg');
+  const original=preview.src;
+  assert.equal(compare.hidden,true);
+  await h.detect();
+  assert.equal(compare.hidden,false);
+  compare.click(); assert.equal(preview.src,original);
+  compare.click(); assert.equal(preview.src,result().image);
+  assert.equal(h.requests.length,1);
+  h.select('new.jpg');
+  assert.equal(compare.hidden,true);
+  assert.equal(h.elements.get('image-filename').textContent,'new.jpg');
+  assert.notEqual(preview.src,original);
 });

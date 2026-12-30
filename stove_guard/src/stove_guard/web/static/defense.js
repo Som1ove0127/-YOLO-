@@ -133,7 +133,14 @@
     panel.querySelector("[data-frame-detections]").hidden=!valid;
     panel.dataset.ended=String(ended);
     var labels={flame:"火焰",person:"人体",cookware:"锅具"}, boxes=camera.boxes || [];
-    set("[data-frame-detections]",(camera.simulated ? "脚本框" : "最近有效处理帧")+" · "+boxes.length+" 个目标"+(boxes.length ? " · "+boxes.slice(0,16).map(function (b) { return (labels[b.label] || b.label)+" "+Number(b.confidence).toFixed(2); }).join("，") : " · 无目标不表示安全"));
+    var frameLabel = camera.simulated ? "脚本框" : ended ? "最后有效处理帧" : "最近有效处理帧";
+    var boxText = boxes.slice(0,16).map(function (box) {
+      var name = labels[box.label] || box.label;
+      if (camera.simulated) return name;
+      return name + " " + (Number.isFinite(box.confidence) ? (100 * box.confidence).toFixed(1) + "%" : "—");
+    });
+    set("[data-frame-detections]",frameLabel + " · " + boxes.length + " 个目标" +
+      (boxes.length ? " ｜ " + boxText.join(" · ") + (boxes.length > 16 ? " …" : "") : " · 无目标不表示安全"));
     set("[data-replay-summary]",(summary.simulated ? "模拟流程汇总" : "本分析段汇总")+" · 处理 "+(summary.processed_frames || 0)+" 帧，有效 "+(summary.valid_frames || 0)+" 帧，检出火焰 "+(summary.flame_frames || 0)+" 帧、人体 "+(summary.person_frames || 0)+" 帧、锅具 "+(summary.pot_frames || 0)+" 帧，最长连续离人 "+Number(summary.max_away_seconds || 0).toFixed(1)+" 秒");
     if (pause) { pause.parentElement.hidden=!file || ended; pause.hidden=!file; pause.disabled=ended; pause.textContent=camera.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
     if (speed) { speed.parentElement.hidden=!file; speed.disabled=ended; if (document.activeElement!==speed) speed.value=Number(meta.speed)===0.5 ? ".5" : String(meta.speed || 1); }

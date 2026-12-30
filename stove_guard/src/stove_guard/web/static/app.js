@@ -385,8 +385,14 @@
             text(status,"提醒已豁免 " + form.elements.minutes.value + " 分钟，风险继续计时。");
             await refresh();
           } else ackFeedback(id,card ? card.dataset.level : "warning");
-          if (!card && form.matches(".ack-form")) {
-            var confirmation = node("p","toast toast-ok","已确认 · 风险是否解除仍以现场和监测为准"); confirmation.setAttribute("role","status"); confirmation.tabIndex = -1; form.replaceWith(confirmation); confirmation.focus();
+          if (!card) {
+            ["record-info","record-timeline","record-response"].forEach(function (id) {
+              var target = document.getElementById(id), fresh = result.getElementById(id);
+              if (target && fresh) target.replaceChildren(...fresh.childNodes);
+            });
+            var updated = document.getElementById("record-response");
+            if (updated) { updated.tabIndex = -1; updated.focus({preventScroll:true}); }
+            await refresh();
           }
         } else {
           var url = new URL(form.action); url.search = new URLSearchParams(new FormData(form)).toString(); await partial(url.href,[form.dataset.partialForm],true);
@@ -475,26 +481,50 @@
       history.appendChild(link);
     });
   }
-  function initSourceSwitch() {
-    var group = document.querySelector(".source-switch");
-    if (!group) return;
-    var cards = Array.from(document.querySelectorAll(".camera-card"));
-    var mixed = new Set(cards.map(function (card) { return card.dataset.simulated; })).size > 1;
-    if (!mixed) return;
-    group.hidden = false;
+  // Idle library entries do not represent live cameras. Keep a card ready
+  // for a replay started in another tab without polling its archived frame.
+  var sourceGroup = document.querySelector(".source-switch");
+  var sourceView = "all", sourceSignature = "";
+  function syncSources(data) {
+    if (!sourceGroup) return;
+    var cameras = new Map(data.cameras.map(function (c) { return [String(c.camera_id),c]; }));
+    var cards = Array.from(document.querySelectorAll(".monitor-workspace .camera-card"));
+    var active = new Set((data.active_events || []).map(function (event) { return String(event.camera_id); }));
+    var visible = cards.filter(function (card) {
+      var c = cameras.get(card.dataset.camera);
+      return card.dataset.kind !== "video" || active.has(card.dataset.camera) ||
+        (c && (c.state === "fault" || (c.running && !c.playback_ended)));
+    });
+    function view(card) { return card.dataset.kind === "live" ? "real" : card.dataset.kind; }
+    var kinds = new Set(visible.map(view));
+    if (!kinds.has(sourceView)) sourceView = "all";
+    var signature = sourceView + ":" + visible.map(function (c) { return c.dataset.camera; }).join(",");
+    if (signature === sourceSignature) return;
+    var visibleCards = new Set(visible);
+    sourceSignature = signature;
+    sourceGroup.hidden = kinds.size < 2;
+    sourceGroup.querySelectorAll("button").forEach(function (button) {
+      button.hidden = button.dataset.view !== "all" && !kinds.has(button.dataset.view);
+      button.setAttribute("aria-pressed",String(button.dataset.view === sourceView));
+    });
+    cards.forEach(function (card) {
+      var hide = !visibleCards.has(card) || (sourceView !== "all" && view(card) !== sourceView);
+      if (hide && card.classList.contains("is-expanded")) setCameraExpanded(card,false);
+      card.hidden = hide;
+      if (!hide) scheduleFrame(frames.get(card.dataset.camera),0);
+    });
+    document.querySelector("[data-empty-sources]").hidden = !cards.length || visible.length > 0;
+  }
+  if (sourceGroup) {
     var wall = document.querySelector("[data-wall-toggle]");
-    if (wall) wall.addEventListener("click",function () { group.querySelector('[data-view="all"]').click(); });
-    group.addEventListener("click",function (e) {
+    if (wall) wall.addEventListener("click",function () { sourceGroup.querySelector('[data-view="all"]').click(); });
+    sourceGroup.addEventListener("click",function (e) {
       var choice = e.target.closest("[data-view]");
-      if (!choice) return;
-      group.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed",String(b === choice)); });
-      cards.forEach(function (card) {
-        if (card.classList.contains("is-expanded")) setCameraExpanded(card,false);
-        card.hidden = choice.dataset.view !== "all" && (choice.dataset.view === "demo") !== (card.dataset.simulated === "true");
-      });
+      if (!choice || !latestData) return;
+      sourceView = choice.dataset.view;
+      syncSources(latestData);
     });
   }
-  initSourceSwitch();
   var menu = document.querySelector(".manage");
   if (menu) {
     document.addEventListener("click",function (e) { if (!menu.contains(e.target)) menu.open = false; });
@@ -646,8 +676,25 @@
     if (!camera || !(camera.playback_ended || camera.playback_paused) || !camera.preview_ts) return;
     if (!frame.hasFrame || frame.stillStamp!==camera.preview_ts) return loadFrame(frame,camera.preview_ts);
   }
+  function cameraLimits(data,camera,replayPage) {
+    var monitor = data.monitor || {};
+    var selected = monitor.mode === "replay" && String(monitor.camera_id) === String(camera.camera_id);
+    return (selected && (replayPage || camera.running) ? data.replay_thresholds : data.configured_thresholds) || {};
+  }
+  function frameScores(boxes) {
+    var labels = {flame:"火焰", person:"人体", cookware:"锅具", pot:"锅具"};
+    var scores = boxes.slice(0,6).map(function (b) {
+      return (labels[b.label] || b.label) + " " + (Number.isFinite(b.confidence) ? (100*b.confidence).toFixed(1) + "%" : "—");
+    });
+    return "最近处理帧 · " + boxes.length + " 个目标" + (scores.length ? "  ｜  " + scores.join("  ·  ") : " · 未检出不代表安全") + (boxes.length > 6 ? " …" : "");
+  }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
+    if (sourceGroup && frame.card.dataset.kind === "video" && frame.card.hidden &&
+        !frame.running && !camera.running && camera.state !== "fault") return;
+    if (sourceGroup && camera.playback_ended && camera.state !== "fault") {
+      camera = Object.assign({},camera,{running:false, playback_ended:false, playback_paused:false, state:"init", event_id:null});
+    }
     if (!camera.running && frame.running && !camera.playback_ended) {
       clearTimeout(frame.timer); frame.timer = 0; frame.generation++;
       frame.hasFrame = false; frame.etag = null; frame.stamp = 0;
@@ -708,13 +755,13 @@
     if (camera.playback_ended) stateLabel = "回放结束";
     pill(card.querySelector("[data-state-pill]"),stateLabel,TONE[state] || "muted");
     pill(card.querySelector("[data-level-pill]"),level === "none" ? "无预警" : LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
-    var limits = latestData.replay_thresholds || {};
+    var limits = cameraLimits(latestData,camera,replay);
     if (limits.emergency_seconds) card.dataset.threshold = limits.emergency_seconds;
     var elapsed = camera.running || ended ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
     text(card.querySelector("[data-elapsed]"),camera.running || ended ? (replay ? elapsed.toFixed(1)+" 秒" : seconds(elapsed)) : "—");
     var heading=card.querySelector(".camera-inspector h3");
     if (replay) text(heading,ended ? "末帧判定 · 已停止检测" : "持续状态与处置");
-    var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
+    var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuemax",String(threshold)); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
     progress.firstElementChild.style.transform = "scaleX(" + ratio + ")";
     card.querySelector(".ring-value").style.strokeDashoffset = String(100 - ratio * 100); text(card.querySelector("[data-ring-percent]"),Math.round(ratio * 100) + "%");
     card.querySelector(".threshold-ring").setAttribute("aria-label","距紧急阈值 " + seconds(threshold) + "，已离人 " + seconds(elapsed));
@@ -734,6 +781,11 @@
     else if (detectorStatus.cookware_weights) cookwareText = "锅具模型加载中";
     else cookwareText = "锅具模型未配置";
     text(card.querySelector("[data-pot]"),cookwareText);
+    var scores = card.querySelector("[data-frame-scores]");
+    if (scores) {
+      scores.hidden = !healthy || camera.simulated || !Array.isArray(camera.boxes);
+      if (!scores.hidden) text(scores,frameScores(camera.boxes));
+    }
     var mode = (camera.detector || {}).mode || camera.mode || "none";
     text(card.querySelector("[data-mode]"),ended ? "回放已结束，以下为本次检测说明" : card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:replay ? "YOLO 检测 · "+(detectorStatus.device==="0" ? "GPU" : detectorStatus.device || "本机") : "YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
@@ -778,7 +830,7 @@
     var level = urgent.length ? (urgent[0].current_level || urgent[0].peak_level) : faults ? "fault" : running ? "ok" : "none";
     var title = urgent.length ? (urgent[0].source_label || "预警") + " · " + (LABEL[level] || "警示") + (urgent[0].source_kind === "live" ? " · 请查看现场" : " · 请核对画面") : faults ? "存在监测故障" : running ? "监测服务运行中" : "尚未启动监测";
     var detail = urgent.length ? (cameraNames.get(String(urgent[0].camera_id)) || "设备") + " · " + urgent.length + " 条未结束事件" : faults ? faults + " 台设备不可用，不能据此判断安全" : running ? running + " 台运行 · 持续核对火焰与人体在位" : "监测处于待机，需开启时请进入监测开关页面。";
-    if (data.monitor && data.monitor.state === "stopped" && !urgent.length) {
+    if (data.monitor && data.monitor.state === "stopped" && !urgent.length && !faults) {
       level = "none"; title = "监测已停止 · 待机";
       detail = "摄像头与后台推理已停止，期间无法产生风险提醒。";
     }
@@ -793,7 +845,11 @@
     banner.querySelector(".banner-icon").replaceChildren(icon(tone));
     if (changed) { banner.classList.remove("banner-arrived"); requestAnimationFrame(function () { if (RANK[level] >= 2 && motionOK()) banner.classList.add("banner-arrived"); }); announce(title + "，" + detail); }
     document.getElementById("connection-state").replaceChildren(icon("ok"),node("span","","本机服务已连接"));
-    text(document.getElementById("global-counts"),running + " / " + cameras.length + " 台运行 · " + faults + " 台故障");
+    var live = cameras.filter(function (c) { return c.source_kind === "live"; });
+    var liveCount = live.filter(function (c) { return c.running; }).length;
+    var count = live.length ? "摄像头 " + liveCount + " / " + live.length + " 台运行" : "未登记实时摄像头";
+    text(document.getElementById("global-counts"),count +
+      (running > liveCount ? " · 其他源 " + (running-liveCount) + " 路运行" : "") + " · 故障 " + faults);
     document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
   }
   function beep(level) {
@@ -815,6 +871,7 @@
       var response = await request("/api/state",{ headers:{ Accept:"application/json" } }); if (!response.ok) throw Error("状态请求失败");
       var data = await response.json(); latestData = data;
       updateMonitorControls(data.monitor);
+      syncSources(data);
       if (body.dataset.page === "defense") {
         var replay = data.monitor || {}, replayCamera = (data.cameras || []).find(function (c) { return String(c.camera_id) === String(replay.camera_id); });
         text(document.querySelector("[data-replay-status]"),replayCamera && replayCamera.playback_ended ? "视频播放结束 · 可从头重新演示" : replay.mode === "replay" ? "单源回放" : "回放待机 · 不自动启动");
@@ -888,7 +945,69 @@
     if (card.dataset.acked === "true" && card.dataset.event) acknowledged[card.dataset.event] = card.dataset.level;
     initFrame(card);
   });
+  var snapshot = document.getElementById("event-snapshot");
+  if (snapshot) {
+    function missingSnapshot() {
+      var button = document.querySelector('[data-enlarge="event-snapshot"]');
+      if (button) button.hidden = true;
+      snapshot.replaceWith(node("p","muted","截图暂时无法读取，可能已过保留期。其他记录仍可查看。"));
+    }
+    snapshot.addEventListener("error",missingSnapshot,{once:true});
+    if (snapshot.complete && !snapshot.naturalWidth) missingSnapshot();
+  }
+  // Share the viewer between a local selection and the stored event snapshot.
+  document.querySelectorAll("[data-enlarge]").forEach(function (button) {
+    button.addEventListener("click",function () {
+      var source = document.getElementById(button.dataset.enlarge);
+      if (!source || !source.naturalWidth) return;
+      var dialog = node("dialog","image-viewer"), full = node("img"), close = node("button","btn","关闭大图");
+      dialog.setAttribute("aria-label",source.alt);
+      full.src = source.src; full.alt = source.alt; close.type = "button";
+      close.addEventListener("click",function () { dialog.close(); });
+      dialog.addEventListener("click",function (e) { if (e.target === dialog) dialog.close(); });
+      dialog.addEventListener("close",function () { dialog.remove(); button.focus(); });
+      dialog.append(close,full); document.body.appendChild(dialog); dialog.showModal();
+    });
+  });
   var imageFile = document.getElementById("detection-file"), imageURL = "";
+  var compareButton = document.getElementById("image-compare"), annotatedURL = "";
+  var expandImage = document.getElementById("image-expand"), drop = document.getElementById("image-drop");
+  function resetComparison() {
+    annotatedURL = "";
+    if (compareButton) { compareButton.hidden = true; text(compareButton,"查看原图"); }
+  }
+  if (compareButton) compareButton.addEventListener("click",function () {
+    var preview = document.getElementById("image-detection-preview");
+    var showOriginal = preview.src !== imageURL;
+    preview.src = showOriginal ? imageURL : annotatedURL;
+    preview.alt = showOriginal ? "原图预览" : "模型检测结果，含目标框和置信度";
+    text(compareButton,showOriginal ? "查看检测框" : "查看原图");
+  });
+  if (drop) {
+    drop.addEventListener("dragover",function (e) {
+      e.preventDefault();
+      if (!imageFile.disabled) drop.classList.add("is-dragging");
+    });
+    drop.addEventListener("dragleave",function () { drop.classList.remove("is-dragging"); });
+    drop.addEventListener("drop",function (e) {
+      e.preventDefault(); drop.classList.remove("is-dragging");
+      if (imageFile.disabled || !e.dataTransfer.files.length) return;
+      if (e.dataTransfer.files.length !== 1) {
+        text(document.getElementById("image-detection-status"),"一次只能选择一张图片，当前选择未更改。"); return;
+      }
+      imageFile.files = e.dataTransfer.files;
+      imageFile.dispatchEvent(new Event("change"));
+    });
+    var trial = imageFile.form.querySelector('[name="image_model"]');
+    if (trial) trial.addEventListener("change",function () {
+      if (!imageURL) return;
+      resetComparison();
+      var preview = document.getElementById("image-detection-preview");
+      preview.src = imageURL; preview.alt = "原图预览";
+      document.getElementById("image-detection-results").replaceChildren(node("p","muted","已切换模型，请重新检测。"));
+      text(document.getElementById("image-detection-status"),"点击开始检测，使用新模型复测当前图片。");
+    });
+  }
   function imageInputError(file) {
     if (!file) return "请选择一张图片。";
     if (file.size > 10 * 1024 * 1024) return "图片不能超过 10 MB。";
@@ -902,7 +1021,11 @@
     preview.hidden = true;
     document.getElementById("image-placeholder").hidden = false;
     document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "等待检测当前图片。"));
+    resetComparison();
     var validation = imageInputError(imageFile.files[0]);
+    if (expandImage) expandImage.hidden = !!validation;
+    var filename = document.getElementById("image-filename");
+    if (filename) text(filename,imageFile.files[0]?.name || "尚未选择图片");
     if (!validation) {
       imageURL = URL.createObjectURL(imageFile.files[0]); preview.src = imageURL;
       preview.alt = "原图预览"; preview.hidden = false;
@@ -910,13 +1033,14 @@
       var selectedURL = imageURL;
       preview.onerror = function () {
         if (preview.getAttribute("src") !== selectedURL) return;
+        if (expandImage) expandImage.hidden = true;
         preview.hidden = true; document.getElementById("image-placeholder").hidden = false;
         text(document.getElementById("image-detection-status"), "无法预览此图片，请检查文件是否损坏或重新选择。");
       };
     }
     text(document.getElementById("image-detection-status"), validation || "已选择图片，点击开始检测。");
   });
-  window.addEventListener("pagehide", function () { if (imageURL) URL.revokeObjectURL(imageURL); });
+  window.addEventListener("pagehide", function (event) { if (!event.persisted && imageURL) URL.revokeObjectURL(imageURL); });
   async function detectLocalImage(form, button) {
     var file = imageFile.files[0], status = document.getElementById("image-detection-status");
     if (form.dataset.submitting === "true") return;
@@ -926,7 +1050,7 @@
     if (chooser) chooser.disabled = true;
     loading(form, true, button); imageFile.disabled = true;
     var originalPreview = document.getElementById("image-detection-preview");
-    originalPreview.onerror = null;
+    resetComparison();
     if (imageURL) { originalPreview.src = imageURL; originalPreview.alt = "原图预览，等待本次检测结果"; }
     document.getElementById("image-detection-results").replaceChildren(node("p", "muted", "正在检测当前图片，请稍候。"));
     text(status, "正在加载模型并检测，请稍候。首次加载可能需要更长时间。");
@@ -942,13 +1066,28 @@
       var result = await response.json();
       if (!response.ok) throw Error(result.error || "检测失败，请重试");
       var preview = document.getElementById("image-detection-preview"), host = document.getElementById("image-detection-results");
+      annotatedURL = result.image;
+      if (compareButton) compareButton.hidden = !imageURL;
+      if (expandImage) expandImage.hidden = false;
+      document.getElementById("image-placeholder").hidden = true;
       preview.src = result.image; preview.alt = "模型检测结果，含目标框和置信度"; preview.hidden = false;
       host.replaceChildren();
       if (result.flame_model) host.appendChild(node("p","hint","本次火焰模型 · " + result.flame_model));
       [["火焰", "flame", result.flame], ["人体", "person", result.person], ["锅具", "cookware", result.pot]].forEach(function (item) {
         var capability = result.capabilities[item[1]], known = capability === "模型已加载" || capability === "颜色先验兜底";
         var description = !known || item[2] === null || result.error ? "结果未知" : item[2] ? "检测到" : "未检测到";
-        host.appendChild(node("p", "image-signal", item[0] + " · " + description + " · " + capability));
+        var row = node("div", "image-signal");
+        row.appendChild(node("strong","",item[0]));
+        row.appendChild(node("span",description === "检测到" ? "found" : description === "结果未知" ? "unknown" : "",description));
+        var matches = result.boxes.filter(function (box) {
+          return (box.label === item[1] || (box.label === "pot" && item[1] === "cookware")) && Number.isFinite(box.confidence);
+        });
+        if (description === "检测到" && matches.length) {
+          var top = matches.reduce(function (best,box) { return Math.max(best,box.confidence); },0);
+          row.appendChild(node("span","score",(matches.length > 1 ? "最高 " : "") + (top*100).toFixed(1) + "%"));
+        }
+        row.appendChild(node("small","",capability || "状态未知"));
+        host.appendChild(row);
       });
       host.appendChild(node("p", "hint", "处理尺寸 " + result.width + " × " + result.height + " · 推理耗时 " + result.elapsed_ms + " ms（首次含模型加载，非速度基准）"));
       if (result.original_size[0] !== result.width || result.original_size[1] !== result.height) host.appendChild(node("p", "hint", "原图已等比例缩小或按 EXIF 方向旋转，框坐标对应处理后图片。"));
@@ -958,9 +1097,13 @@
       head.appendChild(row); table.appendChild(head);
       var tbody = node("tbody", "");
       result.boxes.forEach(function (box) { var tr = node("tr", "");
-        [box.label, (box.confidence * 100).toFixed(1) + "%", box.xyxy.join(", ")].forEach(function (value) { tr.appendChild(node("td", "", value)); }); tbody.appendChild(tr); });
+        var label = {flame:"火焰",person:"人体",cookware:"锅具",pot:"锅具"}[box.label];
+        [label ? label + " · " + box.label : box.label, (box.confidence * 100).toFixed(1) + "%", box.xyxy.join(", ")].forEach(function (value) { tr.appendChild(node("td", "", value)); }); tbody.appendChild(tr); });
       table.appendChild(tbody);
-      if (result.boxes.length) { var wrap = node("div", "table-wrap"); wrap.appendChild(table); host.appendChild(wrap); }
+      if (result.boxes.length) { var wrap = node("div", "table-wrap"), details = node("details","box-list");
+        details.open = true;
+        details.appendChild(node("summary","","目标明细 · " + result.boxes.length + " 个框"));
+        wrap.appendChild(table); details.appendChild(wrap); host.appendChild(details); }
       else host.appendChild(node("p", "muted", "当前阈值下没有目标框，这不表示画面安全。"));
       text(status, "检测完成，共 " + result.boxes.length + " 个目标框。可重新选图或再次检测。");
     } catch (error) {
