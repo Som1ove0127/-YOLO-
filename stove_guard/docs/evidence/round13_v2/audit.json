@@ -1,0 +1,107 @@
+{
+  "scope": "reviewed development experiment",
+  "selection": "c611c05d73d726ae9348c840dbc77d3736b875dfc4c41a9e57ab10c5aa7a7171",
+  "lock_sha": "3ce8ba46da3297a51064cf158f1120e700a4db55d242e194826c79d2c5f59182",
+  "minimum_cross_phash": 16,
+  "historical_references": 43206,
+  "v9_check_hashes": 18,
+  "minimum_v9_phash": 16,
+  "unique_uids": 342,
+  "new_uids": 282,
+  "counts": {
+    "flame/train": {
+      "images": 97,
+      "boxes": 77,
+      "negative": 41,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 31,
+        "flame_commons_12": 60
+      }
+    },
+    "flame/val": {
+      "images": 24,
+      "boxes": 12,
+      "negative": 14,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 18
+      }
+    },
+    "flame/test": {
+      "images": 34,
+      "boxes": 25,
+      "negative": 10,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_flame-stove__ta-final-uwlvb": 9,
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 19
+      }
+    },
+    "cookware/train": {
+      "images": 229,
+      "boxes": 210,
+      "negative": 45,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_cookingdataset__pot-et5ce": 128,
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 66,
+        "flame_commons_12": 29
+      }
+    },
+    "cookware/val": {
+      "images": 29,
+      "boxes": 17,
+      "negative": 12,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 5,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 24
+      }
+    },
+    "cookware/test": {
+      "images": 31,
+      "boxes": 27,
+      "negative": 7,
+      "batch_shape": [
+        4,
+        3,
+        640,
+        640
+      ],
+      "sources": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 25
+      }
+    }
+  }
+}

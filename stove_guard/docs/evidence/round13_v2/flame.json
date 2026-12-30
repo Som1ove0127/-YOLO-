@@ -1,0 +1,1529 @@
+{
+  "task": "flame",
+  "lock": "3ce8ba46da3297a51064cf158f1120e700a4db55d242e194826c79d2c5f59182",
+  "conf": 0.45,
+  "nms": 0.7,
+  "validation": {
+    "baseline": {
+      "sha256": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+      "fixed": {
+        "images": 24,
+        "tp": 6,
+        "fp": 5,
+        "fn": 6,
+        "empty": 14,
+        "empty_with_fp": 1,
+        "precision": 0.545455,
+        "recall": 0.5,
+        "f1": 0.521739
+      },
+      "rows": [
+        {
+          "uid": "N035807",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035810",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035886",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035903",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035924",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035933",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036870",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036905",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        {
+          "uid": "N036920",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036929",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036952",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036986",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036993",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037006",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        {
+          "uid": "N037009",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037016",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037040",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        {
+          "uid": "N037059",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037063",
+          "blue": false,
+          "series": false,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        {
+          "uid": "N037076",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037129",
+          "blue": true,
+          "series": false,
+          "tp": 2,
+          "fp": 1,
+          "fn": 0
+        },
+        {
+          "uid": "N037145",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037157",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037159",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        }
+      ],
+      "blue": {
+        "images": 9,
+        "tp": 5,
+        "fp": 2,
+        "fn": 6,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.714286,
+        "recall": 0.454545,
+        "f1": 0.555556
+      },
+      "blue_outside_ta": {
+        "images": 9,
+        "tp": 5,
+        "fp": 2,
+        "fn": 6,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.714286,
+        "recall": 0.454545,
+        "f1": 0.555556
+      },
+      "outside_ta": {
+        "images": 24,
+        "tp": 6,
+        "fp": 5,
+        "fn": 6,
+        "empty": 14,
+        "empty_with_fp": 1,
+        "precision": 0.545455,
+        "recall": 0.5,
+        "f1": 0.521739
+      },
+      "ta": {
+        "images": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "map50": 0.389863,
+      "map50_95": 0.185843
+    },
+    "stable": {
+      "sha256": "de88c6bbf0e767e938db349ef15c630baaab67b3c88fb976e37c246dd9b5f970",
+      "fixed": {
+        "images": 24,
+        "tp": 4,
+        "fp": 0,
+        "fn": 8,
+        "empty": 14,
+        "empty_with_fp": 0,
+        "precision": 1.0,
+        "recall": 0.333333,
+        "f1": 0.5
+      },
+      "rows": [
+        {
+          "uid": "N035807",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035810",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035886",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035903",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035924",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035933",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036870",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036905",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036920",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036929",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036952",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036986",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036993",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037006",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037009",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037016",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037040",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        {
+          "uid": "N037059",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037063",
+          "blue": false,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037076",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037129",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037145",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037157",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037159",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        }
+      ],
+      "blue": {
+        "images": 9,
+        "tp": 3,
+        "fp": 0,
+        "fn": 8,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 1.0,
+        "recall": 0.272727,
+        "f1": 0.428571
+      },
+      "blue_outside_ta": {
+        "images": 9,
+        "tp": 3,
+        "fp": 0,
+        "fn": 8,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 1.0,
+        "recall": 0.272727,
+        "f1": 0.428571
+      },
+      "outside_ta": {
+        "images": 24,
+        "tp": 4,
+        "fp": 0,
+        "fn": 8,
+        "empty": 14,
+        "empty_with_fp": 0,
+        "precision": 1.0,
+        "recall": 0.333333,
+        "f1": 0.5
+      },
+      "ta": {
+        "images": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "map50": 0.688851,
+      "map50_95": 0.31006
+    },
+    "scale": {
+      "sha256": "e10f469ba997e957dd8b4ec6b7240bb78d6dafb4b57125a322f766dae7399fd3",
+      "fixed": {
+        "images": 24,
+        "tp": 6,
+        "fp": 2,
+        "fn": 6,
+        "empty": 14,
+        "empty_with_fp": 0,
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6
+      },
+      "rows": [
+        {
+          "uid": "N035807",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035810",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035886",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035903",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035924",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035933",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036870",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036905",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 1,
+          "fn": 0
+        },
+        {
+          "uid": "N036920",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036929",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036952",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036986",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036993",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037006",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037009",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037016",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037040",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 2
+        },
+        {
+          "uid": "N037059",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037063",
+          "blue": false,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037076",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037129",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037145",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037157",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N037159",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        }
+      ],
+      "blue": {
+        "images": 9,
+        "tp": 5,
+        "fp": 2,
+        "fn": 6,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.714286,
+        "recall": 0.454545,
+        "f1": 0.555556
+      },
+      "blue_outside_ta": {
+        "images": 9,
+        "tp": 5,
+        "fp": 2,
+        "fn": 6,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.714286,
+        "recall": 0.454545,
+        "f1": 0.555556
+      },
+      "outside_ta": {
+        "images": 24,
+        "tp": 6,
+        "fp": 2,
+        "fn": 6,
+        "empty": 14,
+        "empty_with_fp": 0,
+        "precision": 0.75,
+        "recall": 0.5,
+        "f1": 0.6
+      },
+      "ta": {
+        "images": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "map50": 0.752261,
+      "map50_95": 0.378647
+    }
+  },
+  "test": {
+    "baseline": {
+      "sha256": "35ffed7e43c38e0d2290f339a14cb267e33e92741fca71c963dcba6dd264e159",
+      "fixed": {
+        "images": 34,
+        "tp": 6,
+        "fp": 7,
+        "fn": 19,
+        "empty": 10,
+        "empty_with_fp": 2,
+        "precision": 0.461538,
+        "recall": 0.24,
+        "f1": 0.315789
+      },
+      "rows": [
+        {
+          "uid": "N030576",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030584",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030614",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030653",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030690",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030699",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N030728",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030761",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N030766",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N035857",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 2,
+          "fn": 0
+        },
+        {
+          "uid": "N035866",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035916",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035927",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035931",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035938",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036594",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036607",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N036608",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036876",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036882",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036894",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N036910",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036913",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036927",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036955",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036961",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036966",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037015",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037036",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037050",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037057",
+          "blue": false,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037058",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037075",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 1,
+          "fn": 0
+        },
+        {
+          "uid": "N037133",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        }
+      ],
+      "blue": {
+        "images": 22,
+        "tp": 5,
+        "fp": 4,
+        "fn": 18,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.555556,
+        "recall": 0.217391,
+        "f1": 0.3125
+      },
+      "blue_outside_ta": {
+        "images": 13,
+        "tp": 5,
+        "fp": 2,
+        "fn": 9,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.714286,
+        "recall": 0.357143,
+        "f1": 0.47619
+      },
+      "outside_ta": {
+        "images": 25,
+        "tp": 6,
+        "fp": 5,
+        "fn": 10,
+        "empty": 10,
+        "empty_with_fp": 2,
+        "precision": 0.545455,
+        "recall": 0.375,
+        "f1": 0.444444
+      },
+      "ta": {
+        "images": 9,
+        "tp": 0,
+        "fp": 2,
+        "fn": 9,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "prior_test": {
+        "images": 17,
+        "tp": 3,
+        "fp": 2,
+        "fn": 6,
+        "empty": 8,
+        "empty_with_fp": 1,
+        "precision": 0.6,
+        "recall": 0.333333,
+        "f1": 0.428571
+      },
+      "map50": 0.41358,
+      "map50_95": 0.115182,
+      "video": {
+        "blue": [
+          4,
+          5
+        ],
+        "warm": [
+          10,
+          10
+        ],
+        "negative": [
+          0,
+          5
+        ],
+        "extra_negative": [
+          1,
+          10
+        ],
+        "extra_warm": [
+          1,
+          4
+        ]
+      },
+      "previous_photos": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 14
+      },
+      "night_fp": 0,
+      "night_images": 20
+    },
+    "scale": {
+      "sha256": "e10f469ba997e957dd8b4ec6b7240bb78d6dafb4b57125a322f766dae7399fd3",
+      "fixed": {
+        "images": 34,
+        "tp": 8,
+        "fp": 1,
+        "fn": 17,
+        "empty": 10,
+        "empty_with_fp": 0,
+        "precision": 0.888889,
+        "recall": 0.32,
+        "f1": 0.470588
+      },
+      "rows": [
+        {
+          "uid": "N030576",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030584",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030614",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030653",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030690",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030699",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030728",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030761",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N030766",
+          "blue": true,
+          "series": true,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N035857",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035866",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035916",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035927",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035931",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N035938",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036594",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036607",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036608",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036876",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036882",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036894",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036910",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036913",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N036927",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036955",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 1,
+          "fn": 1
+        },
+        {
+          "uid": "N036961",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N036966",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037015",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037036",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037050",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037057",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037058",
+          "blue": true,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 1
+        },
+        {
+          "uid": "N037075",
+          "blue": false,
+          "series": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        {
+          "uid": "N037133",
+          "blue": true,
+          "series": false,
+          "tp": 1,
+          "fp": 0,
+          "fn": 0
+        }
+      ],
+      "blue": {
+        "images": 22,
+        "tp": 8,
+        "fp": 1,
+        "fn": 15,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.888889,
+        "recall": 0.347826,
+        "f1": 0.5
+      },
+      "blue_outside_ta": {
+        "images": 13,
+        "tp": 8,
+        "fp": 1,
+        "fn": 6,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.888889,
+        "recall": 0.571429,
+        "f1": 0.695652
+      },
+      "outside_ta": {
+        "images": 25,
+        "tp": 8,
+        "fp": 1,
+        "fn": 8,
+        "empty": 10,
+        "empty_with_fp": 0,
+        "precision": 0.888889,
+        "recall": 0.5,
+        "f1": 0.64
+      },
+      "ta": {
+        "images": 9,
+        "tp": 0,
+        "fp": 0,
+        "fn": 9,
+        "empty": 0,
+        "empty_with_fp": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "prior_test": {
+        "images": 17,
+        "tp": 3,
+        "fp": 1,
+        "fn": 6,
+        "empty": 8,
+        "empty_with_fp": 0,
+        "precision": 0.75,
+        "recall": 0.333333,
+        "f1": 0.461538
+      },
+      "map50": 0.60959,
+      "map50_95": 0.20353,
+      "video": {
+        "blue": [
+          4,
+          5
+        ],
+        "warm": [
+          8,
+          10
+        ],
+        "negative": [
+          0,
+          5
+        ],
+        "extra_negative": [
+          0,
+          10
+        ],
+        "extra_warm": [
+          0,
+          4
+        ]
+      },
+      "previous_photos": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 16
+      },
+      "night_fp": 0,
+      "night_images": 20
+    }
+  },
+  "stable": {
+    "epochs": 20,
+    "seconds": 40.7089
+  },
+  "scale": {
+    "epochs": 20,
+    "seconds": 45.6883
+  },
+  "selected": "scale"
+}

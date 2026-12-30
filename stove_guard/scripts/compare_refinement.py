@@ -41,7 +41,7 @@ REGIONS = {
 }
 
 
-def compare_flames(folder, candidates=None, extra=None, hashes=None, size=640):
+def compare_flames(folder, candidates=None, extra=None, hashes=None, size=640, conf=0.45):
     cases = []
     reference = read(ROOT / "docs/evidence/local_video_review.json")["inference"]
     for name, frames in {**REGIONS, **(extra or {})}.items():
@@ -80,7 +80,7 @@ def compare_flames(folder, candidates=None, extra=None, hashes=None, size=640):
             )
             pred = model.predict(
                 image,
-                conf=0.45,
+                conf=conf,
                 classes=[0],
                 device=0,
                 imgsz=actual_size,
@@ -111,7 +111,7 @@ def compare_flames(folder, candidates=None, extra=None, hashes=None, size=640):
                 }
             )
         for split in ("val", "test"):
-            out[split] = evaluate(model, BLUE, split, 0.45, size)
+            out[split] = evaluate(model, BLUE, split, conf, size)
         report["models"][key] = out
         print(
             key, out["counts"], out["val"]["counts"], out["test"]["counts"], flush=True
