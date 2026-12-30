@@ -1,0 +1,1001 @@
+[
+  {
+    "id": 0,
+    "title": "File:\"LPG flame top view\".JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%22LPG_flame_top_view%22.JPG",
+    "Artist": "Arivumathi",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/%22LPG_flame_top_view%22.JPG/960px-%22LPG_flame_top_view%22.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "2d85c223dbc45b67535f471f30285428eff32cdf881d57819ebf0c853bf3229c",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        82,
+        30,
+        173,
+        101
+      ]
+    ]
+  },
+  {
+    "id": 1,
+    "title": "File:\"LPG flame\".JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:%22LPG_flame%22.JPG",
+    "Artist": "Arivumathi",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/%22LPG_flame%22.JPG/960px-%22LPG_flame%22.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "35b02b248c78aee22ca848d5683f5547f09dc23b93ba5ab07de109651967c53a",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        33,
+        31,
+        182,
+        122
+      ]
+    ]
+  },
+  {
+    "id": 2,
+    "title": "File:141 - low heat.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:141_-_low_heat.jpg",
+    "Artist": "Susan Slater",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/141_-_low_heat.jpg/960px-141_-_low_heat.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "e5bf08e26c100e871a66c69ff026ef0836695f69df40d81cfad49972f1a76585",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        64,
+        30,
+        167,
+        75
+      ]
+    ]
+  },
+  {
+    "id": 3,
+    "title": "File:142 - medium heat.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:142_-_medium_heat.jpg",
+    "Artist": "Susan Slater",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/142_-_medium_heat.jpg/960px-142_-_medium_heat.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "5cd67e961e6065a8098d69e12c4cf0cda0808bbc86da1318883168b5a0365736",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        50,
+        32,
+        163,
+        85
+      ]
+    ]
+  },
+  {
+    "id": 4,
+    "title": "File:143 - high heat.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:143_-_high_heat.jpg",
+    "Artist": "Susan Slater",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/143_-_high_heat.jpg/960px-143_-_high_heat.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "637e66115074e470705f4099a1bb6f439ff05f0d1186b656cc97c69be7f517cb",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        49,
+        8,
+        182,
+        84
+      ]
+    ]
+  },
+  {
+    "id": 7,
+    "title": "File:Cocinafuego.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cocinafuego.jpg",
+    "Artist": "FlorenciaFerrer",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Cocinafuego.jpg/960px-Cocinafuego.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "90818d5231bf8fcc30183a1970c312f9ef86f082593226a0caef22d38d67ec90",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        70,
+        55,
+        136,
+        88
+      ]
+    ]
+  },
+  {
+    "id": 8,
+    "title": "File:Cocinafuego2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Cocinafuego2.jpg",
+    "Artist": "FlorenciaFerrer",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Cocinafuego2.jpg/960px-Cocinafuego2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "83247db254820153eb7ba91ca69353931ace7b2eaa44cccaca18760a4621b255",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        49,
+        23,
+        155,
+        75
+      ]
+    ]
+  },
+  {
+    "id": 10,
+    "title": "File:Espresso pot on the burner - Flickr - AZAdam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Espresso_pot_on_the_burner_-_Flickr_-_AZAdam.jpg",
+    "Artist": "Adam from Phoenix, Arizona, USA",
+    "LicenseShortName": "CC BY-SA 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Espresso_pot_on_the_burner_-_Flickr_-_AZAdam.jpg/960px-Espresso_pot_on_the_burner_-_Flickr_-_AZAdam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "878b966abd51f00d4bffe8dae8255a207ce9094de05d119bb9071e361d2c832e",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        31,
+        54,
+        193,
+        96
+      ]
+    ]
+  },
+  {
+    "id": 13,
+    "title": "File:Gas cooker blue flame.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_cooker_blue_flame.jpg",
+    "Artist": "James Riden",
+    "LicenseShortName": "CC BY-SA 2.5",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Gas_cooker_blue_flame.jpg/960px-Gas_cooker_blue_flame.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "1bcbfa1598d02073a1268fa1304810bf4aef8261f7fc5f5a7a98f0153c828579",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        14,
+        49,
+        201,
+        85
+      ]
+    ]
+  },
+  {
+    "id": 14,
+    "title": "File:Gas flame.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_flame.jpg",
+    "Artist": "George Shuklin",
+    "LicenseShortName": "Public domain",
+    "LicenseUrl": null,
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Gas_flame.jpg/960px-Gas_flame.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "a9756a11b508f3a1884efb7684de63de136c20c78300bdb1d04d7fa057bab11f",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        17,
+        12,
+        203,
+        122
+      ]
+    ]
+  },
+  {
+    "id": 15,
+    "title": "File:Gas fuel for home use No. 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_fuel_for_home_use_No._1.jpg",
+    "Artist": "BogTar201213",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Gas_fuel_for_home_use_No._1.jpg/960px-Gas_fuel_for_home_use_No._1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "0bdea701306859f97cd40ddcdaf15be8308767df39adef996f848f76824aeea8",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        29,
+        34,
+        190,
+        115
+      ]
+    ]
+  },
+  {
+    "id": 16,
+    "title": "File:Gas fuel for home use No. 13.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_fuel_for_home_use_No._13.jpg",
+    "Artist": "BogTar201213",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Gas_fuel_for_home_use_No._13.jpg/960px-Gas_fuel_for_home_use_No._13.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "61146161dfefd5dd1463e6d40cc97e45fe833b8e6e22cf5bb1f0983cb7de1e98",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        19,
+        13,
+        205,
+        104
+      ]
+    ]
+  },
+  {
+    "id": 21,
+    "title": "File:Gas-natural.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas-natural.jpg",
+    "Artist": "CARLOS534",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/0/06/Gas-natural.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "8be8996c93014abc656f28ff2d2e143ccba74a343e155f0388857654492c61d3",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        10,
+        0,
+        217,
+        128
+      ]
+    ]
+  },
+  {
+    "id": 24,
+    "title": "File:GasStoveBurner 20220521 181829.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:GasStoveBurner_20220521_181829.jpg",
+    "Artist": "Ka23 13",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/GasStoveBurner_20220521_181829.jpg/960px-GasStoveBurner_20220521_181829.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "c366a2ec0355af12d764f8c3579451ea2abe378cfecaa3ace9ee016e08684ef1",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        64,
+        56,
+        171,
+        85
+      ]
+    ]
+  },
+  {
+    "id": 26,
+    "title": "File:Gasvlam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gasvlam.jpg",
+    "Artist": "Johan",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Gasvlam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "dfbe07809c3a5a318ad78409a50657071821fa58acfa5b4eb3d81b5d7f66a588",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        61,
+        5,
+        166,
+        110
+      ]
+    ]
+  },
+  {
+    "id": 28,
+    "title": "File:Lit burner of a gas-fueled stovetop.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lit_burner_of_a_gas-fueled_stovetop.jpg",
+    "Artist": "N.faskhutdinova",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/0/0f/Lit_burner_of_a_gas-fueled_stovetop.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "f234569e43aa01c2d35b472610c2c9da97d5f857a6cca657866092a6c2cb068e",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        31,
+        5,
+        212,
+        117
+      ]
+    ]
+  },
+  {
+    "id": 29,
+    "title": "File:Natural gas burning on a gas stove.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Natural_gas_burning_on_a_gas_stove.jpg",
+    "Artist": "Warszawska róg Szerokiej w Tomaszowie Mazowieckim, woj. łódzkie",
+    "LicenseShortName": "Public domain",
+    "LicenseUrl": null,
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Natural_gas_burning_on_a_gas_stove.jpg/960px-Natural_gas_burning_on_a_gas_stove.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "9e6142823742970604f08b10282cbaec8e370cde497e71e33d5bcd560200b89b",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        69,
+        19,
+        166,
+        94
+      ]
+    ]
+  },
+  {
+    "id": 30,
+    "title": "File:Rotis.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Rotis.jpg",
+    "Artist": "Yogendra Singh",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Rotis.jpg/960px-Rotis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "2ae6277e16a177f67adc8b8499ac92ccb54381dd4defc9c92038162741848c86",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        77,
+        55,
+        164,
+        83
+      ]
+    ]
+  },
+  {
+    "id": 31,
+    "title": "File:להבה של כיריים גז.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%D7%9C%D7%94%D7%91%D7%94_%D7%A9%D7%9C_%D7%9B%D7%99%D7%A8%D7%99%D7%99%D7%9D_%D7%92%D7%96.jpg",
+    "Artist": "אברהם שלמה",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/%D7%9C%D7%94%D7%91%D7%94_%D7%A9%D7%9C_%D7%9B%D7%99%D7%A8%D7%99%D7%99%D7%9D_%D7%92%D7%96.jpg/960px-%D7%9C%D7%94%D7%91%D7%94_%D7%A9%D7%9C_%D7%9B%D7%99%D7%A8%D7%99%D7%99%D7%9D_%D7%92%D7%96.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "7ff1dd5ac83677f6467f488b2569bf3ac7ca7cd5880d2371e726c08bfb3d41fe",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        0,
+        8,
+        228,
+        117
+      ]
+    ]
+  },
+  {
+    "id": 32,
+    "title": "File:2015-11-05 jueves 174624 - Cocina Mabe.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:2015-11-05_jueves_174624_-_Cocina_Mabe.jpg",
+    "Artist": "Juampayo de Pelo Largo",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/2015-11-05_jueves_174624_-_Cocina_Mabe.jpg/960px-2015-11-05_jueves_174624_-_Cocina_Mabe.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "fda101fdd931c21c823d4288eb79d168cff8a2e303b7ab40a5fc7e323e6f375c",
+    "split": "val",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 33,
+    "title": "File:3 burner gas stove.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:3_burner_gas_stove.jpg",
+    "Artist": "Madhumitha Tamil",
+    "LicenseShortName": "CC0",
+    "LicenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/3_burner_gas_stove.jpg/960px-3_burner_gas_stove.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "f5b89c687f00e56551ec0c346ff7c7dca85ef962e820cecdbe78da6113b2e195",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 34,
+    "title": "File:Bakken.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Bakken.jpg",
+    "Artist": "M.Minderhoud",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Bakken.jpg/960px-Bakken.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "7763fd4a970e952912348a2a307fe7b8b6d379628932ee9510741cead766ccc8",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        105,
+        81,
+        142,
+        90
+      ]
+    ]
+  },
+  {
+    "id": 37,
+    "title": "File:Blackened corn on the cob.png",
+    "page": "https://commons.wikimedia.org/wiki/File:Blackened_corn_on_the_cob.png",
+    "Artist": "WanderingWanda",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Blackened_corn_on_the_cob.png/960px-Blackened_corn_on_the_cob.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "f1c2323c452ec32876b05445cb4ce10379611b09a5afd92da8660fc3074267f3",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        66,
+        86,
+        124,
+        124
+      ]
+    ]
+  },
+  {
+    "id": 42,
+    "title": "File:Flame from a gas stove burner 2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Flame_from_a_gas_stove_burner_2.jpg",
+    "Artist": "BogTar201213",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Flame_from_a_gas_stove_burner_2.jpg/960px-Flame_from_a_gas_stove_burner_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "ed334de3b61d85721e28b9679a16e332beda445f0a5ad495e03fc8fb723b3082",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        34,
+        42,
+        187,
+        96
+      ]
+    ]
+  },
+  {
+    "id": 43,
+    "title": "File:Flame from the burner of a gas stove.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Flame_from_the_burner_of_a_gas_stove.jpg",
+    "Artist": "BogTar201213",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Flame_from_the_burner_of_a_gas_stove.jpg/960px-Flame_from_the_burner_of_a_gas_stove.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "0e38f4d0ec777ae1bc6f24e2d902ef20380aa90b62d7d4c4a9163f355a9aa4e1",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        23,
+        31,
+        199,
+        114
+      ]
+    ]
+  },
+  {
+    "id": 44,
+    "title": "File:Food on Stove 2026-01-24 1.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Food_on_Stove_2026-01-24_1.jpeg",
+    "Artist": "Yelderberry (talk)",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Food_on_Stove_2026-01-24_1.jpeg/960px-Food_on_Stove_2026-01-24_1.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "6055e65df32b6feab8b4d43d8681389000ec56b9a892628382ac43758e1fa16a",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 45,
+    "title": "File:Food on Stove 2026-03-04 1.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Food_on_Stove_2026-03-04_1.jpeg",
+    "Artist": "Yelderberry (talk)",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Food_on_Stove_2026-03-04_1.jpeg/960px-Food_on_Stove_2026-03-04_1.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "f77688226617038e50f335be864fc897e43db90f1d1a6ce935597ac4a966e289",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 47,
+    "title": "File:Gas Stove (two burners).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_Stove_(two_burners).jpg",
+    "Artist": "K.Venkataramana",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Gas_Stove_%28two_burners%29.jpg/960px-Gas_Stove_%28two_burners%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "978973515c833a8914cfc39a1de278efeb71cd0ab742a40a6a443002d899327d",
+    "split": "val",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 48,
+    "title": "File:Gas stove 1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove_1.jpg",
+    "Artist": "Gausanchennai",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Gas_stove_1.jpg/960px-Gas_stove_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "88f65e0fa461fabc562a54f9dd745624d38e00cb72762779b219b9844590695b",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 50,
+    "title": "File:Gas stove ~140723J03.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove_~140723J03.jpg",
+    "Artist": "Grzegorz W. Tężycki",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/0/04/Gas_stove_~140723J03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "f7afe7dd4a66803ba8cbde229f295c34674937e76ac594d41ba55c08782932c8",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 55,
+    "title": "File:Kitchen- cooking gas stove.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kitchen-_cooking_gas_stove.JPG",
+    "Artist": "Palagiri",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Kitchen-_cooking_gas_stove.JPG/960px-Kitchen-_cooking_gas_stove.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "e3b4b46896f331c03faacd61cb526fa582e51fc853907f7af8b65ea4fbe24b83",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 57,
+    "title": "File:Kochen mit Gas.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Kochen_mit_Gas.jpg",
+    "Artist": "Andrè Bellingrodt",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Kochen_mit_Gas.jpg/960px-Kochen_mit_Gas.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "9ad2a3a4944b08047a6e85785fe04bf4f3d2b6bbd432f7c809874b523b19da69",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        58,
+        116,
+        100,
+        124
+      ]
+    ]
+  },
+  {
+    "id": 58,
+    "title": "File:Mango strained after being cooked for canning.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mango_strained_after_being_cooked_for_canning.jpg",
+    "Artist": "Bobjgalindo",
+    "LicenseShortName": "CC BY 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Mango_strained_after_being_cooked_for_canning.jpg/960px-Mango_strained_after_being_cooked_for_canning.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "40d8f9c3fa0ca2e5eb4e4ef12d546718584e722e4b626f7ca24ecbfd7c10cfc9",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 60,
+    "title": "File:Nayati Wok Gas Oriental Cooking.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Nayati_Wok_Gas_Oriental_Cooking.jpg",
+    "Artist": "Marcomm2022",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Nayati_Wok_Gas_Oriental_Cooking.jpg/960px-Nayati_Wok_Gas_Oriental_Cooking.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "811a439ab3d188332b3d5556c6771683f3de7d99e1f9b755d51300549d00dec9",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 62,
+    "title": "File:Plita.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Plita.jpg",
+    "Artist": "N.faskhutdinova",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Plita.jpg/960px-Plita.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "5b11a06e7036f303b3629f6fe84f74a9e02e1b444e755b4674a9462aef3a451c",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        70,
+        81,
+        102,
+        100
+      ]
+    ]
+  },
+  {
+    "id": 64,
+    "title": "File:QuemadoresGas.png",
+    "page": "https://commons.wikimedia.org/wiki/File:QuemadoresGas.png",
+    "Artist": "Gemmaburt",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/QuemadoresGas.png/960px-QuemadoresGas.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "b59c7cbafdc716a6151376ac990bf25a162bb11055e62d54b7a2905a13c62701",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 67,
+    "title": "File:Газовая плита Intesit 2000 года.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:%D0%93%D0%B0%D0%B7%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BF%D0%BB%D0%B8%D1%82%D0%B0_Intesit_2000_%D0%B3%D0%BE%D0%B4%D0%B0.jpg",
+    "Artist": "Uz1awa",
+    "LicenseShortName": "CC BY 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/%D0%93%D0%B0%D0%B7%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BF%D0%BB%D0%B8%D1%82%D0%B0_Intesit_2000_%D0%B3%D0%BE%D0%B4%D0%B0.jpg/960px-%D0%93%D0%B0%D0%B7%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BF%D0%BB%D0%B8%D1%82%D0%B0_Intesit_2000_%D0%B3%D0%BE%D0%B4%D0%B0.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "f55a031fb7f69525a87eae20afd60e1592c593d1bcc074e63d1253152eed156e",
+    "split": "val",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 69,
+    "title": "File:Aardgasfornuisvlam.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Aardgasfornuisvlam.jpg",
+    "Artist": "Sapp",
+    "LicenseShortName": "Public domain",
+    "LicenseUrl": null,
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Aardgasfornuisvlam.jpg/960px-Aardgasfornuisvlam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "0326d6d522bd31a79ebe35876df84157a6979d531fae1a44e2c64580452053d1",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        51,
+        45,
+        165,
+        62
+      ]
+    ]
+  },
+  {
+    "id": 70,
+    "title": "File:Culinary Competition DVIDS1083224.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Culinary_Competition_DVIDS1083224.jpg",
+    "Artist": "Petty Officer 2nd Class Kip Wadlow",
+    "LicenseShortName": "Public domain",
+    "LicenseUrl": null,
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Culinary_Competition_DVIDS1083224.jpg/960px-Culinary_Competition_DVIDS1083224.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "61877b73b3139b6419f3a5e20d17369bd49d00ede593d759f01a6a03f574276a",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        50,
+        84,
+        157,
+        125
+      ]
+    ]
+  },
+  {
+    "id": 73,
+    "title": "File:Gas burner 1 2017-08-16.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_burner_1_2017-08-16.jpg",
+    "Artist": "FASTILY",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Gas_burner_1_2017-08-16.jpg/960px-Gas_burner_1_2017-08-16.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "5b87240cf7e5cee767d2ec6aa6887102141f9286dffc039b46744ff4269463ce",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 80,
+    "title": "File:Motsunabe on a gas burner - Japan - August 2014.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Motsunabe_on_a_gas_burner_-_Japan_-_August_2014.jpg",
+    "Artist": "nesnad",
+    "LicenseShortName": "CC BY 3.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/3.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Motsunabe_on_a_gas_burner_-_Japan_-_August_2014.jpg/960px-Motsunabe_on_a_gas_burner_-_Japan_-_August_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "bf0205b93abb6b7763b57ff0fc32e958073f40f6c28c45e1a82ec0657ee680ee",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        70,
+        62,
+        113,
+        80
+      ]
+    ]
+  },
+  {
+    "id": 81,
+    "title": "File:Two gas burners.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Two_gas_burners.jpg",
+    "Artist": "BogTar201213",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Two_gas_burners.jpg/960px-Two_gas_burners.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "b7bbd3a08436981d5946f3266870947d3d703cdb92e5e6e90baec5293f8e0a4a",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        9,
+        11,
+        108,
+        51
+      ],
+      [
+        111,
+        67,
+        218,
+        125
+      ]
+    ]
+  },
+  {
+    "id": 82,
+    "title": "File:A brand new gas cooker.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:A_brand_new_gas_cooker.jpg",
+    "Artist": "Pisethmao",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/A_brand_new_gas_cooker.jpg/960px-A_brand_new_gas_cooker.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "df742aa8485da9d14d6d472b6fc59df84015c6d39cae778961ad56812569b22f",
+    "split": "val",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 88,
+    "title": "File:Gas stove (1).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove_(1).jpg",
+    "Artist": "Steven-L-Johnson from Philadelphia",
+    "LicenseShortName": "CC BY 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Gas_stove_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "99dc304910cb74bc577bfd9ee760c31a26d24bef3e2ff141299f8aed6390043d",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 89,
+    "title": "File:Gas stove in Italy.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove_in_Italy.jpg",
+    "Artist": "Tiia Monto",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Gas_stove_in_Italy.jpg/960px-Gas_stove_in_Italy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "0ee0d7dff8892cf97b8cc2101fe68524ed6c19ad1ffd3bf3d2c37dc8a82245dd",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 90,
+    "title": "File:Gas stove with oven, 2009.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove_with_oven,_2009.jpg",
+    "Artist": "Ben Brown",
+    "LicenseShortName": "CC BY-SA 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Gas_stove_with_oven%2C_2009.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "1d6ed21d03fb9b3352651cd3d2601833aa91ce9f5f8183f78848a179ba74f5d9",
+    "split": "val",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 91,
+    "title": "File:Gas stove.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gas_stove.jpg",
+    "Artist": "The original uploader was Quadell at English Wikipedia.",
+    "LicenseShortName": "CC BY-SA 3.0",
+    "LicenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "download": "https://upload.wikimedia.org/wikipedia/commons/9/99/Gas_stove.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sha256": "760ce8b2d7611c2e773e7c000c20b9669542c1cd5ea1ce5ecc9b1cef87093312",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 92,
+    "title": "File:GasherdNestorMartinH1a.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:GasherdNestorMartinH1a.jpg",
+    "Artist": "Helge Klaus Rieder",
+    "LicenseShortName": "CC0",
+    "LicenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/GasherdNestorMartinH1a.jpg/960px-GasherdNestorMartinH1a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "7630275c6479a316f6302f60d12801c996b1aeb2ac3ebf94361dfabdb9540c8c",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 93,
+    "title": "File:GasherdNestorMartinH2a.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:GasherdNestorMartinH2a.jpg",
+    "Artist": "Helge Klaus Rieder",
+    "LicenseShortName": "CC0",
+    "LicenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/GasherdNestorMartinH2a.jpg/960px-GasherdNestorMartinH2a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "f29dd42c6f4c494e80c0d7ed3238373c2d7f2d82f1acab98124de4214d54432c",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 94,
+    "title": "File:GasherdNestorMartinH3a.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:GasherdNestorMartinH3a.jpg",
+    "Artist": "Helge Klaus Rieder",
+    "LicenseShortName": "CC0",
+    "LicenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/GasherdNestorMartinH3a.jpg/960px-GasherdNestorMartinH3a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "b2c8128331e9db0c62e771af9c3c708a99f241089f09dd8dbba530c1a3b2df33",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 95,
+    "title": "File:Gasherdring 01.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gasherdring_01.jpg",
+    "Artist": "Andrea014",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Gasherdring_01.jpg/960px-Gasherdring_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "57169a3bbf33c992f8e7961a0854168b411c281afe9c9677c0482c4fa2df82ac",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 96,
+    "title": "File:Gasherdring 02.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gasherdring_02.jpg",
+    "Artist": "Andrea014",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Gasherdring_02.jpg/960px-Gasherdring_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "9b7116e16789c33922f2dac5ad10c3f4f4004bf720648eaf02225f813cdb22d8",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 97,
+    "title": "File:Gasherdring 05.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gasherdring_05.jpg",
+    "Artist": "Andrea014",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Gasherdring_05.jpg/960px-Gasherdring_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "6151de250e89f7ad5bb91ff781d8e35ea167b92ec2b635902c9d032dc9941098",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 98,
+    "title": "File:Gasherdring 11.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Gasherdring_11.jpg",
+    "Artist": "Andrea014",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Gasherdring_11.jpg/960px-Gasherdring_11.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "cf2fb939627bc2a500263784f24170afdddd5ec0a20e77d1516aeddcfdf5e73d",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 102,
+    "title": "File:Home kitchen details June 2023 - Range with pot and kettle.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Home_kitchen_details_June_2023_-_Range_with_pot_and_kettle.jpg",
+    "Artist": "Infrogmation of New Orleans",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Home_kitchen_details_June_2023_-_Range_with_pot_and_kettle.jpg/960px-Home_kitchen_details_June_2023_-_Range_with_pot_and_kettle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "9a59e1e2e234c5027ff8a1fefd0b2f7ce892efb42cdf1146e83b39e8a9d5caf3",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        54,
+        99,
+        86,
+        107
+      ]
+    ]
+  },
+  {
+    "id": 103,
+    "title": "File:Kitchen Fire Extinguisher.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Kitchen_Fire_Extinguisher.JPG",
+    "Artist": "CraigKelley62",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Kitchen_Fire_Extinguisher.JPG/960px-Kitchen_Fire_Extinguisher.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "dd1c29d83096f3a49fcf24366fda0ec67efb8ea9f2faba88a957a7640a19e2ec",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 105,
+    "title": "File:Percolator coffee and kettle on the stove top.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Percolator_coffee_and_kettle_on_the_stove_top.jpg",
+    "Artist": "Emily Allen",
+    "LicenseShortName": "CC BY 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Percolator_coffee_and_kettle_on_the_stove_top.jpg/960px-Percolator_coffee_and_kettle_on_the_stove_top.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "1e2e1b2388a42a3161d177495387929ea11c2bb15c456fe45900d80c8b51a4f7",
+    "split": "val",
+    "xyxy_228x136": [
+      [
+        130,
+        117,
+        158,
+        123
+      ]
+    ]
+  },
+  {
+    "id": 107,
+    "title": "File:Pot Kettle Black.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pot_Kettle_Black.jpg",
+    "Artist": "J Horsefjord",
+    "LicenseShortName": "CC BY 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Pot_Kettle_Black.jpg/960px-Pot_Kettle_Black.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "a06845b0945d83de5891023aa32bca21903afe2ef176f84a892a15c6ec9a7eb6",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 108,
+    "title": "File:Pots 03.JPG",
+    "page": "https://commons.wikimedia.org/wiki/File:Pots_03.JPG",
+    "Artist": "Yuksing",
+    "LicenseShortName": "Public domain",
+    "LicenseUrl": null,
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Pots_03.JPG/960px-Pots_03.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "d73dcb65a6aafccb7481ae6d3a47f9e9570af915abf81fc84eaaf9af01697396",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 109,
+    "title": "File:Rosemary Mint Sugar for Lemonade - Cooking in New Orleans.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Rosemary_Mint_Sugar_for_Lemonade_-_Cooking_in_New_Orleans.jpg",
+    "Artist": "tigrillagardenia",
+    "LicenseShortName": "CC BY 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Rosemary_Mint_Sugar_for_Lemonade_-_Cooking_in_New_Orleans.jpg/960px-Rosemary_Mint_Sugar_for_Lemonade_-_Cooking_in_New_Orleans.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "abdecc4d58ed9d205d43479436b2930c81a9e17ed3a5c6c195a86717db7026cc",
+    "split": "test",
+    "xyxy_228x136": [
+      [
+        101,
+        115,
+        141,
+        126
+      ]
+    ]
+  },
+  {
+    "id": 111,
+    "title": "File:Siemens gas cooking stove 2019.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Siemens_gas_cooking_stove_2019.jpg",
+    "Artist": "Steven Lek",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Siemens_gas_cooking_stove_2019.jpg/960px-Siemens_gas_cooking_stove_2019.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "7c034fd8a0e1f6b9d1cff90cfba921f0a0092625ec84c7b8f9f40aeb3c6a95b3",
+    "split": "train",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 112,
+    "title": "File:Simple vacuum coffee pot in Brazil (DSC 0005).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Simple_vacuum_coffee_pot_in_Brazil_(DSC_0005).jpg",
+    "Artist": "MB-one",
+    "LicenseShortName": "CC BY-SA 4.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Simple_vacuum_coffee_pot_in_Brazil_%28DSC_0005%29.jpg/960px-Simple_vacuum_coffee_pot_in_Brazil_%28DSC_0005%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "d6dc3aaf90520fa5b942a8f73a14ab4a1177960c30eca9d66170dbe66d3bb0b1",
+    "split": "test",
+    "xyxy_228x136": []
+  },
+  {
+    "id": 114,
+    "title": "File:Wok cooking and fire by romainguy.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Wok_cooking_and_fire_by_romainguy.jpg",
+    "Artist": "romainguy",
+    "LicenseShortName": "CC BY-SA 2.0",
+    "LicenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+    "download": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Wok_cooking_and_fire_by_romainguy.jpg/960px-Wok_cooking_and_fire_by_romainguy.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sha256": "b4ee2e68db476138d9caaaf294df967b4828f22fe187d1a6f6960de334cddc20",
+    "split": "train",
+    "xyxy_228x136": [
+      [
+        55,
+        85,
+        130,
+        107
+      ],
+      [
+        137,
+        49,
+        202,
+        88
+      ]
+    ]
+  }
+]

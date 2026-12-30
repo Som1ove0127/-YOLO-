@@ -346,11 +346,10 @@ class StoveDetector:
             cookware_weights = str(self.config.cookware_weights or "").strip()
             if cookware_weights:
                 try:
-                    # A shallow pan can produce overlapping rim and body detections
-                    # at high resolution. Apply stricter NMS only to HD replay cookware.
+                    # Suppress duplicate rim/body boxes in both 640 and HD cookware passes.
                     candidate = _YoloBackend(
                         cookware_weights, self.config.cookware_imgsz or self.config.imgsz,
-                        self.config.device, iou=0.35 if self.config.cookware_imgsz else None,
+                        self.config.device, iou=0.35,
                     )
                     names = self._class_names(candidate)
                     if any(name.casefold() == "cookware" for name in names.values()):
