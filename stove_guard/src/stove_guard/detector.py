@@ -400,6 +400,7 @@ class StoveDetector:
         return {
             "mode": self._mode,
             "loaded": self._loaded,
+            "device": self.config.device,
             "error": self._load_error,
             "weights": self.config.weights,
             "coco_model": self.config.coco_model,

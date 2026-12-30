@@ -29,6 +29,8 @@ from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, 
 from .storage import Storage, source_kind
 from .temporal import Observation, TemporalConfig, TemporalFilter, overlay
 
+DEMO_FPS = 15.0
+
 SETTING_DEFAULTS: dict[str, Any] = {
     "notice_seconds": 60.0,
     "warning_seconds": 120.0,
@@ -189,7 +191,10 @@ class MonitorService:
                 if runtime.machine is not None:
                     runtime.machine.thresholds = self._replay_thresholds or self.thresholds()
                 if runtime.detector is not None:
-                    runtime.detector.config = self._detector_config(runtime.row)
+                    config = self._detector_config(runtime.row)
+                    if self._replay_thresholds and self._replay_camera_id == runtime.camera_id and "device" not in changed:
+                        config.device = runtime.detector.config.device
+                    runtime.detector.config = config
         if {"weights_path", "cookware_weights_path", "coco_model", "device", "imgsz", "low_light", "stove_zoom"}.intersection(changed):
             self.reload_cameras(force=True)
         return self.settings
@@ -400,6 +405,16 @@ class MonitorService:
             self.storage.flush_health(runtime.camera_id)
 
     def _run_camera(self, runtime: CameraRuntime) -> None:
+        demo = self._replay_camera_id == runtime.camera_id and self._replay_thresholds is not None
+        # Only auto-select GPU for a compressed local demo with no explicit device.
+        if (demo and source_kind(runtime.row.get("source")) == "video" and runtime.detector and runtime.detector.config.weights
+                and self.storage.get_setting("device") is None):
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    runtime.detector.config.device = "0"
+            except (ImportError, OSError, RuntimeError):
+                pass  # Optional acceleration. The configured CPU backend remains usable.
         try:
             source = source_from_spec(runtime.row.get("source") or "0")
             if self._replay_camera_id == runtime.camera_id and source.kind == "file":
@@ -419,6 +434,7 @@ class MonitorService:
         last_preview = 0.0
         last_ts = 0.0
         consecutive_failures = 0
+        next_sample = time.monotonic()
 
         while not runtime.stop.is_set() and not self._stopped:
             if getattr(source, "paused", False):
@@ -426,6 +442,8 @@ class MonitorService:
                 continue
             loop_start = time.time()
             fps = min(float(self._settings["inference_fps"]), float(runtime.row.get("inference_fps") or 30))
+            if demo:
+                fps = DEMO_FPS
             frame_interval = 1.0 / max(0.5, fps)
             preview_interval = 1.0 / max(0.2, float(self._settings["preview_fps"]))
             try:
@@ -490,7 +508,9 @@ class MonitorService:
                 time.sleep(0.1)
                 continue
 
-            preview_due = time.time() - last_preview >= preview_interval
+            # Cache every analysed demo frame, including the last one. Comparing
+            # two unsynchronised 15 Hz clocks otherwise discards alternate frames.
+            preview_due = demo or time.time() - last_preview >= preview_interval
             jpeg = self._encode(packet.frame, observation, runtime) if preview_due or result.alert_triggered else b""
             if jpeg and preview_due:
                 runtime.preview.set(jpeg, packet.ts)
@@ -528,7 +548,12 @@ class MonitorService:
             self._maybe_write_health(runtime, result, observation)
 
             elapsed = time.time() - loop_start
-            runtime.stop.wait(max(0.01, frame_interval - elapsed))
+            if demo:
+                now = time.monotonic()
+                next_sample = max(now, next_sample + frame_interval)
+                runtime.stop.wait(next_sample - now)
+            else:
+                runtime.stop.wait(max(0.01, frame_interval - elapsed))
 
         if runtime.source is not None:
             try:
@@ -548,9 +573,11 @@ class MonitorService:
             self.storage.add_event_action(event_id, action="video_ended", detail="视频播放结束，停止观察；不代表现场风险解除")
             self.storage.close_event(event_id, ended_at=_now_iso(), end_reason="video_ended")
             runtime.recorder.event_id = None
-        runtime.latest.update({"playback_ended": True, "running": False, "alert_active": False, "playback_paused": False,
+        runtime.latest.update({"playback_ended": True, "running": False, "alert_active": False,
+                               "event_id": None, "playback_paused": False,
                                "reason": "视频播放结束，停止检测；不代表风险解除，可重新开始",
-                               "source_meta": {"source": source.kind, **source.status(), "ended": True}})
+                               "source_meta": {**(runtime.latest.get("source_meta") or {}), "source": source.kind,
+                                               **source.status(), "ended": True}})
 
     def _encode(self, frame: Any, observation: Observation, runtime: CameraRuntime) -> bytes:
         import cv2
@@ -775,7 +802,8 @@ class MonitorService:
         monitor_state = "running" if not self._stopped else "stopping" if self._pausing or any(r.is_running() for r in runtimes) else "stopped"
         settings = self.settings
         if self._replay_thresholds:
-            settings.update(notice_seconds=self._replay_thresholds.notice_seconds,
+            settings.update(preview_fps=DEMO_FPS, inference_fps=DEMO_FPS,
+                            notice_seconds=self._replay_thresholds.notice_seconds,
                             warning_seconds=self._replay_thresholds.warning_seconds,
                             emergency_seconds=self._replay_thresholds.emergency_seconds)
         return {"cameras": cameras, "settings": settings, "server_time": _now_iso(),

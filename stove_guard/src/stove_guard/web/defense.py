@@ -117,6 +117,7 @@ def register_defense(router, site, render, camera_card) -> None:
             if str(camera.get("camera_id")) == str(status.get("monitor", {}).get("camera_id")):
                 event = next((e for e in site.storage.list_events(limit=100) if str(e["camera_id"]) == str(camera["camera_id"]) and not e.get("ended_at")), None)
                 cards.append(camera_card(req, camera, event, status["settings"]))
+        sim = next((row for row in rows if str(row["source"]).startswith("synthetic")), None)
         spotlight = restart = stop = seek = start = ""
         if cards:
             restart = quick_start(req, active_id, "重新播放", status["settings"], monitor["compressed"])
@@ -129,31 +130,34 @@ def register_defense(router, site, render, camera_card) -> None:
             title = str(row["name"])
             steps = '<span>轻提示<strong>2 秒</strong></span><span>警示<strong>5 秒</strong></span><span>紧急<strong>8 秒</strong></span>'
             start = quick_start(req, featured_id, f"开始 {duration:g} 秒演示")
-            note = f"已标定灶台区与作业区 · {duration:g} 秒本地素材"
+            note = "已标定灶台区和作业区"
+            description = "识别火焰、锅具和人体。灶台有火、作业区无人时开始计时，持续离人将逐级预警。"
+            kind = f"本地视频 · {duration:g} 秒"
         else:
-            sim = next((row for row in rows if str(row.get("source", "")).startswith("synthetic")), None)
             cover, title = "/static/kitchen-cover.webp", "厨房离人干烧预警演示"
             steps = '<span>轻提示<strong>8 秒</strong></span><span>警示<strong>16 秒</strong></span><span>紧急<strong>24 秒</strong></span>'
             start = quick_start(req, sim["id"], "开始模拟演示",
                                 {"notice_seconds": 8, "warning_seconds": 16, "emergency_seconds": 24}) if sim else '<p class="hint">请由管理员导入视频或在设备管理中登记合成源后开始演示。</p>'
-            note = "合成场景脚本 · 不接入摄像头"
+            note = "脚本驱动，不用于评估模型精度"
+            description = "用合成画面演示人员离开、预警升级和返回后的状态变化。"
+            kind = "模拟场景" if sim else "等待导入视频"
         if not cards:
             spotlight = f'''<section class="defense-stage" data-replay-idle aria-label="答辩演示台">
   <img class="stage-cover" src="{cover}" width="1280" height="720" alt="{H.esc(title)}演示封面">
   <div class="stage-copy">
-    <span class="stage-kicker">离线答辩演示　/　本地素材　/　不联网</span>
+    <span class="stage-kicker">离线答辩演示　 /　{kind}</span>
     <h2>{H.esc(title)}</h2>
-    <p>火焰、人体、锅具连续检测。灶台有火而作业区无人时开始计时，按轻提示、警示、紧急分级预警，并把每次触发写进事件记录。</p>
+    <p>{description}</p>
     <div class="replay-steps" aria-label="演示压缩阈值">{steps}</div>
-    <div class="stage-actions">{start}<a class="btn btn-secondary" href="/images">先试图片检测</a></div>
-    <ol class="stage-flow"><li><b>01</b>抽帧检测</li><li><b>02</b>离人计时</li><li><b>03</b>分级预警</li><li><b>04</b>事件回查</li></ol>
-    <small>{note} · 压缩计时段只作用于本次演示，结束后恢复正式阈值。</small>
+    <div class="stage-actions">{start}<a class="btn btn-secondary" href="/images">图片检测</a></div>
+    <ol class="stage-flow"><li><b>01</b>{"抽帧检测" if featured else "脚本回放"}</li><li><b>02</b>离人计时</li><li><b>03</b>分级预警</li><li><b>04</b>事件回查</li></ol>
+    <small>{note}。仅本次压缩计时，启动时停止其他监测源。</small>
   </div></section>'''
         player = ''.join(cards)
         admin_tools = '''<div class="row replay-buttons"><button type="button" class="btn btn-secondary" data-replay-pause>暂停检测与计时</button>
 <label>播放速度<select data-replay-speed><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label></div>''' if req.is_admin else ""
-        details_open = "" if (cards or start) else "open"
-        body = f'''<section class="hero {"replay-heading" if cards else ""}"><div><h1>离线答辩演示</h1>
+        details_open = "open" if req.param("camera") or not (cards or featured or sim) else ""
+        body = f'''<section class="hero replay-heading"><div><h1>离线答辩演示</h1>
 <p class="muted">视频连续检测 · 离人计时 · 分级预警 · 事件回查</p></div>
 <div class="hero-actions">{H.link("图片检测", "/images", "default")}{H.link("预警记录", "/events", "default")}</div></section>
 {spotlight}
@@ -162,9 +166,10 @@ def register_defense(router, site, render, camera_card) -> None:
 <p data-replay-position></p><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
 <div class="replay-ticks" data-replay-ticks hidden aria-hidden="true"><i data-tick="notice"></i><i data-tick="warning"></i><i data-tick="emergency"></i></div></div></div>
 {admin_tools}{stop}<button type="button" class="btn btn-secondary" data-replay-immersive aria-pressed="false">全屏演示</button></div>
-<div class="replay-steps replay-milestones" aria-label="各级预警首次触发的视频位置" aria-live="polite" hidden>
+<div class="replay-steps replay-milestones" aria-label="各级首次触发的回放位置" aria-live="polite" hidden>
 <span data-stage="notice">轻提示<strong>未触发</strong></span><span data-stage="warning">警示<strong>未触发</strong></span><span data-stage="emergency">紧急<strong>未触发</strong></span></div>
 <p data-replay-control-status role="status" aria-live="polite"></p>
+<div class="replay-strip" data-focus-strip hidden><strong data-focus-level></strong><span data-focus-signals></span><span data-focus-time></span></div>
 <section class="grid grid-cameras monitor-workspace" data-replay-view>{player}</section>
 <section class="card stack replay-report">
 <div data-replay-ended hidden><h2>本段检测结束</h2><p>视频结束只表示停止观察，不能据此判断风险解除。</p>

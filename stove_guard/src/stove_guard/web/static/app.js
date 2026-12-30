@@ -58,7 +58,7 @@
     if (old && old.textContent === label && old.classList.contains("pill-" + tone)) return;
     var fresh = node("span", "pill pill-" + tone); fresh.append(icon(tone), node("span", "", label));
     host.replaceChildren(fresh);
-    if (old && motionOK()) {
+    if (old && motionOK() && host.getClientRects().length) {
       old.classList.add("pill-echo"); old.setAttribute("aria-hidden", "true"); fresh.appendChild(old);
       old.addEventListener("animationend", function () { old.remove(); }, { once:true });
     }
@@ -547,7 +547,7 @@
       // the audience is discussing, not with an empty stage.
       if (frame.hasFrame) {
         frame.shell.dataset.frameState = "ended"; frame.healthy = false;
-        text(frame.shell.querySelector("[data-live-label]"),"回放已结束 · 保留最后一帧");
+        text(frame.shell.querySelector("[data-live-label]"),"回放已结束 · 保留最后检测帧");
         text(frame.shell.querySelector("[data-frame-message]"),"视频播放结束 · 停止检测，不代表风险解除");
       } else frameUnavailable(frame,"off","视频播放结束 · 停止检测，不代表风险解除");
       return;
@@ -557,7 +557,13 @@
       frame.shell.dataset.frameState = "ready";
       text(frame.shell.querySelector("[data-live-label]"),"回放已暂停 · 检测与计时暂停"); return;
     }
-    if (!frame.hasFrame) return;
+    if (!frame.hasFrame) {
+      if (frame.camera && !frame.camera.preview_ts && frame.camera.state !== "fault") {
+        frame.shell.dataset.frameState="loading";
+        text(frame.shell.querySelector("[data-frame-message]"),"正在准备首帧");
+      }
+      return;
+    }
     if (frame.stamp && Date.now() - frame.stamp > 6000) { frameUnavailable(frame,"stale","画面已过期，请核对视频源"); return; }
     if (frame.stateAt && Date.now() - frame.stateAt > 6000) { frameUnavailable(frame,"stale","状态尚未同步，画面仅供参考"); return; }
     if (frame.camera && frame.camera.state === "fault") {
@@ -574,7 +580,7 @@
     frame.timer = setTimeout(async function () {
       frame.timer = 0; var started = Date.now();
       await loadFrame(frame); age(frame);
-      scheduleFrame(frame,Math.max(50,frame.interval - (Date.now() - started)));
+      scheduleFrame(frame,Math.max(8,frame.interval - (Date.now() - started)));
     },delay);
   }
   function frameTimestamp(frame,response) {
@@ -582,14 +588,20 @@
     if (value !== null && Number.isFinite(ageSeconds) && ageSeconds >= 0) frame.stamp = Date.now() - ageSeconds * 1000;
     else if (frame.camera && frame.camera.preview_ts) frame.stamp = Number(frame.camera.preview_ts) * 1000 + frame.clockOffset;
   }
-  async function loadFrame(frame) {
-    if (frame.busy || document.hidden || disposed || !frame.running || !frame.camera) return;
+  // Capture a still once on pause/EOF, also after reload or returning from
+  // another tab. The last frame painted by the browser can lag the server.
+  async function loadFrame(frame,stillStamp) {
+    var allowed = function () {
+      return stillStamp ? frame.camera?.preview_ts === stillStamp &&
+        (frame.camera.playback_ended || frame.camera.playback_paused) : frame.running;
+    };
+    if (frame.busy || document.hidden || disposed || !allowed() || !frame.camera) return;
     frame.busy = true; var generation = frame.generation, url = null, image = null, committed = false;
     try {
       var headers = { Accept:"image/jpeg" }; if (frame.etag && frame.hasFrame) headers["If-None-Match"] = frame.etag;
       var response = await request("/api/frame/" + encodeURIComponent(frame.camera.camera_id),{ headers:headers });
-      if (generation !== frame.generation || document.hidden || disposed || !frame.running) return;
-      if (response.status === 304) { frameTimestamp(frame,response); paintFrameStatus(frame); return; }
+      if (generation !== frame.generation || document.hidden || disposed || !allowed()) return;
+      if (response.status === 304) { frame.stillStamp=stillStamp; frameTimestamp(frame,response); paintFrameStatus(frame); return; }
       if (!response.ok || !(response.headers.get("Content-Type") || "").includes("image/")) throw Error("画面暂不可用");
       url = URL.createObjectURL(await response.blob());
       var next = 1 - frame.index, previous = frame.urls[next]; image = frame.images[next];
@@ -599,10 +611,10 @@
       // Live frames intentionally have no opacity tween or dark midpoint.
       await new Promise(function (resolve) {
         requestAnimationFrame(function () {
-          if (generation === frame.generation && !document.hidden && !disposed && frame.running) {
+          if (generation === frame.generation && !document.hidden && !disposed && allowed()) {
             frame.images[frame.index].classList.remove("is-current"); image.classList.add("is-current"); frame.index = next;
             if (previous) URL.revokeObjectURL(previous); frame.urls[next] = url; committed = true;
-            frame.etag = response.headers.get("ETag"); frame.hasFrame = true; frameTimestamp(frame,response); paintFrameStatus(frame);
+            frame.stillStamp=stillStamp; frame.etag = response.headers.get("ETag"); frame.hasFrame = true; frameTimestamp(frame,response); paintFrameStatus(frame);
             updateZoneOverlay(frame);
           }
           resolve();
@@ -612,17 +624,27 @@
     finally {
       if (url && !committed) { URL.revokeObjectURL(url); if (image && image.getAttribute("src") === url) image.removeAttribute("src"); }
       frame.busy = false;
+      // EOF or pause may have arrived while this live request was in flight.
+      if (generation === frame.generation) {
+        if (stillStamp) age(frame);
+        else syncStill(frame);
+      }
     }
   }
   function age(frame) {
-    if (frame.camera && frame.camera.playback_paused && frame.hasFrame) return;
     var label = frame.shell.querySelector("[data-frame-age]");
-    if (frame.camera && frame.camera.playback_ended && frame.hasFrame) { text(label,"回放已结束 · 最后一帧"); return; }
+    if (frame.camera && frame.camera.playback_paused && frame.hasFrame) { text(label,"暂停定格"); return; }
+    if (frame.camera && frame.camera.playback_ended && frame.hasFrame) { text(label,"末帧定格"); return; }
     if (!frame.running) { text(label,"尚无画面"); return; }
     if (!frame.stamp) { text(label,"等待首帧"); return; }
     var elapsed = Math.max(0,Math.floor((Date.now() - frame.stamp) / 1000));
     text(label,elapsed < 1 ? "刚刚更新" : elapsed + " 秒前",true);
     if (elapsed > 6) frameUnavailable(frame,"stale","画面已过期，请核对视频源");
+  }
+  function syncStill(frame) {
+    var camera=frame.camera;
+    if (!camera || !(camera.playback_ended || camera.playback_paused) || !camera.preview_ts) return;
+    if (!frame.hasFrame || frame.stillStamp!==camera.preview_ts) return loadFrame(frame,camera.preview_ts);
   }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
@@ -634,7 +656,8 @@
     } else if (!camera.running) {
       clearTimeout(frame.timer); frame.timer = 0;
     }
-    frame.camera = camera; frame.running = !!camera.running; frame.stateAt = Date.now(); frame.clockOffset = Date.now() - serverTime;
+    var ended=!!camera.playback_ended, replay=body.dataset.page==="defense";
+    frame.camera = camera; frame.running = !!camera.running && !ended; frame.stateAt = Date.now(); frame.clockOffset = Date.now() - serverTime;
     var videoMeta = camera.source_meta || {}, progress = frame.card.querySelector("[data-video-progress]");
     if (progress) {
       progress.hidden = videoMeta.source !== "file";
@@ -642,9 +665,9 @@
     }
     // A 5 fps camera still polls at 200 ms, but the demo replay may be encoded
     // at 15 fps and would otherwise be clamped into a slideshow.
-    frame.interval = Math.max(60,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
+    frame.interval = Math.max(replay ? 60 : 200,1000 / Math.max(.2,Number((latestData || {}).preview_fps) || 5));
     var card = frame.card, state = camera.state || "init";
-    if (!camera.running && state !== "fault") state = "init";
+    if (!camera.running && state !== "fault" && !ended) state = "init";
     var level = state === "init" ? "none" : camera.level || "none";
     var oldColor = getComputedStyle(card).getPropertyValue("--state-color"), changed = card.dataset.state && (card.dataset.state !== state || card.dataset.level !== level);
     Array.from(card.classList).filter(function (name) { return name.startsWith("state-"); }).forEach(function (name) { card.classList.remove(name); });
@@ -653,7 +676,7 @@
       var edge = node("span","state-edge"); edge.style.borderColor = oldColor; edge.setAttribute("aria-hidden","true"); card.appendChild(edge);
       edge.addEventListener("animationend",function () { edge.remove(); },{ once:true });
     }
-    var id = camera.event_id ? String(camera.event_id) : "";
+    var id = !ended && camera.event_id ? String(camera.event_id) : "";
     if (id !== card.dataset.event) { card.dataset.event = id; card.dataset.acked = "false"; var old = card.querySelector(".ack-form"); if (old) old.remove(); }
     var activeEvent = ((latestData || {}).active_events || []).find(function (e) { return String(e.id) === id; });
     var isAcked = !!(activeEvent && activeEvent.acked_at);
@@ -687,13 +710,15 @@
     pill(card.querySelector("[data-level-pill]"),level === "none" ? "无预警" : LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
     var limits = latestData.replay_thresholds || {};
     if (limits.emergency_seconds) card.dataset.threshold = limits.emergency_seconds;
-    var elapsed = camera.running ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
-    text(card.querySelector("[data-elapsed]"),camera.running ? seconds(elapsed) : "—");
+    var elapsed = camera.running || ended ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
+    text(card.querySelector("[data-elapsed]"),camera.running || ended ? (replay ? elapsed.toFixed(1)+" 秒" : seconds(elapsed)) : "—");
+    var heading=card.querySelector(".camera-inspector h3");
+    if (replay) text(heading,ended ? "末帧判定 · 已停止检测" : "持续状态与处置");
     var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
     progress.firstElementChild.style.transform = "scaleX(" + ratio + ")";
     card.querySelector(".ring-value").style.strokeDashoffset = String(100 - ratio * 100); text(card.querySelector("[data-ring-percent]"),Math.round(ratio * 100) + "%");
     card.querySelector(".threshold-ring").setAttribute("aria-label","距紧急阈值 " + seconds(threshold) + "，已离人 " + seconds(elapsed));
-    var healthy = camera.running && state !== "fault" && state !== "init";
+    var healthy = (camera.running || ended) && state !== "fault" && state !== "init";
     if (card.dataset.simulated === "true") {
       card.dataset.heating = String(!!(healthy && camera.simulated && camera.flame && camera.pot && !camera.playback_paused));
     }
@@ -710,7 +735,7 @@
     else cookwareText = "锅具模型未配置";
     text(card.querySelector("[data-pot]"),cookwareText);
     var mode = (camera.detector || {}).mode || camera.mode || "none";
-    text(card.querySelector("[data-mode]"),card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:"YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
+    text(card.querySelector("[data-mode]"),ended ? "回放已结束，以下为本次检测说明" : card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:replay ? "YOLO 检测 · "+(detectorStatus.device==="0" ? "GPU" : detectorStatus.device || "本机") : "YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var meta = camera.source_meta || {};
     text(card.querySelector("[data-demo-note]"),meta.note || "按演示脚本运行");
@@ -718,7 +743,8 @@
     updateZoneOverlay(frame);
     var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
     paintFrameStatus(frame); age(frame);
-    if (!frame.timer && !frame.busy) scheduleFrame(frame,0);
+    if (ended || camera.playback_paused) syncStill(frame);
+    else if (!frame.timer && !frame.busy && (!replay || camera.preview_ts)) scheduleFrame(frame,0);
   }
   function setCameraExpanded(card,expanded) {
     if (expanded) document.querySelectorAll(".camera-card.is-expanded").forEach(function (other) {

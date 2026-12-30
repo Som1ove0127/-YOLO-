@@ -717,7 +717,7 @@ def build_router(site: Site) -> Router:
         elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
         threshold = max(1.0, float(settings.get("emergency_seconds") or 240))
         ratio = min(1.0, elapsed / threshold) if running else 0.0
-        initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running else ""
+        initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running and camera.get("preview_ts") else ""
         preview_text = "正在接收首帧" if running else "设备未启动 · 暂无监控画面"
         scene_preview = ""
         if overview and is_simulated:
@@ -1594,7 +1594,6 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------------------- API
     def api_state(req: Request) -> Response:
         status = site.service.status()
-        replay_limits = getattr(site.service, "_replay_thresholds", None)
         cameras = list(status["cameras"])
         known = {str(item.get("camera_id")) for item in cameras}
         for row in site.storage.list_cameras():
@@ -1626,7 +1625,7 @@ def build_router(site: Site) -> Router:
             {
                 "cameras": cameras,
                 # 演示回放用的是本次压缩阈值，进度条刻度要跟它一致，不能拿正式设置。
-                "replay_thresholds": {key: (getattr(replay_limits, key) if replay_limits else status["settings"][key]) for key in ("notice_seconds", "warning_seconds", "emergency_seconds")},
+                "replay_thresholds": {key: status["settings"][key] for key in ("notice_seconds", "warning_seconds", "emergency_seconds")},
                 "active_events": active,
                 "recent_events": [
                     {
@@ -1641,7 +1640,7 @@ def build_router(site: Site) -> Router:
                 ],
                 "server_time": status["server_time"],
                 "sound_volume": site.service.settings.get("sound_volume", 60),
-                "preview_fps": site.service.settings.get("preview_fps", 5),
+                "preview_fps": status["settings"].get("preview_fps", 5),
                 "monitor": status.get("monitor", {"state": "stopped", "enabled": False}),
             }
         )

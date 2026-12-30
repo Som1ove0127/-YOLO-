@@ -283,3 +283,35 @@ test('idle kitchen preview pauses offscreen, on reduced motion and during monito
   assert.equal(video.paused,true);
   assert.equal(button.hidden,true);
 });
+
+
+test('EOF restores the cached last frame after reload and then stops requesting frames', async () => {
+  const h = harness();
+  h.frame.running = false;
+  h.frame.hasFrame = false;
+  h.frame.camera.playback_ended = true;
+  await h.context.syncStill(h.frame);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.frame.shell.dataset.frameState, 'ended');
+  assert.equal(h.frame.hasFrame, true);
+  assert.equal(h.frame.shell.querySelector('[data-frame-age]').textContent, '末帧定格');
+  h.context.syncStill(h.frame);
+  h.context.scheduleFrame(h.frame, 0);
+  assert.equal(h.requests.length, 1);
+  assert.equal(h.timers.size, 0);
+});
+
+test('EOF during an in-flight preview fetch still requests the final frame exactly once', async () => {
+  const h = harness();
+  const pending = h.context.loadFrame(h.frame);
+  h.frame.running = false;
+  h.frame.camera.playback_ended = true;
+  h.frame.camera.preview_ts = 101;
+  h.context.syncStill(h.frame);
+  await pending;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.frame.stillStamp, 101);
+  assert.equal(h.frame.shell.dataset.frameState, 'ended');
+  assert.equal(h.requests.length, 2);
+  assert.equal(h.timers.size, 0);
+});

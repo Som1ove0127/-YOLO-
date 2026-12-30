@@ -217,6 +217,8 @@ def test_defense_replay_isolates_sources_and_never_saves_compressed_thresholds(s
     service.start_replay(1, compressed=True, user="admin")
     assert opened == ["1"]
     assert service.status()["settings"]["notice_seconds"] == 8
+    assert service.status()["settings"]["preview_fps"] == 15
+    assert service.status()["settings"]["inference_fps"] == 15
     assert service.settings == original
     service.update_settings({"sound_volume": 30})
     assert service._runtimes["1"].machine.thresholds.notice_seconds == 8
@@ -273,7 +275,8 @@ def test_video_controls_auth_and_custom_threshold_validation(site):
         assert "err=" in response.headers["location"]
 
 
-def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations(site, monkeypatch):
+@pytest.mark.parametrize("kind", ["file", "synthetic"])
+def test_replay_timer_uses_media_time_and_summary_counts_valid_observations(site, monkeypatch, kind):
     import time
     from types import SimpleNamespace
     import numpy as np
@@ -281,7 +284,6 @@ def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations
     from stove_guard.temporal import Observation
 
     class Clip(FrameSource):
-        kind = "file"
         speed = 2
         paused = False
         ended = False
@@ -293,7 +295,14 @@ def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations
                 return None
             position = self.index * 2
             self.index += 1
-            return FramePacket(np.zeros((20,20,3),dtype=np.uint8),time.time(),self.index,meta={"position_seconds":position,"source":"file"})
+            meta = {"source":kind}
+            if kind == "file":
+                meta["position_seconds"] = position
+            else:
+                meta.update(virtual_t=position, timeline_end=6)
+            return FramePacket(np.zeros((20,20,3),dtype=np.uint8),1000+position,self.index,meta=meta)
+
+    Clip.kind = kind
 
     service = site["service"]
     monkeypatch.setattr(service,"_start_runtime",lambda runtime: None)
@@ -309,6 +318,9 @@ def test_file_replay_timer_uses_media_time_and_summary_counts_valid_observations
     assert summary["processed_frames"] == summary["valid_frames"] == 4
     assert summary["flame_frames"] == summary["pot_frames"] == 4
     assert summary["milestones"] == {"notice": 2, "warning": 4, "emergency": 6}
+    if kind == "synthetic":
+        assert runtime.latest["source_meta"]["timeline_end"] == 6
+    assert runtime.latest["event_id"] is None
     assert len(summary["event_ids"]) == 1
     assert summary["person_frames"] == 0
     assert summary["max_away_seconds"] == 6, "四次快速处理不能按处理耗时计时"
@@ -1013,6 +1025,8 @@ def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):
             "zone_work": json.dumps(WORK_ZONE), "featured": "yes", "feature_edit": "yes"}
     assert client.post(f"/defense/videos/{cid}/save", form=form).status == 303
     page = client.get("/defense").text
+    assert 'class="defense-stage"' in page and 'class="stage-flow"' in page
+    assert 'class="replay-options" open' in client.get(f"/defense?camera={cid}").text
     assert "开始 25 秒演示" in page and f'/defense/videos/{cid}/cover' in page
     assert 'name="emergency" value="8"' in page
     row = storage.get_camera(cid)
