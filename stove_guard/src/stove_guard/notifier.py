@@ -12,6 +12,10 @@ from datetime import datetime, timezone
 import json
 import os
 import base64
+import io
+import tempfile
+import wave
+from pathlib import Path
 import subprocess
 import queue
 import smtplib
@@ -83,10 +87,8 @@ class AlertPayload:
 
 def play_local_sound(level: str, volume: int = 60) -> None:
     """Play PCM audio with real software amplitude control on Windows."""
-    import io
     import math
     import struct
-    import wave
 
     volume = max(0, min(100, volume))
     if volume == 0:
@@ -123,42 +125,85 @@ def suppression_reason(event: Mapping[str, Any] | None, now: float) -> str:
     return ""
 
 
-def speak_local_warning(volume: int) -> tuple[bool, str]:
-    """Windows offline SAPI speech. Fixed script, JSON stdin, bounded runtime."""
+def voice_text(level: str, elapsed: float, source: str = "live") -> tuple[str, str]:
+    """Speak observations and risk, never assert that a pan has boiled dry."""
+    prefix = {"demo": "仿真场景。", "video": "录像分析。", "test": "语音测试。"}.get(source, "")
+    seconds = max(0, int(elapsed))
+    duration = f"{seconds}秒" if seconds % 60 or seconds < 60 else f"{seconds // 60}分钟"
+    lead = {"notice": "用火提醒", "warning": "用火警示", "emergency": "紧急提醒"}[level]
+    action = {
+        "notice": "灶台仍有火，请留意用火情况。",
+        "warning": "明火仍在，请尽快返回厨房查看。",
+        "emergency": "仍有明火，存在干烧风险，请立即核查。",
+    }[level]
+    if source in {"video", "demo"}:
+        action = "画面中仍有明火，请核对记录。"
+    return f"{prefix}{lead}，灶台已无人值守{duration}。", action
+
+
+def synthesize_warning(volume: int, phrases: tuple[str, str]) -> bytes:
+    """Offline SAPI to in-memory PCM. User data never enters executable text."""
     if os.name != "nt":
-        return False, "离线语音需要 Windows System.Speech"
-    if volume <= 0:
-        return False, "音量为 0，语音已静音"
+        raise RuntimeError("离线语音需要 Windows 中文语音包")
     script = r'''
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$stream = New-Object System.IO.MemoryStream
 try {
-    Add-Type -AssemblyName System.Speech
-    $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
     $voice = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -like 'zh-*' } | Select-Object -First 1
     if (-not $voice) { throw 'NO_OFFLINE_CHINESE_VOICE' }
+    $argsIn = [Console]::In.ReadToEnd() | ConvertFrom-Json
     $s.SelectVoice($voice.VoiceInfo.Name)
-    $v = [int][Console]::In.ReadToEnd()
-    $text = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('5qGj5Y+w5qOA5rWL5Yiw54Gr54Sw5LiU5peg5Lq65YC85a6I77yM6K+35Y+K5pe25Zue5Yiw5Y6o5oi/5qOA5p+l44CC'))
-    $s.Volume = [Math]::Max(1, [int]($v * 0.5))
-    $s.Speak($text)
-    $s.Volume = $v
-    $s.Speak($text)
-    $s.Dispose()
-    exit 0
-} catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+    $s.Rate = 2
+    $s.SetOutputToWaveStream($stream)
+    $s.Volume = [Math]::Max(1, [int]($argsIn.volume * 0.7))
+    $s.Speak($argsIn.lead)
+    $s.Volume = [int]$argsIn.volume
+    $s.Speak($argsIn.action)
+    $s.SetOutputToNull()
+    [Console]::Out.Write([Convert]::ToBase64String($stream.ToArray()))
+} finally { $s.Dispose(); $stream.Dispose() }
 '''
-    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+         base64.b64encode(script.encode("utf-16-le")).decode("ascii")],
+        input=json.dumps({"volume": max(1, min(100, volume)), "lead": phrases[0], "action": phrases[1]}),
+        text=True, encoding="ascii", errors="replace", capture_output=True, timeout=12,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode:
+        raise RuntimeError("中文语音合成失败，请检查 Windows 中文语音包")
+    data = base64.b64decode(result.stdout.strip(), validate=True)
+    if not data.startswith(b"RIFF") or len(data) <= 44:
+        raise RuntimeError("语音未生成有效音频")
+    return data
+
+
+def speak_local_warning(volume: int, phrases: tuple[str, str], allowed: Callable[[], bool]) -> tuple[bool, str]:
     try:
-        result = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-            input=str(max(0, min(100, volume))), text=True, capture_output=True,
-            timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if result.returncode:
-            return False, "离线中文语音失败，请检查本机中文语音包和音频输出"
-        return True, "离线中文喊话已执行，音量由设定值的 50% 渐升至设定值"
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"离线语音执行失败：{type(exc).__name__}"
+        data = synthesize_warning(volume, phrases)
+        if not allowed():
+            return False, "预警状态已更新"
+        import winsound
+        with wave.open(io.BytesIO(data)) as wav:
+            duration = wav.getnframes() / wav.getframerate()
+        # Windows async playback needs a file. Cancel stale speech on ack, stop or escalation.
+        with tempfile.TemporaryDirectory(prefix="sg-voice-") as temp:
+            filename = Path(temp) / "speech.wav"
+            filename.write_bytes(data)
+            winsound.PlaySound(str(filename), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            deadline = time.monotonic() + duration + .15
+            try:
+                while time.monotonic() < deadline:
+                    if not allowed():
+                        return False, "预警状态已更新"
+                    time.sleep(.15)
+            finally:
+                winsound.PlaySound(None, 0)
+        return True, "已播报"
+    except (OSError, ImportError, ValueError, RuntimeError, wave.Error, EOFError, subprocess.TimeoutExpired) as exc:
+        return False, str(exc) if isinstance(exc, RuntimeError) else "本机语音不可用"
 
 
 def post_json(url: str, payload: Mapping[str, Any], timeout: float = 5.0) -> tuple[bool, str]:
@@ -194,12 +239,16 @@ class Notifier:
         self.storage = storage
         self.clock = clock
         self.sound_enabled = sound
+        self._speaker = threading.Lock()
+        self._closing = threading.Event()
         self._senders = dict(senders or {})
         self._senders.setdefault("webhook", self._send_webhook)
         self._senders.setdefault("email", self._send_email)
         self._senders.setdefault("web", self._send_page)
         self._senders.setdefault("local", self._send_local)
         self._queue: queue.Queue[tuple[AlertPayload, list[dict[str, Any]]] | None] = queue.Queue(maxsize=256)
+        # Speech and network deliveries must not wait for one another.
+        self._local_queue: queue.Queue[tuple[AlertPayload, list[dict[str, Any]]] | None] = queue.Queue(maxsize=256)
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
         self._smtp_factory = smtp_factory
@@ -211,12 +260,15 @@ class Notifier:
         with self._lock:
             if self._worker is not None and self._worker.is_alive():
                 return
-            self._worker = threading.Thread(target=self._run, name="notifier", daemon=True)
+            self._worker = threading.Thread(target=self._run, args=(self._queue,), name="notifier", daemon=True)
+            self._voice_worker = threading.Thread(target=self._run, args=(self._local_queue,),
+                                                  name="speech", daemon=True)
             self._worker.start()
+            self._voice_worker.start()
 
-    def _run(self) -> None:
+    def _run(self, deliveries) -> None:
         while True:
-            item = self._queue.get()
+            item = deliveries.get()
             try:
                 if item is None:
                     return
@@ -224,22 +276,24 @@ class Notifier:
                 for target in targets:
                     self._deliver(payload, target)
             finally:
-                self._queue.task_done()
+                deliveries.task_done()
 
     def flush(self, timeout: float = 10.0) -> bool:
         """Wait until queued deliveries are processed (used by tests and shutdown)."""
         deadline = time.time() + timeout
         while time.time() < deadline:
-            if self._queue.unfinished_tasks == 0:
+            if self._queue.unfinished_tasks == self._local_queue.unfinished_tasks == 0:
                 return True
             time.sleep(0.01)
-        return self._queue.unfinished_tasks == 0
+        return self._queue.unfinished_tasks == self._local_queue.unfinished_tasks == 0
 
     def close(self) -> None:
-        try:
-            self._queue.put_nowait(None)
-        except queue.Full:
-            pass
+        self._closing.set()
+        for deliveries in (self._queue, self._local_queue):
+            try:
+                deliveries.put_nowait(None)
+            except queue.Full:
+                threading.Thread(target=deliveries.put, args=(None,), daemon=True).start()
 
     # ---------------------------------------------------------------- dispatch
     def select_targets(self, payload: AlertPayload) -> list[dict[str, Any]]:
@@ -260,7 +314,12 @@ class Notifier:
                 pass
         targets = self.select_targets(payload)
         fresh = []
+        local_selected = False
         for target in targets:
+            if target.get("channel") == "local":
+                if local_selected:
+                    continue
+                local_selected = True
             if payload.event_id < 0:
                 # Manual tests have unique IDs and never repeat as an episode.
                 fresh.append(target)
@@ -271,26 +330,32 @@ class Notifier:
                     continue
                 self._sent_keys.add(key)
             fresh.append(target)
-        if not fresh:
-            return 0
-        try:
-            self._queue.put_nowait((payload, fresh))
-        except queue.Full:
-            for target in fresh:
-                self.storage.record_delivery(
-                    event_id=payload.event_id,
-                    target_id=int(target["id"]),
-                    channel=str(target.get("channel", "")),
-                    level=payload.level,
-                    status="failed",
-                    error="通知队列已满",
-                )
-            return 0
-        return len(fresh)
+        queued = 0
+        for local, deliveries in ((True, self._local_queue), (False, self._queue)):
+            batch = [t for t in fresh if (t.get("channel") == "local") == local]
+            if not batch:
+                continue
+            try:
+                deliveries.put_nowait((payload, batch))
+                queued += len(batch)
+            except queue.Full:
+                for target in batch:
+                    self.storage.record_delivery(
+                        event_id=payload.event_id, target_id=int(target["id"]),
+                        channel=str(target.get("channel", "")), level=payload.level,
+                        status="failed", error="通知队列已满",
+                    )
+        return queued
 
     def _deliver(self, payload: AlertPayload, target: dict[str, Any]) -> None:
         channel = str(target.get("channel") or "")
         reason = suppression_reason(self.storage.get_event(payload.event_id), self.clock())
+        if not reason and channel == "local" and payload.event_id >= 0:
+            event = self.storage.get_event(payload.event_id) or {}
+            if event.get("source_kind") in {"video", "demo"} and not self.storage.get_setting("replay_voice", False):
+                reason = "录像与仿真语音未开启"
+            elif not self.sound_enabled or not int(self.storage.get_setting("sound_volume", 60)):
+                reason = "本机已静音"
         if not reason:
             current = self.storage.query_one(
                 "SELECT enabled, channel, contact, min_level FROM notification_targets WHERE id=?",
@@ -324,8 +389,8 @@ class Notifier:
             target_id=int(target["id"]),
             channel=channel,
             level=payload.level,
-            status="sent" if ok else "failed",
-            error="" if ok else detail,
+            status="sent" if ok else "skipped" if channel == "local" and "状态已更新" in detail else "failed",
+            error=detail if not ok or (channel == "local" and detail.startswith("已改用蜂鸣")) else "",
         )
 
     # ----------------------------------------------------------------- senders
@@ -376,13 +441,42 @@ class Notifier:
         """The page picks alerts up by polling; nothing to push from the server."""
         return True, "页面轮询可见"
 
+    def preview_voice(self, level: str, seconds: float) -> tuple[bool, str]:
+        """Audition only the local output. Do not dispatch or log a fake incident."""
+        volume = int(self.storage.get_setting("sound_volume", 60))
+        if not self.sound_enabled or volume <= 0:
+            return False, "本机已静音，请检查已保存的音量和启动参数"
+        if not self._speaker.acquire(blocking=False):
+            return False, "正在播报，请稍后试听"
+        try:
+            return speak_local_warning(volume, voice_text(level, seconds, "test"),
+                                       lambda: not self._closing.is_set() and int(self.storage.get_setting("sound_volume", 60)) > 0)
+        finally:
+            self._speaker.release()
+
     def _send_local(self, target: dict[str, Any], payload: AlertPayload) -> tuple[bool, str]:
         if not self.sound_enabled:
             return False, "本地声音已关闭"
         volume = int(self.storage.get_setting("sound_volume", 60))
         if volume <= 0:
             return False, "音量为 0，本机声音已静音"
-        play_local_sound(payload.level, volume)
-        if payload.elapsed_seconds >= 60:
-            return speak_local_warning(volume)
-        return True, f"本机提示音已播放（音量 {volume}）"
+        event = self.storage.get_event(payload.event_id)
+        source = "test" if payload.event_id < 0 else (event or {}).get("source_kind", "unknown")
+
+        def allowed():
+            latest = self.storage.get_event(payload.event_id)
+            return (self.sound_enabled and not self._closing.is_set()
+                    and int(self.storage.get_setting("sound_volume", 60)) > 0
+                    and (source not in {"video", "demo"} or self.storage.get_setting("replay_voice", False))
+                    and not suppression_reason(latest, self.clock())
+                    and (not latest or LEVEL_RANK.get(latest.get("current_level"), 0) <= LEVEL_RANK[payload.level]))
+
+        with self._speaker:
+            if not allowed():
+                return False, "当前来源已静音或预警状态已更新"
+            phrases = voice_text(payload.level, payload.elapsed_seconds, source)
+            ok, reason = speak_local_warning(volume, phrases, allowed)
+            if ok or not allowed():
+                return ok, reason
+            play_local_sound(payload.level, volume)
+            return True, f"已改用蜂鸣，{reason}"

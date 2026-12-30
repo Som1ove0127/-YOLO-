@@ -564,14 +564,14 @@ def test_snapshot_and_live_frame_endpoints(site, tmp_path):
 def test_monitor_workspace_separates_zones_and_scripted_sources(site, monkeypatch):
     client = site["client"]
     client.login("admin", "Admin12345")
-    site["storage"].add_camera(name="合成流程", source="synthetic", kitchen="演示")
+    site["storage"].add_camera(name="合成流程", source="synthetic", kitchen="仿真")
     page = client.get("/")
     assert page.status == 200
     assert 'data-show-zones' in page.text and 'data-expand-camera' in page.text
     assert 'data-zone-overlay' in page.text and '不是检测结果' in page.text
     assert 'Blender 三维场景 · 脚本驱动' in page.text
     assert '不运行 YOLO，不用于报告模型精度' in page.text
-    assert 'SIM 框来自演示脚本' in page.text
+    assert 'SIM 框来自仿真脚本' in page.text
 
 
 def test_camera_and_image_share_default_flame_model_discovery(site, monkeypatch):
@@ -1024,14 +1024,14 @@ def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):
     clip = make_video(tmp_path / "test.avi", frames=250)
     headers = {"Content-Type": "application/octet-stream", "X-Csrf": client.csrf, "X-Video-Name": "test.avi"}
     cid = client.post("/api/videos/import", raw=clip, headers=headers).json()["camera_id"]
-    assert "开始 25 秒演示" not in client.get("/defense").text
-    form = {"csrf": client.csrf, "name": "演示短片", "zone_stove": json.dumps(STOVE_ZONE),
+    assert "开始分析（25 秒）" not in client.get("/defense").text
+    form = {"csrf": client.csrf, "name": "仿真短片", "zone_stove": json.dumps(STOVE_ZONE),
             "zone_work": json.dumps(WORK_ZONE), "featured": "yes", "feature_edit": "yes"}
     assert client.post(f"/defense/videos/{cid}/save", form=form).status == 303
     page = client.get("/defense").text
     assert 'class="defense-stage"' in page and 'class="stage-flow"' in page
     assert 'class="replay-options" open' in client.get(f"/defense?camera={cid}").text
-    assert "开始 25 秒演示" in page and f'/defense/videos/{cid}/cover' in page
+    assert "开始分析（25 秒）" in page and f'/defense/videos/{cid}/cover' in page
     assert 'name="emergency" value="8"' in page
     row = storage.get_camera(cid)
     assert not row["enabled"]
@@ -1041,11 +1041,11 @@ def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):
     assert service._runtimes[str(cid)].detector.config.cookware_imgsz == 960
     assert service._detector_config({}).cookware_imgsz is None
     page = client.get("/defense").text
-    assert "重新播放" in page and "开始 25 秒演示" not in page
+    assert "重新播放" in page and "开始分析（25 秒）" not in page
     assert f'name="csrf" value="{client.csrf}"' in page.split('data-seek-form>')[1]
     service.pause()
     video_path(row).unlink()
-    assert "开始 25 秒演示" not in client.get("/defense").text
+    assert "开始分析（25 秒）" not in client.get("/defense").text
 
 def test_library_is_not_a_live_camera_in_standby(site):
     client, db = site["client"], site["storage"]
@@ -1078,3 +1078,21 @@ def test_trial_bars_use_evidence_and_show_the_denominators():
     assert page.count("<meter ") == 15
     assert page.count('max="5"') == page.count('max="14"') == page.count('max="15"') == 5
     assert "越少越好" in page and "仅用于开发对比" in page
+
+
+def test_product_labels_and_local_voice_preview(site, monkeypatch):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    for path in ("/", "/defense", "/help", "/monitor", "/settings"):
+        page = client.get(path).text
+        assert "视频分析" in page and "答辩" not in page and "演示" not in page
+    url = "/settings/voice-preview"
+    assert client.post(url, form={"level": "notice"}).status == 403
+    calls = []
+    monkeypatch.setattr(site["service"].notifier, "preview_voice",
+                        lambda level, seconds: (calls.append((level, seconds)) is None, "成功"))
+    assert client.post(url, form={"level": "emergency", "csrf": client.csrf}).status == 303
+    assert calls == [("emergency", site["service"].settings["emergency_seconds"])]
+    assert not site["storage"].list_events() and not site["storage"].deliveries()
+    client.login("viewer", "Viewer12345")
+    assert client.post(url, form={"level": "notice", "csrf": client.csrf}).status == 403

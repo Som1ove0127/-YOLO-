@@ -49,7 +49,7 @@ def register_video(storage, temporary: Path, name: str, metadata: dict) -> int:
         camera_id = existing["id"]
     else:
         camera_id = storage.add_camera(name=f"视频 · {Path(name).stem[:50]} · {digest[:8]}", source=source,
-            kitchen="答辩回放", location="本地素材，需按拍摄视角标定", width=metadata["width"], height=metadata["height"])
+            kitchen="本地录像", location="本地素材，需按拍摄视角标定", width=metadata["width"], height=metadata["height"])
         # Imported media is never activated by the normal monitoring switch.
         storage.update_camera(camera_id, enabled=False)
     return camera_id
@@ -74,7 +74,7 @@ def featured_video(rows, featured_id):
 
 def quick_start(req, cid, label, settings=None, compressed=True):
     if not req.is_admin:
-        return '<p class="hint">请由管理员启动演示。</p>'
+        return '<p class="hint">请由管理员启动分析。</p>'
     limits = settings or {"notice_seconds": 2, "warning_seconds": 5, "emergency_seconds": 8}
     fields = {"csrf": req.csrf_token, "camera": cid, "profile": "demo" if compressed else "configured"}
     fields.update({key: limits[key + "_seconds"] for key in ("notice", "warning", "emergency")})
@@ -95,16 +95,16 @@ def register_defense(router, site, render, camera_card) -> None:
         fallback = featured_id if featured else (rows[0]["id"] if rows else "")
         selected = req.param("camera", default=str(active_id or fallback))
         options = [(str(row["id"]), ("模拟流程 · " if str(row["source"]).startswith("synthetic") else "本地视频 · ") + str(row["name"])) for row in rows]
-        control = "<p>普通用户可以查看演示结果，由管理员导入和开始回放。</p>"
+        control = "<p>普通用户可以查看分析结果，由管理员导入和开始回放。</p>"
         if req.is_admin:
             source_field = H.field("选择回放素材", "camera", selected, kind="select", options=options, required=True) if options else '<p class="muted">尚无本地视频，请先导入。合成源可在设备管理中登记。</p>'
             control = f'''<form method="post" action="/defense/start" class="stack">
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{source_field}
 {H.field("计时方案", "profile", "demo", kind="select", options=[("demo", "自定义压缩阈值 · 默认 8 / 16 / 24 秒"), ("configured", "使用当前设置中的阈值")])}
-<details><summary>调整本次演示阈值</summary><div class="row">
+<details><summary>调整本次分析阈值</summary><div class="row">
 {H.field("轻提示秒数", "notice", "8", kind="number")}{H.field("警示秒数", "warning", "16", kind="number")}{H.field("紧急秒数", "emergency", "24", kind="number")}</div><p class="hint">只在压缩方案生效，需满足 0 &lt; 轻提示 &lt; 警示 &lt; 紧急，不改变正式设置。过短素材仍受投票窗口影响。</p></details>
 <p class="hint">正式设计阈值为 60 / 120 / 240 秒。压缩方案只作用于本次回放，不修改设置。开始或重新开始会停止其他监测源并从头计时。</p>
-<button class="btn btn-primary" type="submit" {'' if options else 'disabled'}>开始 / 从头重新演示</button></form>
+<button class="btn btn-primary" type="submit" {'' if options else 'disabled'}>开始 / 从头重新分析</button></form>
 '''
         upload = ""
         if req.is_admin:
@@ -129,26 +129,26 @@ def register_defense(router, site, render, camera_card) -> None:
             cover = f"/defense/videos/{featured_id}/cover"
             title = str(row["name"])
             steps = '<span>轻提示<strong>2 秒</strong></span><span>警示<strong>5 秒</strong></span><span>紧急<strong>8 秒</strong></span>'
-            start = quick_start(req, featured_id, f"开始 {duration:g} 秒演示")
+            start = quick_start(req, featured_id, f"开始分析（{duration:g} 秒）")
             note = "已标定灶台区和作业区"
             description = "识别火焰、锅具和人体。灶台有火、作业区无人时开始计时，持续离人将逐级预警。"
             kind = f"本地视频 · {duration:g} 秒"
         else:
-            cover, title = "/static/kitchen-cover.webp", "厨房离人干烧预警演示"
+            cover, title = "/static/kitchen-cover.webp", "灶台离人预警仿真"
             steps = '<span>轻提示<strong>8 秒</strong></span><span>警示<strong>16 秒</strong></span><span>紧急<strong>24 秒</strong></span>'
-            start = quick_start(req, sim["id"], "开始模拟演示",
-                                {"notice_seconds": 8, "warning_seconds": 16, "emergency_seconds": 24}) if sim else '<p class="hint">请由管理员导入视频或在设备管理中登记合成源后开始演示。</p>'
+            start = quick_start(req, sim["id"], "启动场景仿真",
+                                {"notice_seconds": 8, "warning_seconds": 16, "emergency_seconds": 24}) if sim else '<p class="hint">请由管理员导入视频或在设备管理中登记合成源后开始分析。</p>'
             note = "脚本驱动，不用于评估模型精度"
-            description = "用合成画面演示人员离开、预警升级和返回后的状态变化。"
+            description = "用仿真画面回放人员离开、预警升级和返回后的状态变化。"
             kind = "模拟场景" if sim else "等待导入视频"
         if not cards:
-            spotlight = f'''<section class="defense-stage" data-replay-idle aria-label="答辩演示台">
-  <img class="stage-cover" src="{cover}" width="1280" height="720" alt="{H.esc(title)}演示封面">
+            spotlight = f'''<section class="defense-stage" data-replay-idle aria-label="视频分析工作区">
+  <img class="stage-cover" src="{cover}" width="1280" height="720" alt="{H.esc(title)}封面">
   <div class="stage-copy">
-    <span class="stage-kicker">离线答辩演示　 /　{kind}</span>
+    <span class="stage-kicker">本地视频分析　 /　{kind}</span>
     <h2>{H.esc(title)}</h2>
     <p>{description}</p>
-    <div class="replay-steps" aria-label="演示压缩阈值">{steps}</div>
+    <div class="replay-steps" aria-label="本次分析阈值">{steps}</div>
     <div class="stage-actions">{start}<a class="btn btn-secondary" href="/images">图片检测</a></div>
     <ol class="stage-flow"><li><b>01</b>{"抽帧检测" if featured else "脚本回放"}</li><li><b>02</b>离人计时</li><li><b>03</b>分级预警</li><li><b>04</b>事件回查</li></ol>
     <small>{note}。仅本次压缩计时，启动时停止其他监测源。</small>
@@ -157,7 +157,7 @@ def register_defense(router, site, render, camera_card) -> None:
         admin_tools = '''<div class="row replay-buttons"><button type="button" class="btn btn-secondary" data-replay-pause>暂停检测与计时</button>
 <label>播放速度<select data-replay-speed><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label></div>''' if req.is_admin else ""
         details_open = "open" if req.param("camera") or not (cards or featured or sim) else ""
-        body = f'''<section class="hero replay-heading"><div><h1>离线答辩演示</h1>
+        body = f'''<section class="hero replay-heading"><div><h1>本地视频分析</h1>
 <p class="muted">视频连续检测 · 离人计时 · 分级预警 · 事件回查</p></div>
 <div class="hero-actions">{H.link("图片检测", "/images", "default")}{H.link("预警记录", "/events", "default")}</div></section>
 {spotlight}
@@ -165,7 +165,7 @@ def register_defense(router, site, render, camera_card) -> None:
 <div class="replay-transport"><div><strong data-replay-status>正在准备</strong><span data-replay-thresholds></span>
 <p data-replay-position></p><div class="replay-progress"><progress data-replay-progress max="100" value="0" aria-label="视频播放进度"></progress>
 <div class="replay-ticks" data-replay-ticks hidden aria-hidden="true"><i data-tick="notice"></i><i data-tick="warning"></i><i data-tick="emergency"></i></div></div></div>
-{admin_tools}{stop}<button type="button" class="btn btn-secondary" data-replay-immersive aria-pressed="false">全屏演示</button></div>
+{admin_tools}{stop}<button type="button" class="btn btn-secondary" data-replay-immersive aria-pressed="false">全屏查看</button></div>
 <div class="replay-steps replay-milestones" aria-label="各级首次触发的回放位置" aria-live="polite" hidden>
 <span data-stage="notice">轻提示<strong>未触发</strong></span><span data-stage="warning">警示<strong>未触发</strong></span><span data-stage="emergency">紧急<strong>未触发</strong></span></div>
 <p data-replay-control-status role="status" aria-live="polite"></p>
@@ -179,10 +179,10 @@ def register_defense(router, site, render, camera_card) -> None:
 <details class="replay-options" {details_open}><summary>切换素材、调整阈值与导入视频</summary>
 <div class="defense-workspace"><section class="card stack" id="replay-controls"><h2>视频回放控制</h2>{control}</section>{upload}</div>
 {library_markup(rows, req, featured_id)}</details>
-<details class="replay-options"><summary>演示说明与识别边界</summary>
+<details class="replay-options"><summary>使用说明与识别边界</summary>
 <p>本地视频按实际推理结果告警。人体位置取检测框底边中点，局部遮挡可能造成偏差。锅具识别用于辅助观察，无法直接判断锅内液位或确认干烧。</p>
-<p>本地视频、模拟脚本和实时摄像头的记录按来源区分。演示不能代替实际厨房验证。请仅使用有权展示的素材。</p></details>'''
-        return render(req, "defense", "离线答辩演示", body + f'<script src="{H.asset("defense.js")}" defer></script>')
+<p>本地视频、模拟脚本和实时摄像头的记录按来源区分。录像分析不能代替实际厨房验证。请仅使用有权展示的素材。</p></details>'''
+        return render(req, "defense", "本地视频分析", body + f'<script src="{H.asset("defense.js")}" defer></script>')
 
     def import_video(req: Request) -> Response:
         if site.service.status()["monitor"]["state"] == "stopping":
@@ -220,7 +220,7 @@ def register_defense(router, site, render, camera_card) -> None:
             if profile == "demo":
                 thresholds = Thresholds(notice_seconds=float(req.param("notice", default="8")), warning_seconds=float(req.param("warning", default="16")), emergency_seconds=float(req.param("emergency", default="24")))
                 if not thresholds.notice_seconds < thresholds.warning_seconds < thresholds.emergency_seconds:
-                    raise ValueError("演示阈值需严格递增，且轻提示至少 1 秒")
+                    raise ValueError("分析阈值需严格递增，且轻提示至少 1 秒")
             site.service.start_replay(cid, compressed=profile == "demo", thresholds=thresholds, user=req.user["username"])
         except (ValueError, RuntimeError) as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))

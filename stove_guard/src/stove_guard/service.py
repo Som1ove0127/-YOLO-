@@ -40,6 +40,7 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "person_confidence": 0.40,
     "cookware_confidence": 0.35,
     "sound_volume": 60,
+    "replay_voice": False,
     "repeat_seconds": 300.0,
     "quiet_minutes": 10.0,
     "retention_days": 30,
@@ -66,7 +67,7 @@ SETTING_LABELS = {
     "flame_confidence": "火焰置信度阈值",
     "person_confidence": "人体置信度阈值",
     "cookware_confidence": "锅具置信度阈值",
-    "sound_volume": "提示音音量（0-100）",
+    "sound_volume": "语音与备用蜂鸣音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默时长（分钟）",
     "retention_days": "截图与健康日志保留天数",
@@ -219,7 +220,7 @@ class MonitorService:
         with self._lifecycle_lock:
             row = self.storage.get_camera(camera_id)
             if not row or not str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic")):
-                raise ValueError("请选择登记的本地视频或明确标注的合成演示源")
+                raise ValueError("请选择登记的本地视频或明确标注的仿真源")
             if not math.isfinite(start_seconds) or start_seconds < 0:
                 raise ValueError("跳转时间无效")
             self.pause(user=user)
@@ -231,7 +232,7 @@ class MonitorService:
             self._replay_start_seconds = start_seconds
             self._stopped = False
             self.reload_cameras()
-            self.storage.log("defense_replay", f"{user} 启动单源回放 {camera_id}，演示阈值={compressed}")
+            self.storage.log("defense_replay", f"{user} 启动单源回放 {camera_id}，分析阈值={compressed}")
 
     def control_replay(self, *, paused: bool | None = None, speed: float | None = None) -> None:
         with self._lifecycle_lock:
@@ -932,6 +933,10 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
     for key in ("weights_path", "cookware_weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
         if key in changes:
             out[key] = str(changes[key]).strip()
+    if "replay_voice" in changes:
+        if str(changes["replay_voice"]).lower() not in {"0", "1", "true", "false"}:
+            raise ValueError("录像与仿真语音设置无效")
+        out["replay_voice"] = str(changes["replay_voice"]).lower() in {"1", "true"}
     if "stove_zoom" in changes:
         if not isinstance(changes["stove_zoom"], bool):
             raise ValueError("灶台局部复查设置无效")

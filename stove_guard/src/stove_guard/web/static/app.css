@@ -510,10 +510,9 @@ summary { padding:6px 0; font-size:12.5px; color:var(--accent); cursor:pointer; 
 .detection-legend { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
 .detection-legend span { display:inline-flex; align-items:center; gap:6px; }
 .detection-legend span::before { content:""; width:12px; height:9px; border:1.5px solid; border-radius:2px; }
-.legend-flame::before { border-color:#c37912 !important; }
+.legend-flame::before { border-color:#e53935 !important; }
 .legend-person::before { border-color:#448b5c !important; }
 .legend-pot::before { border-color:#317ca4 !important; }
-body[data-theme="dark"] .legend-flame::before { border-color:#faa32d !important; }
 body[data-theme="dark"] .legend-person::before { border-color:#5ccd84 !important; }
 body[data-theme="dark"] .legend-pot::before { border-color:#41aeee !important; }
 .frame-explanation { max-width:88ch; margin:0; }
@@ -599,7 +598,7 @@ body[data-theme="dark"] .legend-pot::before { border-color:#41aeee !important; }
 .image-detection-preview img { display:block; width:100%; height:100%; object-fit:contain; }
 .image-signal { border-bottom:1px solid var(--line-2); font-weight:600; }
 
-/* 答辩演示 */
+/* 视频分析 */
 .defense-workspace { display:grid; grid-template-columns:1.12fr 1fr; gap:18px; align-items:start; }
 .defense-workspace .card { min-width:0; }
 .playback-progress { font-family:var(--mono); font-variant-numeric:tabular-nums; }
@@ -1159,7 +1158,7 @@ body[data-page="models"] .card p:not(.sub) { font-size:14px; }
   animation:ack-confirm var(--dur-3) var(--ease) both; pointer-events:none;
 }
 
-/* ── 演示台：空闲封面、进度刻度、全屏演示 ───────────────────── */
+/* ── 视频分析：空闲封面、进度刻度、全屏查看 ───────────────────── */
 /* Keep the cook and burners uncropped on the cover. */
 .defense-stage {
   display:grid; grid-template-columns:minmax(340px,.86fr) minmax(0,1.55fr); align-items:center; overflow:hidden;

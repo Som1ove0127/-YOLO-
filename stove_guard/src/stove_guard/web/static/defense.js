@@ -54,7 +54,7 @@
     document.body.dataset.defenseFocus = on ? "on" : "off";
     if (on) window.scrollTo(0,0);
     var button=document.querySelector("[data-replay-immersive]");
-    if (button) { button.setAttribute("aria-pressed",String(on)); button.textContent=on ? "退出全屏演示" : "全屏演示"; }
+    if (button) { button.setAttribute("aria-pressed",String(on)); button.textContent=on ? "退出全屏查看" : "全屏查看"; }
   }
   document.addEventListener("click",function (event) {
     var button=event.target.closest("[data-replay-immersive]"); if (!button) return;
@@ -127,9 +127,9 @@
       step.classList.toggle("reached",Number.isFinite(at));
     });
     var stop=panel.querySelector('form[action="/defense/stop"] button');
-    if (stop) stop.textContent=ended ? "返回演示首页" : "停止回放";
+    if (stop) stop.textContent=ended ? "返回视频分析首页" : "停止回放";
     if (ended) position=duration;
-    set("[data-replay-position]",!meta.source ? (camera.error || "正在加载演示素材和模型…") : (ended ? "已结束" : camera.playback_paused ? "已暂停" : "回放中")+" · "+position.toFixed(1)+" / "+duration.toFixed(1)+" 秒 · "+(file ? Number(meta.speed || 1)+" 倍 · 视频时间" : "SIM 脚本"));
+    set("[data-replay-position]",!meta.source ? (camera.error || "正在加载视频素材和模型…") : (ended ? "已结束" : camera.playback_paused ? "已暂停" : "回放中")+" · "+position.toFixed(1)+" / "+duration.toFixed(1)+" 秒 · "+(file ? Number(meta.speed || 1)+" 倍 · 视频时间" : "SIM 脚本"));
     panel.querySelector("[data-frame-detections]").hidden=!valid;
     panel.dataset.ended=String(ended);
     var labels={flame:"火焰",person:"人体",cookware:"锅具"}, boxes=camera.boxes || [];

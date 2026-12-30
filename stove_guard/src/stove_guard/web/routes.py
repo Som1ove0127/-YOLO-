@@ -30,7 +30,7 @@ from .http import HTTPError, Request, Response, Router
 LEVEL_TONES = {"notice": "warn", "warning": "warn", "emergency": "danger"}
 MAX_PAGE_SIZE = 50
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-SOURCE_OPTIONS = [*EVENT_SOURCES.items(), ("all", "全部来源（含演示）")]
+SOURCE_OPTIONS = [*EVENT_SOURCES.items(), ("all", "全部来源（含仿真）")]
 
 
 def _ack_rate(totals: dict[str, Any]) -> str:
@@ -221,7 +221,7 @@ def build_router(site: Site) -> Router:
       {H.field("密码", "password", "", kind="password", required=True)}
       {H.submit("登录", "primary")}
     </form>
-    <p class="hint">首次启动时，初始管理员密码会打印在运行程序的控制台里；登录后请立即修改。</p>
+    <p class="hint">桌面端沿用本机账号。首次新建时自行设置管理员密码，命令行部署的初始密码请查看启动终端。</p>
   </div>
 </div>"""
         return Response.html(H.page("登录", body, user=None, active=""))
@@ -371,14 +371,14 @@ def build_router(site: Site) -> Router:
 
     def monitor_page(req: Request) -> Response:
         status = site.service.status()
-        body = f'''<section class="hero"><div><h1>监测开关</h1><p class="muted">需要演示或值守时再开启，用完停止，释放摄像头和推理任务。</p></div>{H.link("返回实时画面", "/", "default")}</section>
+        body = f'''<section class="hero"><div><h1>监测开关</h1><p class="muted">需要值守时再开启，用完停止，释放摄像头和推理任务。</p></div>{H.link("返回实时画面", "/", "default")}</section>
 {_monitor_controls(req, status, full=True)}
 <section class="card"><h2>按需使用</h2><ul>
 <li>控制台启动后默认待机，查看记录、统计和设置不会开启监测。</li>
-<li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维演示。</li>
+<li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维仿真。</li>
 <li>停止时结束当前监测事件，记录原有风险与手动停止原因，保留截图和处置记录。</li>
 <li>本地图片检测按点击执行，可在监测停止时单独使用。</li>
-<li>网页服务保持待机以便再次开启。需要完全退出程序时，在启动终端按 Ctrl+C。</li>
+<li>网页服务保持待机以便再次开启。桌面端可从托盘退出，命令行启动时按 Ctrl+C 退出。</li>
 </ul></section>'''
         return render(req, "monitor", "监测开关", body)
 
@@ -471,7 +471,7 @@ def build_router(site: Site) -> Router:
     <button type="button" data-view="all" aria-pressed="true">全部</button>
     <button type="button" data-view="real" aria-pressed="false">实时画面</button>
     <button type="button" data-view="video" aria-pressed="false">本地回放</button>
-    <button type="button" data-view="demo" aria-pressed="false">3D 演示</button>
+    <button type="button" data-view="demo" aria-pressed="false">场景仿真</button>
   </div>
   {library}
 </section>
@@ -480,7 +480,7 @@ def build_router(site: Site) -> Router:
 <section class="grid grid-4 overview-metrics" id="overview-metrics">{summary_cards}</section>
 <div id="recent-events">{H.card("最近记录", _events_table(recent, camera_names={str(row["id"]): str(row.get("name") or row["id"]) for row in camera_rows}), subtitle="全部来源 · 最近 8 条", actions=H.link("全部记录", "/events"))}</div>
 <section class="card boundary-note"><h2>现场说明</h2>
-<p class="muted">视觉系统不能证明锅内已干烧，只能提示「有火且作业区无人达到阈值」。合成演示源（synthetic）用于展示流程和答辩演示，不是真实厨房数据，不能用于报告精度。</p></section>
+<p class="muted">视觉系统不能证明锅内已干烧，只能提示「有火且作业区无人达到阈值」。仿真源（synthetic）用于验证计时和分级逻辑，不是真实厨房数据，不能用于报告精度。</p></section>
 """
         return render(req, "overview", "总览", body)
 
@@ -601,7 +601,7 @@ def build_router(site: Site) -> Router:
         flame_status = (
             f"已配置专用权重：{H.esc(configured_weights)}"
             if weights_exists
-            else "尚未发现可用的专用火焰权重。当前演示或 COCO 路径不代表已训练灶火模型。"
+            else "尚未发现可用的专用火焰权重。当前仿真或 COCO 路径不代表已训练灶火模型。"
         )
         configured_coco = str(settings.get("coco_model") or "").strip()
         coco_path = Path(configured_coco).expanduser() if configured_coco else None
@@ -701,7 +701,7 @@ def build_router(site: Site) -> Router:
             detector_rows = [["当前无运行摄像头", "—", "—", "—", H.esc(str(cookware_path) if cookware_exists else "—")]]
 
         body = f"""
-<section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把演示结果当作模型指标。</p></div></section>
+<section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把分析结果当作模型指标。</p></div></section>
 {panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">
   {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
@@ -744,7 +744,7 @@ def build_router(site: Site) -> Router:
         is_simulated = _synthetic_source(camera)
         kind = "demo" if is_simulated else source_kind(camera.get("source"))
         archived = overview and kind == "video" and not running and state != "fault" and event is None
-        simulated = " · 合成演示" if is_simulated else ""
+        simulated = " · 场景仿真" if is_simulated else ""
         if is_simulated:
             mode = "Blender 三维场景 · 脚本驱动"
         elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
@@ -822,15 +822,15 @@ def build_router(site: Site) -> Router:
     <svg class="zone-overlay" data-zone-overlay viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="灰色虚线为标定区域，不是检测结果" hidden><polygon data-stove-polygon points=""/><polygon data-work-polygon points=""/><text data-stove-zone-label>灶台区</text><text data-work-zone-label>作业区</text></svg>
     <span class="live-label"><i class="live-dot" aria-hidden="true"></i><span data-live-label>等待画面</span></span>
     <span class="frame-age" data-frame-age>尚无画面</span>
-    <span class="demo-label" {"" if is_simulated else "hidden"}>三维脚本演示 · 框来自脚本</span>
+    <span class="demo-label" {"" if is_simulated else "hidden"}>三维仿真 · 框来自脚本</span>
   </div>
   <details class="frame-settings"><summary>机位信息与区域标注</summary>
   <p class="hint">{H.esc(camera.get("kitchen"))} · {H.esc(camera.get("location") or "未填写位置")}</p>
   <div class="frame-tools"><div class="detection-legend" aria-label="检测框图例"><span class="legend-flame">火焰</span><span class="legend-person">人体</span><span class="legend-pot">锅具</span></div><label><input type="checkbox" data-show-zones>显示标定区域</label></div>
-  <p class="frame-explanation hint">{"SIM 框来自演示脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
+  <p class="frame-explanation hint">{"SIM 框来自仿真脚本，仅展示计时流程。" if is_simulated else "实线框为当前处理帧的检测结果，含类别与置信度。"}灰色虚线仅为标定参考，区域外的检测框不一定参与告警。</p>
   </details>
   <p class="playback-progress hint" data-video-progress hidden></p>
-  <div class="demo-context" {"" if is_simulated else "hidden"}><strong>Blender 三维场景 · 预渲染状态回放</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本演示有人用火、离人计时、关火与返回')}</span><span class="hint">不运行 YOLO，不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
+  <div class="demo-context" {"" if is_simulated else "hidden"}><strong>Blender 三维场景 · 预渲染状态回放</strong><span data-demo-note>{H.esc((camera.get('source_meta') or {}).get('note') or '按脚本模拟有人用火、离人计时、关火与返回')}</span><span class="hint">不运行 YOLO，不用于报告模型精度 · <span data-demo-time>等待场景</span></span></div>
   </div>
   <aside class="camera-inspector" aria-label="{H.esc(camera.get('name'))}判定与处置"><h3>{"离人监测" if overview else "持续状态与处置"}</h3>
   {f'<span data-level-pill>{H.level_pill(level, _level_label(level))}</span>' if overview else ""}<p class="hint">下方状态经时间窗口确认，与单帧框可能短暂不同。</p>
@@ -1155,7 +1155,7 @@ def build_router(site: Site) -> Router:
   {H.field("名称", "name", row.get("name"))}
   {H.field("厨房", "kitchen", row.get("kitchen"))}
   {H.field("位置", "location", row.get("location") or "")}
-  {H.field("视频源", "source", row.get("source"), hint="0 = 本机第一个摄像头；synthetic = 合成演示；file:C:\\\\path\\\\clip.mp4；http://ip:port/video")}
+  {H.field("视频源", "source", row.get("source"), hint="0 = 本机第一个摄像头；synthetic = 场景仿真；file:C:\\\\path\\\\clip.mp4；http://ip:port/video")}
   {H.field("灶台区域 JSON", "zone_stove", _zone_text(row.get("zone_stove")), hint='[[0.2,0.3],[0.6,0.3],[0.6,0.8],[0.4,0.85],[0.2,0.8]]，归一化 0–1')}
   {H.field("作业区域 JSON", "zone_work", _zone_text(row.get("zone_work")), hint="留空表示整幅画面都算作业区")}
   {H.submit("保存修改")}
@@ -1174,13 +1174,13 @@ def build_router(site: Site) -> Router:
   {H.field("厨房", "kitchen", "home")}
   {H.field("位置", "location", "灶台上方")}
   </div>
-  {H.field("视频源", "source", "0", hint="0 = 本机摄像头；synthetic = 合成演示；file:...；http://...", required=True)}
+  {H.field("视频源", "source", "0", hint="0 = 本机摄像头；synthetic = 场景仿真；file:...；http://...", required=True)}
   <div class="grid grid-3">
   {H.field("设备推理帧率上限（同时受全局限制）", "inference_fps", "5", kind="number", step="0.5", minimum="0.5", maximum="30")}
   {H.field("分辨率宽", "width", "1280", kind="number")}
   {H.field("分辨率高", "height", "720", kind="number")}
   </div>
-  {H.field("灶台区域 JSON", "zone_stove", stove_default, hint="默认区域仅用于演示，必须按现场重新标定")}
+  {H.field("灶台区域 JSON", "zone_stove", stove_default, hint="默认区域仅供参考，必须按现场重新标定")}
   {H.field("作业区域 JSON", "zone_work", work_default, hint="留空 = 整幅画面")}
   {H.submit("添加摄像头")}
 </form>"""
@@ -1270,7 +1270,7 @@ def build_router(site: Site) -> Router:
     def settings_page(req: Request, error: str = "") -> Response:
         settings = site.service.settings
         setting_keys = _settings_order()
-        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 9), ("提醒与保留", 9, 13), ("模型与设备", 13, 18), ("版本追踪", 18, 22))
+        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 9), ("提醒与保留", 9, 14), ("模型与设备", 14, 19), ("版本追踪", 19, 23))
         fields = "".join(
             f'<fieldset class="settings-group"><legend>{H.esc(label)}</legend><div class="grid grid-3">'
             + "".join(_setting_field(key, settings.get(key, "")) for key in setting_keys[start:end])
@@ -1292,7 +1292,7 @@ def build_router(site: Site) -> Router:
         for target in targets:
             target_rows.append(
                 [
-                    H.esc(target.get("name")),
+                    H.esc("本机语音预警" if target.get("channel") == "local" and target.get("name") == "本机提示音" else target.get("name")),
                     H.esc(target.get("relation") or "—"),
                     H.esc(target.get("channel")),
                     H.esc(target.get("contact") or "—"),
@@ -1308,7 +1308,7 @@ def build_router(site: Site) -> Router:
   <div class="grid grid-3">
     {H.field("姓名", "name", "", required=True)}
     {H.field("关系", "relation", "家人")}
-    {H.field("通道", "channel", "local", kind="select", options=[("local", "本机提示音"), ("webhook", "Webhook"), ("email", "邮件")])}
+    {H.field("通道", "channel", "local", kind="select", options=[("local", "本机语音"), ("webhook", "Webhook"), ("email", "邮件")])}
   </div>
   <div class="grid grid-3">
     {H.field("联系方式", "contact", "", hint="Webhook 地址或邮箱；页面提示可留空")}
@@ -1321,9 +1321,17 @@ def build_router(site: Site) -> Router:
         body = f"""
 {banner}
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
-<p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器提示音需先点击页面，且遵守音量与静默设置。</p>
+<p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器仅显示提醒，避免多个页面重复发声。</p>
 {H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">保存后立即应用到运行设备，请核对阈值顺序</span>{H.submit("保存设置")}</div></form>')}
-{H.card("本机语音与提醒豁免", '<p>本机通知在离人满 60 秒后的提醒轮次尝试离线中文喊话，两遍音量由设定值的 50% 升至设定值。需要 Windows 中文语音包、已启用的本机通知对象及音频输出。音量 0 或启动参数 --no-sound 会关闭本机声音。失败可在事件通知投递中查看。</p><p>总览和事件详情可选择 10、20、30 分钟提醒豁免，默认 30 分钟。期间仍显示风险、继续计时分级；有效画面确认风险持续时到期补报。重启会结束旧事件，新事件不继承豁免。</p>')}
+<section class="card stack"><h2>离线语音预警</h2>
+<p>实时监测按轻提示、警示和紧急三级阈值播报。语音由低到高，合成失败时改用蜂鸣。录像与仿真默认静音，可在上方单独开启。</p>
+<form action="/settings/voice-preview" method="post" class="row">
+<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
+{H.field("试听等级", "level", "notice", kind="select", options=[("notice", "轻提示"), ("warning", "警示"), ("emergency", "紧急")])}
+<button class="btn btn-secondary" type="submit">试听本机语音</button>
+</form>
+<p class="hint">试听仅使用已保存的阈值和音量，不创建预警或发送外部通知。需 Windows 中文语音包和音频输出。音量为 0 或启动参数 --no-sound 均会静音。</p>
+<p class="hint">正式播报需启用本机通知对象。确认静默及 10、20、30 分钟提醒豁免期间继续计时，豁免到期后风险仍在时补报。</p></section>
 {H.card("本机显示偏好", '''
 <div class="display-preferences">
   <label class="preference"><input type="checkbox" data-pref="motion"><span><strong>减少动效</strong><small>关闭过渡、呼吸与数字滚动，始终遵循系统减少动态效果设置</small></span></label>
@@ -1361,6 +1369,9 @@ def build_router(site: Site) -> Router:
             return H.field(label, key, value, kind="number", step="0.01", minimum="0.05", maximum="0.99")
         if key in {"inference_fps", "preview_fps"}:
             return H.field(label, key, value, kind="number", step="0.5", minimum="0.5", maximum="30")
+        if key == "replay_voice":
+            return H.field("录像与仿真语音", key, "1" if value else "0", kind="select",
+                           options=[("0", "静音，仅显示提醒"), ("1", "播报并说明来源")])
         if key == "sound_volume":
             return H.field(label, key, value, kind="number", step="1", minimum="0", maximum="100")
         if key in {"quiet_minutes"}:
@@ -1424,6 +1435,13 @@ def build_router(site: Site) -> Router:
     def target_delete(req: Request, target_id: str) -> Response:
         site.storage.delete_target(int(target_id))
         return Response.redirect("/settings?flash=" + quote("已删除通知对象"))
+
+    def preview_voice(req: Request) -> Response:
+        level = req.param("level")
+        if level not in {"notice", "warning", "emergency"}:
+            raise HTTPError(400, "请选择有效的试听等级")
+        ok, message = site.notifier.preview_voice(level, site.service.settings[f"{level}_seconds"])
+        return Response.redirect("/settings?" + ("flash=" if ok else "err=") + quote(message))
 
     def settings_test(req: Request) -> Response:
         payload = AlertPayload(
@@ -1612,7 +1630,7 @@ def build_router(site: Site) -> Router:
 
     def help_page(req: Request) -> Response:
         body = f"""
-<section class="hero"><div><h1>使用说明</h1><p class="muted">这一页解释状态机、预警等级与系统边界，答辩时可直接演示。</p></div></section>
+<section class="hero"><div><h1>使用说明</h1><p class="muted">这一页解释状态机、预警等级与系统边界及使用方法。</p></div></section>
 <section class="grid grid-2">
 {H.card("五种状态", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(key)}</strong> {H.esc(text)}</li>" for key, text in STATE_LABELS.items())}</ul>')}
 {H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时超过 {seconds} 秒</li>" for (text, seconds) in (("轻提示", 60), ("警示", 120), ("紧急", 240)))}</ul><p class="muted small">阈值可在「阈值与通知」页修改。</p>')}
@@ -1628,7 +1646,7 @@ def build_router(site: Site) -> Router:
 <ul class="plain">
 <li>视觉系统不能证明锅内已干烧，只提示「有火且作业区无人达到阈值」。</li>
 <li>没有合法标注数据，系统不报告准确率/召回率；报告中的指标只有功能测试与合成/回放序列结果。</li>
-<li>合成演示源（synthetic）是程序化生成的画面，用于演示状态机与页面流程，不是真实厨房数据。</li>
+<li>仿真源（synthetic）是程序化生成的画面，用于验证状态机与页面流程，不是真实厨房数据。</li>
 <li>断流、黑屏、冻结、模型异常都显示「监测不可用」，不会被当成安全。</li>
 <li>画面与截图仅保存在本机 outputs 目录，不上传云端。</li>
 </ul>''')}
@@ -1812,6 +1830,7 @@ def build_router(site: Site) -> Router:
     router.add("POST", "/settings/targets/add", target_add, admin=True)
     router.add("POST", r"/settings/targets/(?P<target_id>\d+)/toggle", target_toggle, admin=True)
     router.add("POST", r"/settings/targets/(?P<target_id>\d+)/delete", target_delete, admin=True)
+    router.add("POST", "/settings/voice-preview", preview_voice, admin=True)
     router.add("POST", "/settings/test", settings_test, admin=True)
     router.add("POST", "/settings/cleanup", settings_cleanup, admin=True)
     router.add("GET", "/users", users_page, admin=True)
@@ -1839,7 +1858,7 @@ _SETTING_LABELS = {
     "flame_confidence": "火焰置信度阈值",
     "person_confidence": "人体置信度阈值",
     "cookware_confidence": "锅具置信度阈值",
-    "sound_volume": "提示音音量（0-100）",
+    "sound_volume": "语音与备用蜂鸣音量（0-100）",
     "repeat_seconds": "重复提醒间隔（秒）",
     "quiet_minutes": "确认后静默（分钟）",
     "retention_days": "截图与健康日志保留（天）",
@@ -1869,6 +1888,7 @@ def _settings_order() -> tuple[str, ...]:
         "inference_fps",
         "preview_fps",
         "sound_volume",
+        "replay_voice",
         "repeat_seconds",
         "quiet_minutes",
         "retention_days",

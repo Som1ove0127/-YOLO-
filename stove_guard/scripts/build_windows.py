@@ -1,0 +1,79 @@
+"""Build an offline Windows distribution. Exclude databases, user media and caches."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "build" / "windows"
+APP = OUT / "StoveGuard"
+PY = APP / "runtime"
+
+
+def copy(src, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if src.is_dir():
+        shutil.copytree(src, dest, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "*.log", ".env", "direct_url.json"))
+    else:
+        shutil.copy2(src, dest)
+
+
+def runtime():
+    base = Path(sys.base_prefix)
+    for pattern in ["python*.exe", "python*.dll", "vcruntime*.dll", "LICENSE.txt", "DLLs"]:
+        for source in base.glob(pattern):
+            copy(source, PY / source.name)
+    for item in (base / "Lib").iterdir():
+        if item.name not in {"site-packages", "__pycache__", "test", "idlelib", "ensurepip"}:
+            copy(item, PY / "Lib" / item.name)
+    packages = Path(sys.prefix) / "Lib" / "site-packages"
+    for item in packages.iterdir():
+        if item.name.lower().startswith(("__editable__", "__pycache__", "stove_guard", "pip", "pyinstaller",
+                                         "_pyinstaller", "pytest", "_pytest", "test")):
+            continue
+        if item.name.endswith(".pth") or item.name in {"example.py","isympy.py"}:
+            continue
+        copy(item, PY / "Lib" / "site-packages" / item.name)
+
+
+def payload():
+    copy(ROOT / "src/stove_guard", APP / "src/stove_guard")
+    # The model panel needs only these public summaries, never local video reports.
+    records = {"flame_refinement", "blue_comparison", "composite_comparison", "detector_benchmark",
+               "flame_detail", "flame_context", "pot_refinement", "pot_precision"}
+    evidence = APP / "docs/evidence"
+    for old in evidence.glob("*.json"):
+        if old.stem not in records:
+            old.unlink()
+    for name in sorted(records):
+        copy(ROOT / "docs/evidence" / (name + ".json"), evidence / (name + ".json"))
+    sys.path.insert(0, str(ROOT / "src"))
+    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL
+    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL,
+                  "models/pretrained/yolo11n.pt", "models/runs/flame_v9_composite/weights/best.pt"]:
+        if (ROOT / model).exists():
+            copy(ROOT / model, APP / model)
+        elif model in (FLAME["v7"], POT["v2"], "models/pretrained/yolo11n.pt"):
+            raise FileNotFoundError(model)
+    for name in ["desktop.pyw", "stove.ico"]:
+        copy(ROOT / "desktop" / name, APP / name)
+    compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    for target, flag in [(APP / "StoveGuard.exe", "APP"), (OUT / "Setup.exe", "SETUP")]:
+        subprocess.run([str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+                        "/reference:System.Windows.Forms.dll", "/define:" + flag,
+                        "/win32icon:" + str(APP / "stove.ico"), "/out:" + str(target),
+                        str(ROOT / "desktop/Launcher.cs")], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--part", choices=("runtime", "app", "all"), default="all")
+    args = parser.parse_args()
+    if args.part != "app":
+        runtime()
+    if args.part != "runtime":
+        payload()
+    print(OUT)

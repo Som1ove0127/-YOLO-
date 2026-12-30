@@ -3,7 +3,7 @@
 子命令：
 
 * ``serve``     启动本地面板，监测默认待机（默认命令）
-* ``demo``      用模拟灶台画面快速演示完整预警链路，并自动打开浏览器
+* ``demo``      用模拟灶台画面快速验证完整预警链路，并自动打开浏览器
 * ``simulate``  无界面跑一遍模拟场景，打印事件结果，可放进自动化验收
 * ``selftest``  不依赖摄像头/模型的离线自检
 * ``init``      初始化数据库与初始管理员
@@ -61,7 +61,7 @@ def _ensure_default_target(storage: Storage) -> None:
     if storage.list_targets():
         return
     storage.add_target(
-        name="本机提示音",
+        name="本机语音预警",
         channel="local",
         contact="本机扬声器",
         relation="值班人员",
@@ -70,7 +70,7 @@ def _ensure_default_target(storage: Storage) -> None:
     )
 
 
-def _ensure_synthetic_camera(storage: Storage, *, speed: float = 6.0, name: str = "演示灶台") -> str:
+def _ensure_synthetic_camera(storage: Storage, *, speed: float = 6.0, name: str = "仿真灶台") -> str:
     for camera in storage.list_cameras():
         if str(camera.get("source", "")).lower().startswith("synthetic"):
             return str(camera["id"])
@@ -78,8 +78,8 @@ def _ensure_synthetic_camera(storage: Storage, *, speed: float = 6.0, name: str 
     camera_id = storage.add_camera(
         name=name,
         source=f"synthetic:{speed:g}",
-        kitchen="demo",
-        location="演示位置",
+        kitchen="仿真厨房",
+        location="仿真环境",
         width=640,
         height=480,
         inference_fps=10.0,
@@ -166,7 +166,7 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     _print_admin(username, password)
     print("  监测开关: 默认待机，请登录后进入“监测开关”点击开始；--autostart 可显式自动启动")
     if demo:
-        print("  演示模式: 开始监测后模拟画面循环播放，阈值已压缩为 8/16/24 秒")
+        print("  仿真模式: 开始监测后模拟画面循环播放，阈值已压缩为 8/16/24 秒")
     if (demo and not args.no_open) or (not demo and getattr(args, "open", False)):
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print("  按 Ctrl+C 退出")
@@ -420,11 +420,11 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--open", action="store_true", help="启动后打开浏览器")
     serve.set_defaults(func=cmd_serve)
 
-    demo = sub.add_parser("demo", help="模拟画面演示（自动建摄像头并压缩阈值）")
+    demo = sub.add_parser("demo", help="灶台场景仿真（自动建摄像头并压缩阈值）")
     add_common(demo)
     demo.add_argument("--host", default="127.0.0.1")
     demo.add_argument("--port", type=int, default=8080)
-    demo.add_argument("--autostart", action="store_true", help="启动控制台时同时开始演示（默认待机）")
+    demo.add_argument("--autostart", action="store_true", help="启动控制台时同时开始分析（默认待机）")
     demo.add_argument("--seconds", type=float, default=0)
     demo.add_argument("--speed", type=float, default=6.0)
     demo.add_argument("--no-open", action="store_true", help="不自动打开浏览器")

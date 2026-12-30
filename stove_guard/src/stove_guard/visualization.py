@@ -13,7 +13,7 @@ def box_colour(label: str) -> tuple[int, int, int]:
     """BGR colours identify object classes, never the safety of the scene."""
     name = label.casefold()
     if name in {"flame", "gas-stove-flame", "flame-under-pot"}:
-        return (45, 163, 250)
+        return (53, 57, 229)  # BGR for #E53935
     if name == "person":
         return (132, 205, 92)
     if name in {"pot", "pan", "cookware"}:

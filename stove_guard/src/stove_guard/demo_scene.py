@@ -26,7 +26,7 @@ def _asset(key: str) -> np.ndarray:
     raw = (ASSET_ROOT / f"state_{key}.webp").read_bytes()
     image = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
-        raise RuntimeError("三维演示素材无法解码，请重新安装项目素材")
+        raise RuntimeError("三维视频素材无法解码，请重新安装项目素材")
     return image
 
 

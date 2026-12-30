@@ -15,7 +15,7 @@ import sqlite3
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 SCHEMA_VERSION = 3
-EVENT_SOURCES = {"live": "实时摄像头", "video": "本地视频", "demo": "模拟演示", "unknown": "来源待核实"}
+EVENT_SOURCES = {"live": "实时摄像头", "video": "本地视频", "demo": "场景仿真", "unknown": "来源待核实"}
 HEALTH_GAP = 45
 HEALTH_FLUSH = 15
 
@@ -395,22 +395,31 @@ class Storage:
         return int(cursor.rowcount or 0)
 
     # ------------------------------------------------------------------- cameras
+    @staticmethod
+    def _camera_fields(camera):
+        # Map only legacy built-in labels, without renaming a user's device in the database.
+        kind = source_kind(camera.get("source"))
+        if kind == "demo":
+            if camera.get("name") == "演示灶台":
+                camera["name"] = "仿真灶台"
+            if camera.get("location") == "演示位置":
+                camera["location"] = "仿真环境"
+            if camera.get("kitchen") == "demo":
+                camera["kitchen"] = "仿真厨房"
+        elif kind == "video" and camera.get("kitchen") == "答辩回放":
+            camera["kitchen"] = "本地录像"
+        camera["zone_stove"] = json.loads(camera["zone_stove"] or "[]")
+        camera["zone_work"] = json.loads(camera["zone_work"] or "[]")
+        camera["enabled"] = bool(camera["enabled"])
+        return camera
+
     def list_cameras(self) -> list[dict[str, Any]]:
         cameras = self.query("SELECT * FROM cameras ORDER BY id")
-        for camera in cameras:
-            camera["zone_stove"] = json.loads(camera["zone_stove"] or "[]")
-            camera["zone_work"] = json.loads(camera["zone_work"] or "[]")
-            camera["enabled"] = bool(camera["enabled"])
-        return cameras
+        return [self._camera_fields(camera) for camera in cameras]
 
     def get_camera(self, camera_id: int) -> dict[str, Any] | None:
         row = self.query_one("SELECT * FROM cameras WHERE id=?", (camera_id,))
-        if row is None:
-            return None
-        row["zone_stove"] = json.loads(row["zone_stove"] or "[]")
-        row["zone_work"] = json.loads(row["zone_work"] or "[]")
-        row["enabled"] = bool(row["enabled"])
-        return row
+        return self._camera_fields(row) if row else None
 
     def add_camera(
         self,

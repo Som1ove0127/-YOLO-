@@ -22,7 +22,7 @@ NAV = (
     ("/", "监控总览", "overview"),
     ("/monitor", "监测开关", "monitor"),
     ("/images", "图片检测", "images"),
-    ("/defense", "答辩演示", "defense"),
+    ("/defense", "视频分析", "defense"),
     ("/events", "预警记录", "events"),
     ("/stats", "统计分析", "stats"),
     ("/cameras", "设备管理", "cameras"),

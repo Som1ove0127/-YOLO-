@@ -1,2 +1,2 @@
-# Optional local desktop interface. Essentials provides Qt Widgets without WebEngine/PDF add-ons.
-PySide6_Essentials
+# Desktop client needs Qt Widgets and Qt WebEngine.
+PySide6==6.12.1

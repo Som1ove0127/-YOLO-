@@ -53,7 +53,6 @@ def main():
             HOST,
             "--port",
             str(PORT),
-            "--no-sound",
         ]
     )
 

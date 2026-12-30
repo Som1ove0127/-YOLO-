@@ -13,7 +13,7 @@
   var seen = readJSON("sg-seen", sessionStorage), acknowledged = readJSON("sg-acknowledged", sessionStorage);
   var latestData = null, pollTimer = 0, lastPartialAt = 0, recentSignature = "", partialBusy = false;
   var hasInitialState = false;
-  var audioCtx = null, lastBeep = 0, stateRequest = false, disposed = false;
+  var stateRequest = false, disposed = false;
 
   function readJSON(key, storage) { try { return JSON.parse(storage.getItem(key) || "{}") || {}; } catch (_) { return {}; } }
   function store(key, value, storage) { try { storage.setItem(key, value); } catch (_) { /* Storage is optional. */ } }
@@ -85,7 +85,6 @@
   document.addEventListener("click", function (e) {
     if (e.target.closest("[data-theme-toggle]")) setPref("theme", body.dataset.theme !== "dark");
     if (e.target.closest("[data-wall-toggle]")) setPref("wall", body.dataset.wall !== "on");
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(function () {});
   });
   document.addEventListener("change", function (e) { if (e.target.matches("[data-pref]")) setPref(e.target.dataset.pref, e.target.checked); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && body.dataset.wall === "on") setPref("wall", false); });
@@ -187,7 +186,14 @@
         return;
       }
       if (!video.paused || pending) return;
-      if (!video.hasAttribute("src")) video.src = video.dataset.clip;
+      if (!video.hasAttribute("src")) {
+        var clip = video.dataset.clip;
+        // Some Windows WebEngine builds omit H.264 decoding.
+        if (video.canPlayType && !video.canPlayType('video/mp4; codecs="avc1.42E01E"')) {
+          clip = clip.replace(/\.mp4(?=\?|$)/, ".webm");
+        }
+        video.src = clip;
+      }
       video.muted = true;
       pending = true;
       video.play().catch(function (error) {
@@ -790,7 +796,7 @@
     text(card.querySelector("[data-mode]"),ended ? "回放已结束，以下为本次检测说明" : card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:replay ? "YOLO 检测 · "+(detectorStatus.device==="0" ? "GPU" : detectorStatus.device || "本机") : "YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var meta = camera.source_meta || {};
-    text(card.querySelector("[data-demo-note]"),meta.note || "按演示脚本运行");
+    text(card.querySelector("[data-demo-note]"),meta.note || "按仿真脚本运行");
     text(card.querySelector("[data-demo-time]"),Number.isFinite(meta.virtual_t) ? "脚本进度 " + meta.virtual_t.toFixed(1) + " / " + Number(meta.timeline_end || 0).toFixed(1) + " 秒" : "等待场景");
     updateZoneOverlay(frame);
     var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
@@ -852,18 +858,6 @@
       (running > liveCount ? " · 其他源 " + (running-liveCount) + " 路运行" : "") + " · 故障 " + faults);
     document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
   }
-  function beep(level) {
-    if (!navigator.userActivation || !navigator.userActivation.hasBeenActive) return;
-    var volume = Math.max(0,Math.min(100,Number((latestData || {}).sound_volume === undefined ? 60 : latestData.sound_volume)));
-    if (!volume) return;
-    try {
-      if (!audioCtx) { var Ctor = window.AudioContext || window.webkitAudioContext; if (!Ctor) return; audioCtx = new Ctor(); }
-      if (audioCtx.state !== "running") return;
-      var gain = audioCtx.createGain(); gain.gain.value = .25 * volume / 100; gain.connect(audioCtx.destination); var start = audioCtx.currentTime;
-      (level === "emergency" ? [988,740,988] : [880,660]).forEach(function (hz,i) { var osc = audioCtx.createOscillator(); osc.frequency.value = hz; osc.connect(gain); osc.start(start + i * .22); osc.stop(start + i * .22 + .14); });
-      setTimeout(function () { gain.disconnect(); },1200);
-    } catch (_) { /* Visual and text alerts stay available. */ }
-  }
   async function refresh() {
     if (stateRequest || document.hidden || disposed || body.dataset.authenticated !== "true") return;
     stateRequest = true;
@@ -874,9 +868,9 @@
       syncSources(data);
       if (body.dataset.page === "defense") {
         var replay = data.monitor || {}, replayCamera = (data.cameras || []).find(function (c) { return String(c.camera_id) === String(replay.camera_id); });
-        text(document.querySelector("[data-replay-status]"),replayCamera && replayCamera.playback_ended ? "视频播放结束 · 可从头重新演示" : replay.mode === "replay" ? "单源回放" : "回放待机 · 不自动启动");
+        text(document.querySelector("[data-replay-status]"),replayCamera && replayCamera.playback_ended ? "视频播放结束 · 可从头重新分析" : replay.mode === "replay" ? "单源回放" : "回放待机 · 不自动启动");
         var thresholds = data.replay_thresholds || {};
-        text(document.querySelector("[data-replay-thresholds]"),replay.mode === "replay" ? (replay.compressed ? "演示压缩阈值 " : "当前设置阈值 ") + thresholds.notice_seconds + " / " + thresholds.warning_seconds + " / " + thresholds.emergency_seconds + " 秒" : "");
+        text(document.querySelector("[data-replay-thresholds]"),replay.mode === "replay" ? (replay.compressed ? "本次分析阈值 " : "当前设置阈值 ") + thresholds.notice_seconds + " / " + thresholds.warning_seconds + " / " + thresholds.emergency_seconds + " 秒" : "");
         document.dispatchEvent(new CustomEvent("stove:replay-state",{detail:data}));
       }
       (data.cameras || []).forEach(function (c) { cameraNames.set(String(c.camera_id),c.name || "未命名设备"); });
@@ -896,7 +890,7 @@
         }
         if ((RANK[level] || 0) < 1 || seen[id] === revision) return;
         seen[id] = revision;
-        toast(level,(event.source_label || "预警") + " · " + LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + (event.source_kind === "live" ? " 的离人计时已达阈值，请核对画面并到现场处置。" : " 的离人计时已达阈值，请核对画面。"),event.id); beep(level);
+        toast(level,(event.source_label || "预警") + " · " + LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + (event.source_kind === "live" ? " 的离人计时已达阈值，请核对画面并到现场处置。" : " 的离人计时已达阈值，请核对画面。"),event.id);
       });
       store("sg-seen",seen,sessionStorage); store("sg-acknowledged",acknowledged,sessionStorage);
       var signature = JSON.stringify([data.recent_events,data.active_events]);
@@ -933,7 +927,6 @@
     if (document.hidden) {
       controllers.forEach(function (controller) { controller.abort(); }); finishNumbers();
       frames.forEach(function (frame) { clearTimeout(frame.timer); frame.timer = 0; frame.generation++; frameUnavailable(frame,"paused","页面已隐藏，预览已暂停"); });
-      if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(function () {});
     } else { schedule(0); frames.forEach(function (frame) { scheduleFrame(frame,0); }); }
   });
   window.addEventListener("pagehide",function () {

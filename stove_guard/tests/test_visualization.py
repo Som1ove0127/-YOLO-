@@ -115,3 +115,9 @@ def test_real_camera_cannot_disable_freeze_with_synthetic_metadata():
     frame = np.full((180, 320, 3), 120, dtype=np.uint8)
     results = [pipeline.process(FramePacket(frame, 100 + i, i, meta={"source": "synthetic"}), now=100 + i) for i in range(14)]
     assert any(o.fault_kind == "frozen" for o in results)
+
+
+def test_flame_is_red_in_opencv_bgr():
+    from stove_guard.visualization import box_colour
+    for label in ("flame", "gas-stove-flame", "flame-under-pot"):
+        assert box_colour(label) == (53, 57, 229)

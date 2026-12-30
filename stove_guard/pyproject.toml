@@ -8,6 +8,9 @@ version = "0.1.0"
 description = "Local visual monitoring and unattended-flame warning graduation project"
 requires-python = ">=3.10"
 
+[project.optional-dependencies]
+desktop = ["PySide6==6.12.1"]
+
 [project.scripts]
 stove-guard = "stove_guard.cli:main"
 

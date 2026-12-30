@@ -185,18 +185,46 @@ def test_zero_volume_does_not_play_sound_or_speech(db, monkeypatch):
         notifier.close()
 
 
-def test_speech_starts_at_60_seconds_and_failure_is_visible(db, monkeypatch):
-    beep, speech = Mock(), Mock(return_value=(False, "无中文语音包"))
+def test_speech_follows_the_actual_threshold_and_falls_back(db, monkeypatch):
+    beep, speech = Mock(), Mock(return_value=(True, "已播报"))
     monkeypatch.setattr(audio, "play_local_sound", beep)
     monkeypatch.setattr(audio, "speak_local_warning", speech)
     notifier = Notifier(db)
     try:
-        assert notifier._send_local({}, replace(payload(1), elapsed_seconds=59))[0]
-        assert not speech.called
-        assert notifier._send_local({}, payload(1)) == (False, "无中文语音包")
-        speech.assert_called_once_with(60)
+        assert notifier._send_local({}, replace(payload(1), elapsed_seconds=8))[0]
+        assert "8秒" in speech.call_args.args[1][0] and not beep.called
+        speech.return_value = False, "无中文语音包"
+        ok, detail = notifier._send_local({}, payload(1))
+        assert ok and "无中文语音包" in detail
+        beep.assert_called_once_with("notice", 60)
     finally:
         notifier.close()
+
+
+def test_replay_voice_opt_in_and_stop_on_end(db, monkeypatch):
+    speech = Mock(return_value=(True, "已播报"))
+    monkeypatch.setattr(audio, "speak_local_warning", speech)
+    event = db.open_event(camera_id="1", started_at=iso(), rule_version="test", source_kind="video",
+                          model_version="test", zone_version="test")
+    notifier = Notifier(db)
+    try:
+        assert not notifier._send_local({}, payload(event))[0]
+        assert not speech.called
+        db.set_setting("replay_voice", True)
+        assert notifier._send_local({}, payload(event))[0]
+        _, words, allowed = speech.call_args.args
+        assert "录像分析" in words[0] and allowed()
+        db.close_event(event, ended_at=utc_now(), end_reason="video_ended")
+        assert not allowed()
+    finally:
+        notifier.close()
+
+
+def test_spoken_levels_describe_risk_and_time():
+    assert "1分钟" in audio.voice_text("notice", 60)[0]
+    assert "警示" in audio.voice_text("warning", 100)[0]
+    assert "干烧风险" in audio.voice_text("emergency", 240)[1]
+    assert "仿真" in audio.voice_text("warning", 3, "demo")[0]
 
 
 def test_local_webhook_and_smtp_end_to_end(db, monkeypatch):
@@ -305,4 +333,29 @@ def test_queued_target_revalidated_before_delivery(db, change):
         assert not sender.called
         assert db.last_delivery(tid)["status"] == "skipped"
     finally:
+        notifier.close()
+
+
+def test_voice_does_not_wait_for_slow_webhook(db):
+    event_id = opened(db)
+    db.add_target(name="webhook", channel="webhook", contact="http://localhost")
+    db.add_target(name="local", channel="local")
+    speaking, release = threading.Event(), threading.Event()
+
+    def webhook(*args):
+        release.wait(5)
+        return True, "ok"
+
+    def voice(*args):
+        speaking.set()
+        return True, "ok"
+
+    notifier = Notifier(db, senders={"webhook": webhook, "local": voice})
+    try:
+        assert notifier.dispatch(payload(event_id)) == 2
+        assert speaking.wait(2)
+        assert not notifier.flush(.02)
+    finally:
+        release.set()
+        notifier.flush()
         notifier.close()
