@@ -15,8 +15,11 @@ from stove_guard.profiles import FLAME, model_key
 
 def exercise(test, video, flame, pot):
     client, store, service = test['client'], test['storage'], test['service']
+    # Reproduce the original single-model trials independently of the deployed R18S profile.
+    if model_key(flame, FLAME) == 'r18s':
+        flame = Path(shutil.copyfile(flame, test['root'] / 'standalone.pt'))
     service.update_settings(dict(device='0', inference_fps=10, preview_fps=10, stove_zoom=True,
-                                 weights_path=str(flame.relative_to(ROOT)),
+                                 weights_path=str(flame),
                                  cookware_weights_path=str(pot.relative_to(ROOT))))
     local = test['root'] / 'videos/copy.mp4'
     local.parent.mkdir(exist_ok=True)

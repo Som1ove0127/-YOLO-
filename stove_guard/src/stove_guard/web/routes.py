@@ -685,6 +685,10 @@ def build_router(site: Site) -> Router:
                            "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式")
             if detector.get("weights"):
                 flame_state = model_key(detector["weights"], FLAME).upper() + " · " + flame_state
+            if detector.get("warm_calls") or detector.get("warm_error"):
+                flame_state += f" · R13 暖色复查 {detector['warm_calls']} 次，补检 {detector['warm_hits']} 帧"
+                if detector.get("warm_error"):
+                    flame_state += " · 暖色复查异常"
             person_state = "已加载" if detector.get("person_backend_loaded") or "person" in names else "未确认"
             if detector.get("cookware_backend_loaded"):
                 pot_state = "已加载"
@@ -723,8 +727,8 @@ def build_router(site: Site) -> Router:
 
         body = f"""
 <section class="hero"><div><h1>模型与数据</h1>
-<p class="muted"><strong>当前全局检测配置</strong>　火焰 {configured_name(weights_path, FLAME)}　·　锅具 {configured_name(Path(cookware_path) if config.cookware_weights else None, POT)}　·　人体 {configured_name(coco_path)}</p>
-<p class="hint">自动发现优先使用火焰 R13、锅具 R15，人体默认使用 COCO YOLO11n。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
+<p class="muted"><strong>当前全局检测配置</strong>　火焰 {configured_name(weights_path, FLAME)}{" + R13 暖色复查" if config.warm_weights else ""}　·　锅具 {configured_name(Path(cookware_path) if config.cookware_weights else None, POT)}　·　人体 {configured_name(coco_path)}</p>
+<p class="hint">自动发现优先使用 R18S 与 R13 组合、锅具 R15，人体默认使用 COCO YOLO11n。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
 {training_html}<script src="{H.asset('training.js')}" defer></script>
 {panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">

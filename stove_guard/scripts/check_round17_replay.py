@@ -24,13 +24,15 @@ WORK = [[.54, .67], [.80, .64], [.82, 1], [.54, 1]]
 DIGEST = "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d"
 
 
-def exercise(test, video, device, legacy):
+def exercise(test, video, device, legacy, current=False):
     client, store, service = test["client"], test["storage"], test["service"]
     from stove_guard.profiles import FLAME, POT
 
     settings = dict(device=device, inference_fps=10, preview_fps=10, stove_zoom=True)
     if legacy:
         settings.update(weights_path=FLAME["v7"], cookware_weights_path=POT["v2"])
+    elif not current:
+        settings.update(weights_path=FLAME["r13"], cookware_weights_path=POT["r15"])
     service.update_settings(settings)
     directory = test["root"] / "videos"
     directory.mkdir(exist_ok=True)
@@ -64,14 +66,17 @@ def exercise(test, video, device, legacy):
         assert [(p["flame"], p["pot"], p["person"]) for p in pictures] == [
             (True, True, True), (True, True, False)]
     assert not store.list_events()
-    assert all((r["flame_model"], r["cookware_model"]) == (
-        ("V7", "V2") if legacy else ("R13", "R15")) for r in pictures)
+    expected = ("V7", "V2") if legacy else ("R18S + R13 暖色复查" if current else "R13", "R15")
+    assert all((r["flame_model"], r["cookware_model"]) == expected for r in pictures)
     result = client.post("/defense/start", form=dict(csrf=client.csrf, camera=cid, profile="demo",
                                                      notice=2, warning=5, emergency=8))
     assert result.headers.get("location") == "/defense", result.headers
     deadline = time.monotonic() + 110
+    details = {}
     while time.monotonic() < deadline:
         c = next(s for s in service.status()["cameras"] if s["camera_id"] == str(cid))
+        if c["detector"].get("flame_input_size"):
+            details = c["detector"]
         if c.get("playback_ended"):
             break
         if c.get("error"):
@@ -88,7 +93,11 @@ def exercise(test, video, device, legacy):
     assert set(summary["milestones"]) == {"notice", "warning", "emergency"}
     assert event["source_kind"] == "video" and event["peak_level"] == "emergency"
     assert store.summarize_events(source_kind="live")["totals"]["events"] == 0
-    assert event["model_version"] == ("flame-v7+pot-v2+yolo11n" if legacy else "flame-r13+pot-r15+yolo11n")
+    expected_model = ("flame-v7+pot-v2+yolo11n" if legacy else
+                      "flame-r18s-960+warm-r13+pot-r15+yolo11n" if current else "flame-r13+pot-r15+yolo11n")
+    assert event["model_version"] == expected_model
+    if current:
+        assert details["flame_input_size"] == 960 and not details["warm_error"]
     assert event["end_reason"] == "video_ended"
     assert (service.snapshot_root / event["snapshot_path"]).is_file()
     assert service.live_jpeg(str(cid))
@@ -96,7 +105,8 @@ def exercise(test, video, device, legacy):
     assert client.get("/events/" + str(event["id"])).status == 200
     return dict(pages=pages, device=device, images=pictures, video_sha256=DIGEST, stove=STOVE, work=WORK,
                 replay=summary, model=event["model_version"], rule=event["rule_version"],
-                end=event["end_reason"], snapshot=True, live_events=0)
+                end=event["end_reason"], snapshot=True, live_events=0, seconds=[2,5,8],
+                last_polled_warm_calls=details.get("warm_calls"), last_polled_warm_hits=details.get("warm_hits"))
 
 
 if __name__ == "__main__":
@@ -104,7 +114,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("--device", choices=["cpu", "0"], default="cpu")
-    parser.add_argument("--legacy", action="store_true")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--legacy", action="store_true")
+    choice.add_argument("--current", action="store_true", help="Verify automatic R18S with warm review")
     args = parser.parse_args()
     if sha256(args.video) != DIGEST:
         raise ValueError("Different video. Select matching regions and thresholds first.")
@@ -112,9 +124,9 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         fixture = site.__wrapped__(Path(tmp))
         try:
-            report = exercise(next(fixture), args.video, args.device, args.legacy)
+            report = exercise(next(fixture), args.video, args.device, args.legacy, args.current)
         finally:
             next(fixture, None)
-    name = ("legacy" if args.legacy else "default") + "_" + args.device + ".json"
+    name = ("legacy" if args.legacy else "r18s_warm" if args.current else "default") + "_" + args.device + ".json"
     (OUT / name).write_text(json.dumps(report, indent=2), encoding="utf8")
     print("PASS", name)

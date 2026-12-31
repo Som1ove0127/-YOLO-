@@ -1380,12 +1380,37 @@ def test_training_dashboard_separates_config_baselines_and_experiments(site):
     service.update_settings({"weights_path": FLAME["v7"], "cookware_weights_path": POT["v2"]})
     page = client.get("/models").text
     assert "当前全局检测配置" in page and "火焰 V7" in page and "锅具 V2" in page
-    assert "R18 仅供实验对比" in page
+    assert "R18S 单模型" in page and "R18S + R13 暖色复查 · 组合复测" in page
+    assert "组合未测 mAP" in page and "41/50" in page
     payload = data_payload(web_routes.PROJECT_ROOT)
-    assert payload["default"] == {"flame": "r13", "pot": "pot_r15"}
+    assert payload["default"] == {"flame": "r18_flame_s_42", "pot": "pot_r15"}
     runs = payload["runs"]
     assert len(runs["r13"]["points"]) == 20 and len(runs["pot_r15"]["points"]) == 12
     assert len(runs["r13"]["nist"]["hit_seconds"]["large_fire"]) == 34
     assert "map50" not in runs["pot_r15"]["old_val"]
     assert all(row["label"].startswith("R18") for key, row in runs.items() if key.startswith("r18_"))
     assert service.settings["weights_path"] == FLAME["v7"]
+
+
+def test_r18s_automatic_pair_and_manual_override(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, default_flame
+    service = site["service"]
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    primary, warm = (tmp_path / FLAME[k] for k in ("r18s", "r13"))
+    primary.parent.mkdir(parents=True)
+    primary.touch()
+    assert default_flame(tmp_path) is None
+    warm.parent.mkdir(parents=True)
+    warm.touch()
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    assert "火焰 R18S + R13 暖色复查" in client.get("/models").text
+    config = service._detector_config({"width": 1280}, project_root=tmp_path)
+    assert config.weights == str(primary) and config.warm_weights == str(warm)
+    assert config.flame_imgsz == 960 and config.imgsz == 640 and config.cookware_imgsz is None
+    assert service._detector_config({"width": 720}, project_root=tmp_path).flame_imgsz == 640
+    assert config.copy().warm_weights == str(warm) and config.copy().flame_imgsz == 960
+    service.update_settings({"imgsz": 832})
+    assert service._detector_config({"width": 1280}, project_root=tmp_path).flame_imgsz == 832
+    old = service._detector_config({"weights": FLAME["r13"]}, project_root=tmp_path)
+    assert old.weights == str(warm) and not old.warm_weights and not old.flame_imgsz

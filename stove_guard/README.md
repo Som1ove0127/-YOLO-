@@ -20,12 +20,13 @@ $python = ".\.venv\Scripts\python.exe"
 
 | 用途 | 路径 | 说明 |
 | --- | --- | --- |
-| 火焰 R13 | `models/runs/r13v21_flame_balance/blend50.pt` | 默认置信度 0.45 |
+| 火焰 R18S | `models/runs/r18_flame_s_42/weights/best.pt` | YOLO11s，种子 42，默认置信度 0.45 |
+| 火焰 R13 | `models/runs/r13v21_flame_balance/blend50.pt` | 暖色明火复查与旧版回退 |
 | 锅具 R15 | `models/runs/r15_review_cookware/weights/best.pt` | 默认置信度 0.35 |
 | 人体 | `models/pretrained/yolo11n.pt` | COCO 人体类别 |
 | 蓝火辅助 V9 | `models/runs/flame_v9_composite/weights/best.pt` | 可选，用于已标定灶台的局部复查 |
 
-[权重选择规则](src/stove_guard/profiles.py) 依次尝试火焰 R13、V7、早期基线，锅具 R15、V2。R18 仅用于[实验比较](docs/第18批模型训练与视频回归.md)。启动后在 **系统管理 → 模型与数据** 核对实际加载的权重。没有相应权重时，不能复现报告中的模型效果。
+[权重选择规则](src/stove_guard/profiles.py) 优先使用 [R18S 主检与 R13 暖色复查](docs/R18S输入尺寸与暖色复查.md)，组合不完整时依次尝试 R13、V7、早期基线。锅具依次尝试 R15、V2。启动后在 **系统管理 → 模型与数据** 核对实际加载的权重。没有相应权重时，不能复现报告中的模型效果。
 
 ```powershell
 & $python -m stove_guard serve --open --port 8080

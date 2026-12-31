@@ -103,7 +103,9 @@ def run():
         capture("console")
         win.web.setUrl(ui["QUrl"](owner.url + "models"))
         wait(lambda: js("!!document.querySelector('[data-host-resources]')"), "models")
-        wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r13", "R13 baseline")
+        wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r18_flame_s_42", "R18S primary")
+        assert js("document.body.innerText.includes('R18S + R13 暖色复查 · 组合复测')")
+        js("var runs=document.querySelector('[data-mv-run]');runs.value='r13';runs.dispatchEvent(new Event('change'))")
         assert js("document.querySelector('[data-mv-origin]').textContent.includes('插值')")
         assert js("document.querySelector('[data-mv-video]').textContent.includes('34/50')")
         js("var taskSelect=document.querySelector('[data-mv-task]');taskSelect.value='pot';taskSelect.dispatchEvent(new Event('change'))")
@@ -111,7 +113,8 @@ def run():
         js("var splitSelect=document.querySelector('[data-mv-split]');splitSelect.value='old_val';splitSelect.dispatchEvent(new Event('change'))")
         assert js("document.querySelector('[data-mv-kpis] strong').textContent") == "未测"
         if (target / "models/runs/r13v21_flame_balance/blend50.pt").is_file():
-            assert js("document.body.innerText.includes('火焰 R13 · 0.45')")
+            primary = "R18S" if (target / "models/runs/r18_flame_s_42/weights/best.pt").is_file() else "R13"
+            assert js(f"document.body.innerText.includes('火焰 {primary} · 0.45')")
             assert js("document.body.innerText.includes('锅具 R15 · 0.35')")
             js("Array.from(document.querySelectorAll('summary')).find(n=>n.innerText.includes('降低阈值')).click()")
             assert js("document.body.innerText.includes('23.4%–59.3%')")

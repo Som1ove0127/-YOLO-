@@ -1,0 +1,36 @@
+{
+  "weights_sha256": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592",
+  "params": {
+    "imgsz": 960,
+    "conf": 0.001,
+    "iou": 0.7,
+    "batch": 4,
+    "half": false
+  },
+  "metrics": {
+    "validation": {
+      "images": 24,
+      "targets": 12,
+      "map50": 0.710094,
+      "map50_95": 0.296379
+    },
+    "old_val": {
+      "images": 15,
+      "targets": 11,
+      "map50": 0.322978,
+      "map50_95": 0.154227
+    },
+    "test": {
+      "images": 34,
+      "targets": 25,
+      "map50": 0.389471,
+      "map50_95": 0.103956
+    },
+    "prior": {
+      "images": 17,
+      "targets": 9,
+      "map50": 0.480985,
+      "map50_95": 0.147866
+    }
+  }
+}

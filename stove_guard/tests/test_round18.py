@@ -153,3 +153,63 @@ def test_saved_comparisons_match_frozen_inputs(comparison):
         assert replay['events'] == len(summary['event_ids'])
         assert replay['passed'] == (replay['events'] == 1 and set(summary['milestones']) == levels)
     assert read('replay_r13_newpot')['pot_sha'] == pans['trials'][pot.TRIAL]['best']
+
+
+def test_round18_warm_review_requires_both_model_and_color():
+    import numpy as np
+    from stove_guard.detector import DetectorConfig, StoveDetector, Zone
+
+    class Fake:
+        class_names = {0: 'flame'}
+        rows = []
+
+        def predict(self, frame, conf):
+            return self.rows
+
+        def class_name(self, index):
+            return self.class_names[index]
+
+    primary, helper = Fake(), Fake()
+    zone = Zone.from_dict([[0,0], [.5,0], [.5,1], [0,1]])
+    detector = StoveDetector(DetectorConfig(warm_weights='aux.pt'), stove_zone=zone, backend=primary)
+    detector._warm_backend = helper
+    detector._mode = 'custom'
+    red = np.full((64, 96, 3), (0, 50, 255), dtype=np.uint8)
+    assert not detector.detect(red, 1).flame_present
+    helper.rows = [(0, .9, (55, 5, 80, 30)), (0, .4, (5, 5, 30, 30))]
+    assert not detector.detect(red, 2).flame_present
+    helper.rows = [(0, .9, (5, 5, 30, 30))]
+    assert not detector.detect(red * 0, 3).flame_present
+    assert detector.detect(red, 4).flame_present
+    primary.rows = helper.rows
+    assert len(detector.detect(red, 5).boxes) == 1
+    assert detector.status()['warm_calls'] == 4 and detector.status()['warm_hits'] == 1
+    primary.rows = []
+    helper.predict = lambda *_: 1/0
+    failed = detector.detect(red, 6)
+    assert not failed.valid and '暖色火焰复查失败' in failed.error
+
+
+def test_scale_and_warm_evidence():
+    folder = SCRIPTS.parent / 'docs/evidence/round18'
+
+    def read(name):
+        return json.loads((folder / (name + '.json')).read_bytes())
+
+    trials = read('comparison')['trials']
+    audit, warm = read('clip_audit'), read('warm')
+    assert all(row['min_distance'] > 8 and not row['within_8'] for row in audit['train_screen'].values())
+    assert warm['primary'] == trials['r18_flame_s_42']['best'] and warm['warm'] == trials['r13']['best']
+    for key in ['r13', 'r18_flame_s_42', 'r18_flame_n_42']:
+        scale = read('scale_' + key + '_960')
+        ap = read(key + '_ap960')
+        assert trials[key]['best'] == scale['best'] == audit['trials'][key]['best'] == ap['weights_sha256']
+        assert scale['clip']['frames'] == audit['frames'] == audit['trials'][key]['frames']
+        assert scale['size'] == ap['params']['imgsz'] == 960
+        assert scale['video_sha256'] == audit['video_sha256']
+    for device in ['cpu', '0']:
+        result = read('r18s_warm_' + device)
+        assert result['device'] == device and result['video_sha256'] == audit['video_sha256']
+        assert result['model'] == 'flame-r18s-960+warm-r13+pot-r15+yolo11n'
+        assert set(result['replay']['milestones']) == {'notice', 'warning', 'emergency'}
+        assert len(result['replay']['event_ids']) == 1 and result['snapshot'] and not result['live_events']

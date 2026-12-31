@@ -1,0 +1,108 @@
+{
+  "video_sha256": "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d",
+  "stove": [
+    [
+      0.09,
+      0.81
+    ],
+    [
+      0.34,
+      0.58
+    ],
+    [
+      0.63,
+      0.6
+    ],
+    [
+      0.48,
+      0.92
+    ],
+    [
+      0.09,
+      0.87
+    ]
+  ],
+  "frames": 600,
+  "train_screen": {
+    "flame_candidate_v3_reviewed": {
+      "images": 2286,
+      "min_distance": 14,
+      "within_8": 0
+    },
+    "flame_v4": {
+      "images": 275,
+      "min_distance": 20,
+      "within_8": 0
+    },
+    "flame_v5": {
+      "images": 335,
+      "min_distance": 20,
+      "within_8": 0
+    },
+    "flame_v6": {
+      "images": 320,
+      "min_distance": 18,
+      "within_8": 0
+    },
+    "flame_v7": {
+      "images": 384,
+      "min_distance": 16,
+      "within_8": 0
+    },
+    "flame_v9_composite": {
+      "images": 476,
+      "min_distance": 16,
+      "within_8": 0
+    },
+    "round13_v2_1/flame": {
+      "images": 97,
+      "min_distance": 20,
+      "within_8": 0
+    },
+    "round18/flame": {
+      "images": 249,
+      "min_distance": 16,
+      "within_8": 0
+    }
+  },
+  "conf": 0.45,
+  "imgsz": 640,
+  "iou": 0.5,
+  "trials": {
+    "r13": {
+      "best": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592",
+      "frames": 600,
+      "any_flame": 600,
+      "in_zone": 600,
+      "longest_gap_frames": 0
+    },
+    "r18_flame_n_42": {
+      "best": "969ce8946af94d3199096375a065da881a64140eef782a214603e870bc1d2111",
+      "frames": 600,
+      "any_flame": 592,
+      "in_zone": 592,
+      "longest_gap_frames": 4
+    },
+    "r18_flame_s_42": {
+      "best": "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed",
+      "frames": 600,
+      "any_flame": 37,
+      "in_zone": 37,
+      "longest_gap_frames": 207
+    },
+    "r18_flame_r13_42": {
+      "best": "34f0afc2837ca3eccb978734a614674bd7ba990484a39fd6257d1c5fd15e420d",
+      "frames": 600,
+      "any_flame": 384,
+      "in_zone": 384,
+      "longest_gap_frames": 20
+    },
+    "r18_flame_n_73": {
+      "best": "420de478cd8ca01d5c2bc212c880522a28cd1f94b8c110476e3d8c5ce0982b2a",
+      "frames": 600,
+      "any_flame": 0,
+      "in_zone": 0,
+      "longest_gap_frames": 600
+    }
+  }
+}

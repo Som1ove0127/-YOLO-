@@ -204,6 +204,8 @@ class DetectorConfig:
     stove_zoom: bool = False
     blue_weights: str | None = None
     cookware_imgsz: int | None = None
+    flame_imgsz: int | None = None
+    warm_weights: str | None = None
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -223,6 +225,8 @@ class DetectorConfig:
             "stove_zoom": self.stove_zoom,
             "blue_weights": self.blue_weights,
             "cookware_imgsz": self.cookware_imgsz,
+            "flame_imgsz": self.flame_imgsz,
+            "warm_weights": self.warm_weights,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -331,6 +335,9 @@ class StoveDetector:
         self._call_count = 0
         self._flame_hits = 0
         self._blue_backend = None
+        self._warm_backend = None
+        self._warm_calls = self._warm_hits = 0
+        self._warm_error = ""
         self._blue_failed = False
         self._blue_calls = 0
         self._zoom_calls = 0
@@ -362,7 +369,9 @@ class StoveDetector:
             weights = self.config.weights
             if weights:
                 try:
-                    self._backend = _YoloBackend(weights, self.config.imgsz, self.config.device)
+                    opts = {"iou": .50} if self.config.warm_weights else {}
+                    self._backend = _YoloBackend(weights, self.config.flame_imgsz or self.config.imgsz,
+                                                 self.config.device, **opts)
                     self._backend.low_light = self.config.low_light
                     self._mode = "custom"
                     names = self._class_names(self._backend)
@@ -418,6 +427,9 @@ class StoveDetector:
             "cookware_error": self._pot_error,
             "class_names": list(self._class_names(self._backend).values()) if self._backend is not None else [],
             "flame_input_size": self._full_size,
+            "warm_calls": self._warm_calls,
+            "warm_hits": self._warm_hits,
+            "warm_error": self._warm_error,
             "stove_zoom": self.config.stove_zoom,
             "blue_calls": self._blue_calls,
             "blue_failed": self._blue_failed,
@@ -511,6 +523,18 @@ class StoveDetector:
                     if self._flame_in_stove_zone(box, width, height):
                         pot_present = True
                         pot_conf = max(pot_conf, score)
+
+            if self.config.warm_weights and flame_ids and not flame_present and not error:
+                try:
+                    extra = self._warm_candidates(frame)
+                    if extra:
+                        boxes.extend(extra)
+                        flame_present = True
+                        flame_conf = max(b.confidence for b in extra)
+                        self._warm_hits += 1
+                except Exception as exc:
+                    self._warm_error = f"{type(exc).__name__}: {exc}"
+                    error = "暖色火焰复查失败：" + self._warm_error
 
             if self.config.stove_zoom and flame_ids and not flame_present and not error:
                 candidate = self._local_candidate(frame, flame_ids, rows)
@@ -614,6 +638,28 @@ class StoveDetector:
         return any(name.casefold() == "cookware" for name in names.values())
 
     # ----------------------------------------------------------------- helpers
+    def _warm_candidates(self, frame: np.ndarray) -> list[Box]:
+        """Accept only in-zone detections by a second model with visible warm pixels."""
+        if self._warm_backend is None:
+            self._warm_backend = _YoloBackend(self.config.warm_weights, 640, self.config.device, iou=.50)
+            if "flame" not in {v.casefold() for v in self._warm_backend.class_names.values()}:
+                self._warm_backend = None
+                raise ValueError("辅助权重缺少 flame 类别")
+        self._warm_calls += 1
+        h, w = frame.shape[:2]
+        found = []
+        for cls, score, coords in self._warm_backend.predict(frame, self.config.flame_conf):
+            if self._warm_backend.class_name(cls).casefold() != "flame" or score < self.config.flame_conf:
+                continue
+            box = Box(*coords, score, "flame")
+            if not self._flame_in_stove_zone(box, w, h):
+                continue
+            x, y, r, b = map(int, coords)
+            if warm_flame_ratio(frame[max(0, y):b, max(0, x):r], 110, 150) >= .10:
+                found.append(box)
+        self._warm_error = ""
+        return found
+
     def _blue_candidate(self, frame, weak: list[Box]) -> Box | None:
         """Require agreement with a weak primary box. Colour alone never triggers."""
         import cv2

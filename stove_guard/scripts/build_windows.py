@@ -52,7 +52,7 @@ def payload():
     for name in sorted(records):
         copy(ROOT / "docs/evidence" / (name + ".json"), evidence / (name + ".json"))
     for relative in ("round13_v2/r13v21_flame_scale.csv", "round15/cookware.csv",
-                     "round14/profiles.json", "round14/ap.json", "round15/comparison.json",
+                     "round14/profiles.json", "round14/ap.json", "round15/comparison.json", "round18/warm.json",
                      "round16/comparison.json", "round17/thresholds.json", "round18/comparison.json", "round18/pot_comparison.json", "round18/nist.json", "round18/r18_flame_n_42.csv", "round18/r18_flame_s_42.csv", "round18/r18_flame_r13_42.csv", "round18/r18_flame_n_73.csv", "round18/r18_cookware_42.csv"):
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     sys.path.insert(0, str(ROOT / "src"))

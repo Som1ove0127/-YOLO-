@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key
+from .profiles import FLAME, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -415,13 +415,16 @@ class MonitorService:
             rule += f"-replay-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
         elif source_type == "demo":
             rule += f"-demo-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
+        flame_version = model_key(detector.config.weights, FLAME)
+        if detector.config.warm_weights:
+            flame_version += f"-{detector.config.flame_imgsz}+warm-r13"
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
             rule_version=rule,
             source_kind=source_kind(row.get("source")),
             model_version=("synthetic" if source_kind(row.get("source")) == "demo"
-                           else f"flame-{model_key(detector.config.weights, FLAME)}+pot-{model_key(detector.config.cookware_weights, POT)}+{Path(detector.config.coco_model).stem}"),
+                           else f"flame-{flame_version}+pot-{model_key(detector.config.cookware_weights, POT)}+{Path(detector.config.coco_model).stem}"),
             zone_version=str(self._settings["zone_version"]),
         )
         recorder = EpisodeRecorder(
@@ -832,7 +835,12 @@ class MonitorService:
         blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
         hd_replay = (self._replay_camera_id is not None and str(row.get("id")) == self._replay_camera_id
                      and source_kind(row.get("source")) == "video" and int(row.get("width") or 0) >= 960)
+        r18s = model_key(weights, FLAME) == "r18s"
+        helper = project_root / FLAME["r13"]
+        size = int(s["imgsz"])
         return DetectorConfig(
+            flame_imgsz=r18s_input_size(int(row.get("width") or 0), size) if r18s else None,
+            warm_weights=str(helper) if r18s and helper.is_file() else None,
             cookware_imgsz=max(960, int(s["imgsz"])) if hd_replay else None,
             blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) in {"r13", "v7"} else None,
             weights=weights or None,
@@ -865,7 +873,7 @@ class MonitorService:
         try:
             if trial and not (Path(__file__).resolve().parents[2] / IMAGE_TRIAL).is_file():
                 raise RuntimeError("本机未安装 V11 图片实验权重，请切回当前配置")
-            config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {})
+            config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
             if self._image_detector is None or self._image_config != config:
                 self._image_detector = StoveDetector(config)
                 self._image_config = config
@@ -884,9 +892,15 @@ class MonitorService:
             if not ok:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
+            flame_model = model_key(config.weights, FLAME).upper()
+            if trial:
+                flame_model = "V11 · 图片实验"
+            elif status["mode"] != "custom":
+                flame_model = "未加载火焰权重"
+            elif config.warm_weights:
+                flame_model += " + R13 暖色复查"
             return {
-                "flame_model": ("V11 · 图片实验" if trial else model_key(config.weights, FLAME).upper()
-                                if status["mode"] == "custom" else "未加载火焰权重"),
+                "flame_model": flame_model,
                 "cookware_model": (model_key(config.cookware_weights, POT).upper()
                                     if status["cookware_backend_loaded"] else "未加载锅具权重"),
                 "jpeg": encoded.tobytes(), "boxes": boxes, "elapsed_ms": round(elapsed, 1),

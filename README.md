@@ -45,7 +45,7 @@ $python = ".\.venv\Scripts\python.exe"
 ## 实现与验证
 
 - [检测器](stove_guard/src/stove_guard/detector.py) 负责目标识别与区域判断。[时序处理](stove_guard/src/stove_guard/temporal.py) 抑制短时波动，[状态机](stove_guard/src/stove_guard/state_machine.py) 负责离人计时和分级预警。
-- 自动发现优先使用火焰 R13、锅具 R15，人体默认使用 COCO YOLO11n。V7、V2 是历史回退版本，[R18](stove_guard/docs/第18批模型训练与视频回归.md) 仅供实验对比。可查阅[训练与验证对照](stove_guard/docs/第16批训练集与验证集复测.md)及[模型切换与视频验收](stove_guard/docs/第17批模型切换与视频验收.md)。
+- 自动发现优先使用 R18S 检测火焰，未检出时由 R13 复查暖色明火。锅具使用 R15，人体使用 COCO YOLO11n。详见[输入尺寸与组合复测](stove_guard/docs/R18S输入尺寸与暖色复查.md)、[训练对照](stove_guard/docs/第18批模型训练与视频回归.md)和[历史版本回放](stove_guard/docs/第17批模型切换与视频验收.md)。
 - [安装与运行](stove_guard/docs/安装与运行.md) 介绍源码启动、监测配置与排错。[桌面端说明](stove_guard/docs/desktop_app_plan.md) 介绍客户端运行与打包。[测试报告](stove_guard/docs/测试报告.md) 区分源码副本与本机完整环境的验证范围。
 
 **适用范围**　系统提示持续离人用火风险。锅具识别仅作辅助，摄像头无法直接测量锅内液位或温度。蓝火、遮挡和跨厨房场景仍有漏检、误检风险。系统不控制燃气阀，使用时仍需人员看护。

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 FLAME = {
+    "r18s": "models/runs/r18_flame_s_42/weights/best.pt",
     "v7": "models/runs/flame_v7/weights/best.pt",
     "r13": "models/runs/r13v21_flame_balance/blend50.pt",
     "r14": "models/runs/r14_blue/weights/best.pt",
@@ -20,6 +21,8 @@ POT = {
 
 
 def default_flame(root: Path) -> Path | None:
+    if all((root / FLAME[k]).is_file() for k in ("r18s", "r13")):
+        return root / FLAME["r18s"]
     return next(
         (root / FLAME[k] for k in ("r13", "v7", "baseline") if (root / FLAME[k]).is_file()),
         None,
@@ -31,6 +34,11 @@ def default_cookware(root: Path) -> Path | None:
         (root / POT[k] for k in ("r15", "v2") if (root / POT[k]).is_file()),
         None,
     )
+
+
+def r18s_input_size(width: int, base: int) -> int:
+    """Resolve distant burners on HD inputs, retaining custom inference sizes."""
+    return 960 if width >= 960 and base == 640 else base
 
 
 def model_key(weights, catalog):

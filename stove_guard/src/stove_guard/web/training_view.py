@@ -10,7 +10,7 @@ from . import html as H
 
 EVIDENCE = Path("docs/evidence/round18")
 TRIALS = {
-    "r13": ("flame", "R13 · 默认基线", "round13_v2/r13v21_flame_scale.csv", "r13"),
+    "r13": ("flame", "R13 · 历史基线", "round13_v2/r13v21_flame_scale.csv", "r13"),
     "r18_flame_n_42": ("flame", "R18 · YOLO11n · 种子 42", "r18_flame_n_42.csv", "r18_flame_n_42"),
     "r18_flame_s_42": ("flame", "R18 · YOLO11s · 种子 42", "r18_flame_s_42.csv", "r18_flame_s_42"),
     "r18_flame_r13_42": ("flame", "R18 · R13 微调 · 种子 42", "r18_flame_r13_42.csv", "r18_flame_r13_42"),
@@ -73,7 +73,7 @@ def data_payload(root: Path) -> dict:
             "old_val": record.get("old_val"), "blue": record.get("blue"),
             "nist": video,
         }
-    return {"runs": runs, "default": {"flame": "r13", "pot": "pot_r15"},
+    return {"runs": runs, "default": {"flame": "r18_flame_s_42", "pot": "pot_r15"},
             "metrics": {key: {"label": value[0], "direction": value[2], "scale": value[3]}
                         for key, value in METRICS.items()}}
 
@@ -106,19 +106,28 @@ def _matrix(test: dict, label: str) -> str:
 
 def render(root: Path) -> str:
     payload = data_payload(root)
-    flame = payload["runs"]["r13"]["test"]
+    flame = payload["runs"][payload["default"]["flame"]]["test"]
     pot = payload["runs"]["pot_r15"]["test"]
+    combined = json.loads((root / EVIDENCE / "warm.json").read_bytes())
+    for field, key in (("primary", "r18_flame_s_42"), ("warm", "r13")):
+        if combined[field] != _read(root, "flame", key)["best"]:
+            raise ValueError("Combined detector weight mismatch")
+    actual = combined["test"]
+    hits, total = combined["video"]["large_fire"]
     summary = ''.join((
-        _summary_card("火焰 R13 · 留出 mAP50", _pct(flame["map50"]), f"{flame['images']} 张 · 开发留出", "◉"),
-        _summary_card("火焰 R13 · 召回率", _pct(flame["recall"]), f"命中 {flame['tp']} / {flame['tp'] + flame['fn']} 框 · 阈值 0.45", "↗"),
+        _summary_card("R18S 单模型 · 留出 mAP50", _pct(flame["map50"]), f"{flame['images']} 张 · 固定输入 640", "◉"),
+        _summary_card("R18S 单模型 · 召回率", _pct(flame["recall"]), f"命中 {flame['tp']} / {flame['tp'] + flame['fn']} 框 · 阈值 0.45", "↗"),
         _summary_card("锅具 R15 · 留出 mAP50", _pct(pot["map50"]), f"{pot['images']} 张 · 开发留出", "▱"),
         _summary_card("锅具 R15 · 召回率", _pct(pot["recall"]), f"命中 {pot['tp']} / {pot['tp'] + pot['fn']} 框 · 阈值 0.35", "↗"),
     ))
     control = f'''<section class="mv-shell" id="training-analysis" aria-labelledby="mv-title">
       <div class="mv-heading"><div><span class="mv-eyebrow">MODEL LAB · OFFLINE EVIDENCE</span>
-      <h2 id="mv-title">训练分析台</h2><p>上方配置用于检测。下列四项固定展示默认基线的开发留出结果。切换实验版本只更新图表，R18 仅供实验对比。</p></div>
+      <h2 id="mv-title">训练分析台</h2><p>下方为单模型开发留出结果。切换图表不会改变检测配置。</p></div>
       <span class="mv-local"><i></i>本地记录 · 离线可用</span></div>
       <div class="mv-stat-grid">{summary}</div>
+      <p class="mv-provenance"><strong>R18S + R13 暖色复查 · 组合复测</strong>　输入 640 / 960，阈值 0.45。
+        开发留出 {actual['images']} 张，精确率 {_pct(actual['precision'])}，召回率 {_pct(actual['recall'])}，误框 {actual['fp']} 个。
+        NIST 大火片段检出 {hits}/{total} 帧。组合未测 mAP，以下曲线与对照表均为单模型数据。</p>
       <div class="mv-controls">
         <label>检测任务<select data-mv-task aria-label="选择检测任务"><option value="flame">火焰检测</option><option value="pot">锅具检测</option></select></label>
         <label>查看版本<select data-mv-run aria-label="选择训练版本"></select></label>
