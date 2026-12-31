@@ -9,7 +9,14 @@
 | --- | --- | --- | --- |
 | 域内测试集 test | `data/processed/round13_v2_1/flame` 的 test 分割 | 34 / 25 | 与 round18 报告同口径，可直接对比 0.7957 |
 | 跨域留出集 external | `data/external_test/round15/flame` | 35 / 31 | 完全不同来源的暖色火焰照片，检验域外泛化 |
-| 训练/验证 | `data/processed/r19/flame_v2` | train 447 / 303、val 50 / 48 | round18 去掉 val + r19 人工校对帧 |
+| 训练/验证 | `data/processed/r19/flame_v2` | train 447 / 303、val 50 / 48 | round18 去掉 val + r19 人工校对帧（含 150 张确认无目标的背景帧） |
+| 训练/验证（仅正样本） | `data/processed/r19/flame_v3` | train 297 / 303、val 50 / 48 | 同上但去掉背景帧，用于域适应微调 |
+| 跨域视频 | `data/incoming/video_eval/*.mp4` | 5 段 | 未参与训练，用于视频级检出率 |
+
+**评测脚本统一口径**：`scripts/expand/compare_r19.py`，ultralytics `val()` 默认参数
+（`conf=0.001`、`iou=0.7`、`imgsz=640`、`batch=8`）。**必须用 `conf=0.001`**：
+`conf=0.25` 会截断 PR 曲线，把同一模型的 mAP50 压低约 0.04（锅具 162 图：0.3477 → 0.3058）。
+`eval_sets.py` 的默认 `--conf` 已从 0.25 改为 0.001。
 
 `flame_v2/data.yaml` 的 `test:` 指域内测试集；`flame_v2/external.yaml` 的 `test:` 指跨域留出集。
 两者**必须分开报**：R18S 在域内是 0.798，在跨域上只有 0.106。
@@ -81,11 +88,13 @@
 | 测试集 | 图 / 框 | R15 mAP50 | R18 锅具 mAP50 |
 | --- | --- | --- | --- |
 | round18 报告用的切片 | 31 / 27 | 0.7416 | 0.7773 |
-| **完整 external_test/round15/cookware** | **162 / 147** | **0.3058**（P .445 / R .429） | **0.2838**（P .478 / R .437） |
+| **完整 external_test/round15/cookware（conf=0.001）** | **162 / 147** | **0.3477**（P .445 / R .429） | **0.3418**（P .478 / R .437） |
+| 同集但 conf=0.25（旧脚本，已废弃） | 162 / 147 | 0.3058 | 0.2838 |
 
-原始文件：`eval_full_sets.json`（脚本 `scripts/expand/eval_sets.py`）。
+原始文件：`eval_full_sets.json`、`compare_cookware.json`（脚本 `scripts/expand/eval_sets.py`、`compare_r19.py`）。
 
-结论：0.742 是偏乐观的 31 图切片，论文必须报全量 0.306，或两组并列并说明切片口径。
+结论：0.742 是偏乐观的 31 图切片，论文必须报全量 0.348（R15）/ 0.342（R18），或两组并列说明切片口径。
+`conf=0.25` 那组数字低于标准口径，只作为"阈值截断会压低 AP"的例子保留，不用于结论。
 
 ## 6. 域内 vs 跨域（火焰，R18S 默认主检）
 
@@ -105,3 +114,82 @@
 `scripts/expand/train_flame.py`：在 `flame_v2` 上训练（train = round18 去掉 val + 人工校对帧，
 val = round18 抽出的验证子集，test = 34 张域内测试集），输出 `train_<name>_<imgsz>.json`。
 跨域评测另用 `flame_v2/external.yaml`。
+
+`scripts/expand/train_recipe.py`：照抄 round18 的超参配方做可控实验，支持
+`--weights/--data/--name/--epochs/--imgsz/--freeze/--lr0/--batch/--workers/--seed`，
+训完自动评 val / test / external 三处并写 `train_<name>.json`。
+`compare_r19.py` 把多个权重放在同一份测试集上重评，输出 `compare_flame.{json,md}` 与
+`compare_cookware.{json,md}`。
+
+## 8. 扩样本的两种用法：从零重训 vs 域适应微调（本轮核心结论）
+
+同一份扩样本（`flame_v3`，297 张 / 303 框，无背景帧）在**同等训练预算**（40 epoch、640、batch 8）下：
+
+| 初始化 | 配方 | 域内 test（34/25） | 跨域 external（35/31） |
+| --- | --- | --- | --- |
+| COCO `yolo11s.pt` | 从零，lr 8e-4，不冻结 | 0.6501 | 0.1270 |
+| **R18S `best.pt`** | **微调，lr 3e-4，不冻结** | **0.8155** | **0.2562** |
+
+另一组不同预算的对照（说明"冻结 + 背景帧"更差）：
+
+| 实验 | 数据 | 配方 | 域内 test | 跨域 external |
+| --- | --- | --- | --- | --- |
+| `r19_s_640_fz8` | flame_v2（447 张，含 150 背景帧） | 120 ep，freeze 8 | 0.4520 | 0.1644 |
+| `r19_s_960` | flame_v2 | 100 ep，960，默认超参 | 0.6850 | 0.1188 |
+| `r19_s_v3_640` | ⚠ 实际读的是 flame_v2（yaml 路径写错），与 fz8 等价 | 120 ep | 0.4520 | 0.1644 |
+
+结论（可直接进论文）：
+1. 用 98 张人工校对帧**从零重训**，域内从 0.798 掉到 0.650（甚至 0.452），
+   因为 297 张的规模不足以重新学出稳定的火焰表征；
+2. 从已有域内模型 **R18S 出发做低学习率微调**（40 epoch、lr 3e-4、不冻结），
+   域内升到 0.8155（+1.7pp）、跨域升到 0.2562（+143%），**两端同时变好**；
+3. 带 150 张背景帧 + 冻结主干（fz8）是三种里最差的，说明"扩样本"本身不是充分条件，
+   **学习率、是否冻结、负样本比例**决定结果。
+
+原始文件：`train_r19_ft_640.json`、`train_r19_v3_scratch.json`、`train_r19_s_640_fz8.json`、
+`train_r19_s_960.json`、`compare_flame.json`。
+
+## 9. 锅具扩样本
+
+`cookware_v2`：train 900 图 / 1160 框、val 124 / 132（val 按 `sources.json` 的 source 分组抽 20%），
+test 固定为 162 图 / 147 框的完整 external 集。
+
+| 模型 | 训练 | 跨域 test（162/147） | 域内 val（124/132） |
+| --- | --- | --- | --- |
+| R15（现默认） | 旧 | 0.3477 | 0.8138 |
+| R18 锅具 | 旧 | 0.3418 | **0.8607** |
+| R18 锅具 + 微调 | 40 ep，lr 3e-4 | 0.4293 | 0.8027 |
+| **从零重训（r19_pot_640）** | 84 ep（早停） | **0.5520** | 0.7441 |
+
+与火焰相反：锅具样本量大（900 张），从零重训能吃到最多的跨域收益（+59%），
+代价是域内 -12pp。微调只拿到 +26% 且域内也掉。
+
+原始文件：`compare_cookware.json`、`train_r19_pot_ft.json`、`train_r19_pot_640.json`。
+
+## 10. 视频级连续性（5 段未参与训练的网络视频，2 fps × 60 s，conf 0.25）
+
+| 片段 | R18S 检出率 / 最长中断 | R18N | R18S+ft |
+| --- | --- | --- | --- |
+| `grease.mp4`（油锅起火） | 0.217 / 20.5 s | 0.225 / 20.0 s | **0.400 / 4.0 s** |
+| `btfd.mp4`（燃气灶点火） | 0.000 / 49.5 s | **0.222 / 26.5 s** | 0.020 / 45.5 s |
+| `prevent.mp4`（防火教学） | 0.017 / 41.5 s | 0.025 / 43.0 s | 0.008 / 59.0 s |
+| `water.mp4`（水灭火） | 0.000 / 60 s | 0.042 / 39.0 s | 0.000 / 60 s |
+| `unattended.mp4` | 0.000 / 30 s | 0.000 / 30 s | 0.000 / 30 s |
+
+原始文件：`video/video_{r18s,r18n,ft}.json`（脚本 `scripts/expand/eval_video.py`）。
+
+可写的结论：微调把油锅起火的**连续检出**从"断续 22%、最长中断 20 s"改善到"40%、最长中断 4 s"，
+这比 mAP 提升更能说明预警可用性；但在燃气灶点火片段上三个模型都不可靠，
+**跨域火焰检测仍是本文最明显的短板**。
+
+## 11. 本轮踩过的坑（复现时先看）
+
+1. **`conf` 口径**：`val(conf=...)` 会截断 AP，必须用 0.001；`eval_sets.py` 旧默认 0.25 已改。
+2. **同名 run 目录**：ultralytics 会自动生成 `xxx-2`、`xxx-3`，取权重时必须按 `-N` 后缀挑最新的。
+3. **`data.yaml` 的 `path`**：`merge_r19.py --out` 早期仍写死 `OUT` 目录，导致 `flame_v3` 实际训练
+   用的是 `flame_v2`——两次实验权重逐张量相同（max |Δ| = 0）才被发现。改数据集目录后务必
+   打印 yaml 并核对 `path:`。
+4. **本机资源上限**：8 GB 显存 + 30 GB pagefile **不能同时跑两路训练**（会报
+   `WinError 1455` 页面文件不足 / DataLoader worker 崩溃 / CUDA OOM）。同一时刻只跑一路，`workers=0`。
+5. **中文路径**：`cv2.imread` 对中文路径返回 None，必须 `np.fromfile` + `cv2.imdecode`。
+

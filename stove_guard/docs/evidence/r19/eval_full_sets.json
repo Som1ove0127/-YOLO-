@@ -4,15 +4,15 @@
     "yaml": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\docs\\evidence\\r19\\cookware_162.yaml",
     "models": {
       "r15": {
-        "map50": 0.3058,
-        "map50_95": 0.0581,
+        "map50": 0.3477,
+        "map50_95": 0.0682,
         "precision": 0.445,
         "recall": 0.4286,
         "boxes": 147
       },
       "r18": {
-        "map50": 0.2838,
-        "map50_95": 0.0552,
+        "map50": 0.3418,
+        "map50_95": 0.069,
         "precision": 0.4784,
         "recall": 0.4367,
         "boxes": 147

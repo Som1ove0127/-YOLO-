@@ -22,10 +22,12 @@ FLAME_DEFAULT = [
     ("R18S", ROOT / "models/runs/r18_flame_s_42/weights/best.pt"),
     ("R18N", ROOT / "models/runs/r18_flame_n_42/weights/best.pt"),
     ("R13", ROOT / "models/runs/r13v21_flame_balance/blend50.pt"),
+    ("R18S+ft", ROOT / "models/runs/r19_ft_640/weights/best.pt"),   # 域内微调
 ]
 POT_DEFAULT = [
     ("R15", ROOT / "models/runs/r15_review_cookware/weights/best.pt"),
     ("R18pot", ROOT / "models/runs/r18_cookware_42/weights/best.pt"),
+    ("R18pot+ft", ROOT / "models/runs/r19_pot_ft/weights/best.pt"),  # 域内微调
 ]
 
 
@@ -60,17 +62,23 @@ def main() -> int:
                    ("external", ROOT / "data/processed/r19/flame_v2/external.yaml", "test")]
         entries = list(FLAME_DEFAULT)
         imgsz = args.imgsz or 640
-        new = ROOT / "models/runs/r19_s_960/weights/best.pt"
-        if new.is_file():
-            entries.append(("r19_s_960", new))
+        # 本轮扩样本训出来的火焰权重（ultralytics 同名目录会加 -2 后缀）
+        for run in sorted((ROOT / "models/runs").glob("r19_s*")):
+            w = run / "weights/best.pt"
+            # r19_s_v3_640(-2) 是 data.yaml 写错时误训的重复实验，权重与 fz8 逐位相同，跳过
+            if w.is_file() and "_v3_640" not in run.name:
+                entries.append((run.name, w))
     else:
         targets = [("test", ROOT / "data/processed/r19/cookware_v2/data.yaml", "test"),
                    ("val", ROOT / "data/processed/r19/cookware_v2/data.yaml", "val")]
         entries = list(POT_DEFAULT)
         imgsz = args.imgsz or 640
-        new = ROOT / "models/runs/r19_pot_640/weights/best.pt"
-        if new.is_file():
-            entries.append(("r19_pot_640", new))
+        # ultralytics 遇到同名目录会加 -2/-3 后缀，取名字最长（最新）的那个
+        runs = [p for p in (ROOT / "models/runs").glob("r19_pot_640*")
+                if (p / "weights/best.pt").is_file()]
+        if runs:
+            newest = max(runs, key=lambda p: len(p.name))
+            entries.append((newest.name, newest / "weights/best.pt"))
 
     for w in args.weights or []:
         p = Path(w)

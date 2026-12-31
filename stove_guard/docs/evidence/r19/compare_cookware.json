@@ -1,0 +1,66 @@
+{
+  "imgsz": 640,
+  "task": "cookware",
+  "models": {
+    "R15": {
+      "test": {
+        "map50": 0.3477,
+        "map50_95": 0.0682,
+        "precision": 0.445,
+        "recall": 0.4286
+      },
+      "val": {
+        "map50": 0.8138,
+        "map50_95": 0.6335,
+        "precision": 0.6842,
+        "recall": 0.8712
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r15_review_cookware\\weights\\best.pt"
+    },
+    "R18pot": {
+      "test": {
+        "map50": 0.3418,
+        "map50_95": 0.069,
+        "precision": 0.4785,
+        "recall": 0.437
+      },
+      "val": {
+        "map50": 0.8607,
+        "map50_95": 0.6715,
+        "precision": 0.7351,
+        "recall": 0.8619
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r18_cookware_42\\weights\\best.pt"
+    },
+    "R18pot+ft": {
+      "test": {
+        "map50": 0.4293,
+        "map50_95": 0.0935,
+        "precision": 0.5659,
+        "recall": 0.5056
+      },
+      "val": {
+        "map50": 0.8027,
+        "map50_95": 0.612,
+        "precision": 0.6909,
+        "recall": 0.8297
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_pot_ft\\weights\\best.pt"
+    },
+    "r19_pot_640-2": {
+      "test": {
+        "map50": 0.552,
+        "map50_95": 0.2223,
+        "precision": 0.6227,
+        "recall": 0.5986
+      },
+      "val": {
+        "map50": 0.7441,
+        "map50_95": 0.5037,
+        "precision": 0.7948,
+        "recall": 0.7273
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_pot_640-2\\weights\\best.pt"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_s_960\\weights\\best.pt",
+  "imgsz": 960,
+  "epochs": 100,
+  "splits": {
+    "val": {
+      "images": 50,
+      "boxes": 48,
+      "map50": 0.5981908398600939,
+      "map50_95": 0.2688076373427598,
+      "precision": 0.6346859779937537,
+      "recall": 0.625
+    },
+    "test": {
+      "images": 34,
+      "boxes": 25,
+      "map50": 0.46824402561239226,
+      "map50_95": 0.1874590957570295,
+      "precision": 0.5040203398638655,
+      "recall": 0.52
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""Evaluate the shipped weights on the full labelled external test sets.
+﻿"""Evaluate the shipped weights on the full labelled external test sets.
 
 The round18 report only used a 31-image slice of the 162 labelled cookware
 images and the 34 labelled flame images.  This script runs the shipped weights
@@ -50,7 +50,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", default="both", choices=["both", "flame", "cookware"])
     ap.add_argument("--imgsz", type=int, default=640)
-    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--conf", type=float, default=0.001, help="COCO 标准口径为 0.001，勿用 0.25（会截断 PR 曲线压低 AP）")
     ap.add_argument("--device", default="0")
     args = ap.parse_args()
 
@@ -92,3 +92,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

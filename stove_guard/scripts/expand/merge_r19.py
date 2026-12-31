@@ -62,7 +62,9 @@ def main() -> int:
     ap.add_argument("--negatives", type=int, default=150,
                     help="最多纳入多少张已校对但无目标的 r19 帧")
     ap.add_argument("--val-ratio", type=float, default=VAL_RATIO)
+    ap.add_argument("--out", default=str(OUT), help="输出目录（默认 r19/flame_v2）")
     args = ap.parse_args()
+    out = Path(args.out)
 
     sources = json.loads(BASE_SRC.read_text(encoding="utf-8")) if BASE_SRC.is_file() else {}
     all_stems = sorted(p.stem for p in (BASE / "images/train").glob("*.jpg"))
@@ -112,7 +114,7 @@ def main() -> int:
         len(train_stems) + len(extra), len(val_stems), len(holdout_imgs)))
 
     if not args.apply:
-        print("\n[dry-run] 加 --apply 才会写出 %s" % OUT)
+        print("\n[dry-run] 加 --apply 才会写出 %s" % out)
         return 0
 
     manifest = {}
@@ -123,10 +125,10 @@ def main() -> int:
             img = src_dir / (stem + ".jpg")
             if not img.is_file():
                 continue
-            link_or_copy(img, OUT / split / "images" / img.name)
+            link_or_copy(img, out / split / "images" / img.name)
             lbl = lbl_dir / (stem + ".txt")
             if lbl.is_file():
-                link_or_copy(lbl, OUT / split / "labels" / lbl.name)
+                link_or_copy(lbl, out / split / "labels" / lbl.name)
             meta = sources.get(stem, {})
             manifest[stem] = {"split": split, "source": meta.get("source"), "from": "round18"}
 
@@ -134,51 +136,51 @@ def main() -> int:
         img = BASE / "images/train" / (stem + ".jpg")
         if not img.is_file():
             continue
-        link_or_copy(img, OUT / "train/images" / img.name)
+        link_or_copy(img, out / "train/images" / img.name)
         lbl = BASE / "labels/train" / (stem + ".txt")
         if lbl.is_file():
-            link_or_copy(lbl, OUT / "train/labels" / lbl.name)
+            link_or_copy(lbl, out / "train/labels" / lbl.name)
         meta = sources.get(stem, {})
         manifest[stem] = {"split": "train", "source": meta.get("source"), "from": "round18"}
 
     for key in extra:
         img = EXTRA / "images" / (key + ".jpg")
-        link_or_copy(img, OUT / "train/images" / img.name)
+        link_or_copy(img, out / "train/images" / img.name)
         lbl = EXTRA / "labels" / (key + ".txt")
         rows = flame_lines(lbl)
-        (OUT / "train/labels").mkdir(parents=True, exist_ok=True)
-        (OUT / "train/labels" / (key + ".txt")).write_text(
+        (out / "train/labels").mkdir(parents=True, exist_ok=True)
+        (out / "train/labels" / (key + ".txt")).write_text(
             "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
         manifest[key] = {"split": "train", "source": "video:" + key.split("_")[0], "from": "r19",
                          "flame_boxes": len(rows)}
 
     for img in holdout_imgs:
-        link_or_copy(img, OUT / "test/images" / img.name)
+        link_or_copy(img, out / "test/images" / img.name)
         lbl = HOLDOUT / "labels" / HOLDOUT_SPLIT / (img.stem + ".txt")
         if lbl.is_file():
-            link_or_copy(lbl, OUT / "test/labels" / lbl.name)
+            link_or_copy(lbl, out / "test/labels" / lbl.name)
         manifest[img.stem] = {"split": "test", "source": "round13_v2_1", "from": "round18"}
 
-    (OUT / "data.yaml").write_text(
+    (out / "data.yaml").write_text(
         "path: %s\ntrain: train/images\nval: val/images\ntest: test/images\nnames:\n- flame\n"
-        % str(OUT).replace("\\", "/"),
+        % str(out).replace("\\", "/"),
         encoding="utf-8",
     )
     # 跨域留出集（35 图）：与 data.yaml 分开，避免污染主训练/评测口径
-    (OUT / "external.yaml").write_text(
+    (out / "external.yaml").write_text(
         "path: %s\ntrain: train/images\nval: val/images\ntest: %s\nnames:\n- flame\n"
-        % (str(OUT).replace("\\", "/"), str(EXTERNAL / "images").replace("\\", "/")),
+        % (str(out).replace("\\", "/"), str(EXTERNAL / "images").replace("\\", "/")),
         encoding="utf-8",
     )
-    (OUT / "sources.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1),
+    (out / "sources.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1),
                                       encoding="utf-8")
 
     def count(split: str) -> tuple[int, int]:
-        imgs = list((OUT / split / "images").glob("*.jpg"))
-        boxes = sum(len(label_lines(OUT / split / "labels" / (i.stem + ".txt"))) for i in imgs)
+        imgs = list((out / split / "images").glob("*.jpg"))
+        boxes = sum(len(label_lines(out / split / "labels" / (i.stem + ".txt"))) for i in imgs)
         return len(imgs), boxes
 
-    print("\n[written] %s" % OUT)
+    print("\n[written] %s" % out)
     for split in ("train", "val", "test"):
         n, b = count(split)
         print("  %-5s images=%4d boxes=%4d" % (split, n, b))

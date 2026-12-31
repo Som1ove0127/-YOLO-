@@ -1,0 +1,68 @@
+{
+  "tag": "r18n",
+  "fps": 2.0,
+  "conf": 0.45,
+  "imgsz": 640,
+  "rows": [
+    {
+      "video": "unattended.mp4",
+      "frames": 60,
+      "sampled_seconds": 29.53,
+      "detected_frames": 0,
+      "detect_rate": 0.0,
+      "longest_gap_s": 30.0,
+      "first_detect_s": null,
+      "infer_seconds": 0.9,
+      "fps_infer": 67.0,
+      "tag": "r18n"
+    },
+    {
+      "video": "grease.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 27,
+      "detect_rate": 0.225,
+      "longest_gap_s": 20.0,
+      "first_detect_s": 8.51,
+      "infer_seconds": 3.3,
+      "fps_infer": 36.9,
+      "tag": "r18n"
+    },
+    {
+      "video": "prevent.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 3,
+      "detect_rate": 0.025,
+      "longest_gap_s": 43.0,
+      "first_detect_s": 0.0,
+      "infer_seconds": 0.6,
+      "fps_infer": 187.1,
+      "tag": "r18n"
+    },
+    {
+      "video": "water.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 5,
+      "detect_rate": 0.0417,
+      "longest_gap_s": 39.0,
+      "first_detect_s": 10.51,
+      "infer_seconds": 0.5,
+      "fps_infer": 234.1,
+      "tag": "r18n"
+    },
+    {
+      "video": "btfd.mp4",
+      "frames": 99,
+      "sampled_seconds": 49.05,
+      "detected_frames": 22,
+      "detect_rate": 0.2222,
+      "longest_gap_s": 26.5,
+      "first_detect_s": 26.53,
+      "infer_seconds": 0.5,
+      "fps_infer": 190.0,
+      "tag": "r18n"
+    }
+  ]
+}

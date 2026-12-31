@@ -1,0 +1,111 @@
+{
+  "imgsz": 640,
+  "task": "flame",
+  "models": {
+    "R18S": {
+      "test": {
+        "map50": 0.7981,
+        "map50_95": 0.2971,
+        "precision": 0.7591,
+        "recall": 0.72
+      },
+      "external": {
+        "map50": 0.1055,
+        "map50_95": 0.04,
+        "precision": 0.3617,
+        "recall": 0.1935
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r18_flame_s_42\\weights\\best.pt"
+    },
+    "R18N": {
+      "test": {
+        "map50": 0.7371,
+        "map50_95": 0.3182,
+        "precision": 0.6414,
+        "recall": 0.72
+      },
+      "external": {
+        "map50": 0.3609,
+        "map50_95": 0.1232,
+        "precision": 0.4286,
+        "recall": 0.4194
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r18_flame_n_42\\weights\\best.pt"
+    },
+    "R13": {
+      "test": {
+        "map50": 0.5981,
+        "map50_95": 0.1749,
+        "precision": 0.6668,
+        "recall": 0.44
+      },
+      "external": {
+        "map50": 0.2009,
+        "map50_95": 0.0573,
+        "precision": 0.4059,
+        "recall": 0.1613
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r13v21_flame_balance\\blend50.pt"
+    },
+    "r19_s_640_fz8": {
+      "test": {
+        "map50": 0.452,
+        "map50_95": 0.1307,
+        "precision": 0.5144,
+        "recall": 0.5511
+      },
+      "external": {
+        "map50": 0.1644,
+        "map50_95": 0.0589,
+        "precision": 0.2725,
+        "recall": 0.2903
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_s_640_fz8\\weights\\best.pt"
+    },
+    "r19_s_960": {
+      "test": {
+        "map50": 0.685,
+        "map50_95": 0.299,
+        "precision": 0.7856,
+        "recall": 0.48
+      },
+      "external": {
+        "map50": 0.1188,
+        "map50_95": 0.0392,
+        "precision": 0.1372,
+        "recall": 0.2258
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_s_960\\weights\\best.pt"
+    },
+    "r19_s_v3_640-2": {
+      "test": {
+        "map50": 0.452,
+        "map50_95": 0.1307,
+        "precision": 0.5144,
+        "recall": 0.5511
+      },
+      "external": {
+        "map50": 0.1644,
+        "map50_95": 0.0589,
+        "precision": 0.2725,
+        "recall": 0.2903
+      },
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_s_v3_640-2\\weights\\best.pt"
+    },
+    "r19_ft_640": {
+      "test": {
+        "map50": 0.8155,
+        "map50_95": 0.287,
+        "precision": 0.7055,
+        "recall": 0.88
+      },
+      "external": {
+        "map50": 0.2562,
+        "map50_95": 0.0817,
+        "precision": 0.2662,
+        "recall": 0.4516
+      },
+      "weights": "models\\runs\\r19_ft_640\\weights\\best.pt"
+    }
+  }
+}

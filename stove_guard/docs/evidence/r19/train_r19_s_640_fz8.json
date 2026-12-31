@@ -1,0 +1,53 @@
+{
+  "name": "r19_s_640_fz8",
+  "task": "flame",
+  "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_s_640_fz8\\weights\\best.pt",
+  "settings": {
+    "patience": 40,
+    "batch": 8,
+    "freeze": 8,
+    "lr0": 0.0008,
+    "imgsz": 640,
+    "device": 0,
+    "workers": 0,
+    "amp": false,
+    "cache": false,
+    "optimizer": "AdamW",
+    "warmup_epochs": 2,
+    "cos_lr": true,
+    "mosaic": 0.15,
+    "close_mosaic": 6,
+    "degrees": 4,
+    "scale": 0.32,
+    "hsv_h": 0.002,
+    "hsv_s": 0.25,
+    "hsv_v": 0.2,
+    "deterministic": true,
+    "channels_last": false,
+    "plots": false,
+    "verbose": false,
+    "epochs": 120,
+    "seed": 42
+  },
+  "data": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\flame_v2\\data.yaml",
+  "splits": {
+    "val": {
+      "map50": 0.6911,
+      "map50_95": 0.3093,
+      "precision": 0.7003,
+      "recall": 0.6458
+    },
+    "test": {
+      "map50": 0.452,
+      "map50_95": 0.1307,
+      "precision": 0.5144,
+      "recall": 0.5511
+    },
+    "external": {
+      "map50": 0.1644,
+      "map50_95": 0.0589,
+      "precision": 0.2725,
+      "recall": 0.2903
+    }
+  }
+}

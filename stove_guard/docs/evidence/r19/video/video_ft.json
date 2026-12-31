@@ -1,0 +1,68 @@
+{
+  "tag": "ft",
+  "fps": 2.0,
+  "conf": 0.45,
+  "imgsz": 640,
+  "rows": [
+    {
+      "video": "unattended.mp4",
+      "frames": 60,
+      "sampled_seconds": 29.53,
+      "detected_frames": 0,
+      "detect_rate": 0.0,
+      "longest_gap_s": 30.0,
+      "first_detect_s": null,
+      "infer_seconds": 1.0,
+      "fps_infer": 57.5,
+      "tag": "ft"
+    },
+    {
+      "video": "grease.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 48,
+      "detect_rate": 0.4,
+      "longest_gap_s": 4.0,
+      "first_detect_s": 4.0,
+      "infer_seconds": 2.6,
+      "fps_infer": 46.5,
+      "tag": "ft"
+    },
+    {
+      "video": "prevent.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 1,
+      "detect_rate": 0.0083,
+      "longest_gap_s": 59.0,
+      "first_detect_s": 0.5,
+      "infer_seconds": 0.7,
+      "fps_infer": 172.0,
+      "tag": "ft"
+    },
+    {
+      "video": "water.mp4",
+      "frames": 120,
+      "sampled_seconds": 59.56,
+      "detected_frames": 0,
+      "detect_rate": 0.0,
+      "longest_gap_s": 60.0,
+      "first_detect_s": null,
+      "infer_seconds": 0.6,
+      "fps_infer": 198.2,
+      "tag": "ft"
+    },
+    {
+      "video": "btfd.mp4",
+      "frames": 99,
+      "sampled_seconds": 49.05,
+      "detected_frames": 2,
+      "detect_rate": 0.0202,
+      "longest_gap_s": 45.5,
+      "first_detect_s": 45.55,
+      "infer_seconds": 0.6,
+      "fps_infer": 169.0,
+      "tag": "ft"
+    }
+  ]
+}

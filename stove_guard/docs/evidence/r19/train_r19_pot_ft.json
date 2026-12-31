@@ -1,0 +1,47 @@
+{
+  "name": "r19_pot_ft",
+  "task": "cookware",
+  "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\runs\\r19_pot_ft\\weights\\best.pt",
+  "settings": {
+    "patience": 40,
+    "batch": 8,
+    "freeze": 0,
+    "lr0": 0.0003,
+    "imgsz": 640,
+    "device": 0,
+    "workers": 0,
+    "amp": false,
+    "cache": false,
+    "optimizer": "AdamW",
+    "warmup_epochs": 2,
+    "cos_lr": true,
+    "mosaic": 0.15,
+    "close_mosaic": 6,
+    "degrees": 4,
+    "scale": 0.32,
+    "hsv_h": 0.002,
+    "hsv_s": 0.25,
+    "hsv_v": 0.2,
+    "deterministic": true,
+    "channels_last": false,
+    "plots": false,
+    "verbose": false,
+    "epochs": 40,
+    "seed": 42
+  },
+  "data": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cookware_v2\\data.yaml",
+  "splits": {
+    "val": {
+      "map50": 0.8027,
+      "map50_95": 0.612,
+      "precision": 0.6909,
+      "recall": 0.8297
+    },
+    "test": {
+      "map50": 0.4293,
+      "map50_95": 0.0935,
+      "precision": 0.5659,
+      "recall": 0.5056
+    }
+  }
+}
