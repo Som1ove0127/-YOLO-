@@ -300,7 +300,37 @@ def _round14(root):
         + '<p class="hint">火焰新集 34 张、旧集 17 张，锅具新集 31 张、旧集 1,232 张。'
           '各模型使用相同的第 13 批开发留出图，未使用第 15 批封存集。mAP 跨置信度计算。精确率与召回率按单图 640、IoU ≥ 0.5、火焰阈值 0.45、锅具阈值 0.35 统计。样本已用于开发，不能推断家庭厨房误报率。</p>'
           '<p>候选模型仅供对比。请同时关注召回率和旧集误框数。'
-          '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换权重不会重置阈值。</p>',
+          '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换权重不会重置阈值。</p>'
+        + _round16(root),
+    )
+
+
+def _round16(root):
+    """Paired training results, separate from the selectable live weights."""
+    try:
+        report = json.loads((root / "docs/evidence/round16/comparison.json").read_bytes())
+        rows = []
+        for key, label in [("r13", "R13 起点"), ("real", "原图曝光增强"),
+                           ("transfer", "蓝火合成"), ("pot", "仅锅底合成 · 追加")]:
+            row = report["trials"][key] if key == "r13" else report["means"][key]
+            hits = row["blue"]["tp"] if key == "r13" else row["blue_mean_tp"]
+            metrics = row["test"]
+            rows.append([
+                label, f'{row["validation"]["map50"]:.2%}', f'{metrics["map50"]:.2%}',
+                f'{metrics["map50_95"]:.2%}', f'{metrics["precision"]:.2%}',
+                f'{metrics["recall"]:.2%}', f'{hits:g} / 23',
+                f'{row["prior"]["map50"]:.2%}',
+            ])
+    except (OSError, KeyError, TypeError, ValueError):
+        return ""
+    return (
+        '<details class="model-notes"><summary>蓝火合成实验 · 与 R13 对照</summary>'
+        + H.table(["增强方式", "验证 mAP50", "留出 mAP50", "留出 mAP50–95", "精确率",
+                   "召回率", "蓝火平均命中", "旧集 mAP50"], rows)
+        + '<p class="hint">三组均从 R13 开始，展示各组两次训练的均值。每组 265 张，合成图分别为 0、54、15 张。'
+          '合成图仅用于训练。留出集 34 张，其中蓝火 22 张、23 个目标，旧集 17 张。'
+          '精确率和召回率按置信度 0.45 计算。仅合成锅底火焰时，留出 mAP50 最高，'
+          '但召回率和蓝火命中数仍低于 R13。追加实验已参考前两组留出结果，仅供开发分析，未更换默认模型。</p></details>'
     )
 
 

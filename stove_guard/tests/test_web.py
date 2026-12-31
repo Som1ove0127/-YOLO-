@@ -866,7 +866,8 @@ def test_round14_opt_in_and_restore(site, tmp_path, monkeypatch):
 
     client = site["client"]
     client.login("admin", "Admin12345")
-    assert "留出 mAP50" in client.get("/models").text
+    results = client.get("/models").text
+    assert "留出 mAP50" in results and "蓝火合成实验" in results
     monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
     form = dict(csrf=client.csrf, weights_path="r13", cookware_weights_path="r14", confidence="keep")
     assert "err=" in client.post("/models/select", form=form).headers["location"]
