@@ -1,0 +1,67 @@
+{
+  "folds": 5,
+  "epochs": 80,
+  "imgsz": 640,
+  "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\models\\pretrained\\yolo11n.pt",
+  "map50_mean": 0.7739982657185609,
+  "map50_std": 0.03911786577922096,
+  "map50_min": 0.7281581257159602,
+  "map50_max": 0.8362239814621103,
+  "per_fold": [
+    {
+      "fold": 1,
+      "train_images": 495,
+      "val_images": 125,
+      "val_boxes": 144,
+      "map50": 0.8362239814621103,
+      "map50_95": 0.601056595177432,
+      "precision": 0.804374595540772,
+      "recall": 0.770965404234333,
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cv\\runs\\cv_fold1_640\\weights\\best.pt"
+    },
+    {
+      "fold": 2,
+      "train_images": 496,
+      "val_images": 124,
+      "val_boxes": 142,
+      "map50": 0.7731159379818626,
+      "map50_95": 0.5479153025111045,
+      "precision": 0.7585791273066774,
+      "recall": 0.7394366197183099,
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cv\\runs\\cv_fold2_640\\weights\\best.pt"
+    },
+    {
+      "fold": 3,
+      "train_images": 496,
+      "val_images": 124,
+      "val_boxes": 138,
+      "map50": 0.7698879124873306,
+      "map50_95": 0.5336942825205642,
+      "precision": 0.8224743138589283,
+      "recall": 0.6884057971014492,
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cv\\runs\\cv_fold3_640\\weights\\best.pt"
+    },
+    {
+      "fold": 4,
+      "train_images": 496,
+      "val_images": 124,
+      "val_boxes": 142,
+      "map50": 0.7281581257159602,
+      "map50_95": 0.48993538267575937,
+      "precision": 0.7637024841444362,
+      "recall": 0.6830985915492958,
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cv\\runs\\cv_fold4_640\\weights\\best.pt"
+    },
+    {
+      "fold": 5,
+      "train_images": 497,
+      "val_images": 123,
+      "val_boxes": 154,
+      "map50": 0.7626053709455409,
+      "map50_95": 0.47716743408252044,
+      "precision": 0.8241516773032255,
+      "recall": 0.7304096459723206,
+      "weights": "C:\\Users\\shiboyu\\Desktop\\毕设-灶台防干烧\\stove_guard\\data\\processed\\r19\\cv\\runs\\cv_fold5_640\\weights\\best.pt"
+    }
+  ]
+}

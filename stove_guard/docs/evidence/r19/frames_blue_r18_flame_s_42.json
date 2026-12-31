@@ -1,0 +1,48 @@
+{
+  "model": "models\\runs\\r18_flame_s_42\\weights\\best.pt",
+  "conf": 0.25,
+  "select": "blue",
+  "imgsz": 640,
+  "frames": 54,
+  "flame_frames": 0,
+  "flame_boxes": 0,
+  "class_counts": {},
+  "per_video": {
+    "cookware-matching_55": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "cookware-matching_56": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "frying-pan_433": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "gas-stove_436": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "gas-stove_437": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "integrated-stove_130": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "integrated-stove_131": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "integrated-stove_132": {
+      "frames": 6,
+      "flame_frames": 0
+    },
+    "soup-pot_297": {
+      "frames": 6,
+      "flame_frames": 0
+    }
+  }
+}

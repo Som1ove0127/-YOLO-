@@ -1,0 +1,5 @@
+path: C:/Users/shiboyu/Desktop/毕设-灶台防干烧/stove_guard/data/external_test/round15/cookware
+train: images
+val: images
+nc: 1
+names: ['cookware']
