@@ -1080,7 +1080,8 @@ body[data-theme="dark"] .source-switch [aria-pressed="true"] { background:var(--
 .model-notes { margin:0 0 16px; }
 body[data-page="models"] form[action="/models/select"] { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); align-items:end; gap:12px; }
 body[data-page="models"] form[action="/models/select"] select { width:100%; }
-body[data-page="models"] .card p { line-height:1.75; overflow-wrap:anywhere; }
+body[data-page="models"] .card { overflow-wrap:anywhere; }
+body[data-page="models"] .card p { line-height:1.75; }
 body[data-page="models"] .card p:not(.sub) { font-size:14px; }
 .trial-bars { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }
 .trial-bars h3 { font-size:15px; margin:4px 0 14px; }

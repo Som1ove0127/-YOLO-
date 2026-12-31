@@ -812,6 +812,7 @@
     text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
     var detectorStatus = camera.detector || {}, cookwareText;
     if (!healthy) cookwareText = "锅具待检测";
+    else if (camera.pot_pending) cookwareText = "锅具确认中";
     else if (camera.pot === true) cookwareText = "检测到锅具";
     else if (camera.pot === false) cookwareText = "未检测到锅具";
     else if (detectorStatus.cookware_error) cookwareText = "锅具模型故障";
@@ -1109,7 +1110,8 @@
       document.getElementById("image-placeholder").hidden = true;
       preview.src = result.image; preview.alt = "模型检测结果，含目标框和置信度"; preview.hidden = false;
       host.replaceChildren();
-      if (result.flame_model) host.appendChild(node("p","hint","本次火焰模型 · " + result.flame_model));
+      if (result.flame_model) host.appendChild(node("p","hint","本次火焰模型 · " + result.flame_model +
+        (result.cookware_model ? "　锅具模型 · " + result.cookware_model : "")));
       [["火焰", "flame", result.flame], ["人体", "person", result.person], ["锅具", "cookware", result.pot]].forEach(function (item) {
         var capability = result.capabilities[item[1]], known = capability === "模型已加载" || capability === "颜色先验兜底";
         var description = !known || item[2] === null || result.error ? "结果未知" : item[2] ? "检测到" : "未检测到";

@@ -52,6 +52,11 @@ test('selection previews original, detects twice, and selecting another clears p
   h.select('second.png');assert.match(h.output(),/等待检测当前图片/);assert.equal(h.revoked.length,1);
   assert.equal(h.file.disabled,false);assert.equal(h.timers.size,0);
 });
+test('still image identifies both active models',async()=>{
+  const h=harness();h.select();
+  h.context.fetch=async()=>({ok:true,json:async()=>({...result(),flame_model:'R13',cookware_model:'R15'})});
+  await h.detect();assert.match(h.output(),/火焰模型 · R13/);assert.match(h.output(),/锅具模型 · R15/);
+});
 test('boxes and confidence are displayed using text content',async()=>{
   const h=harness();h.select();h.context.fetch=async()=>({ok:true,json:async()=>result([{label:'cookware',confidence:.75,xyxy:[1,2,3,4]}])});
   await h.detect();assert.match(h.output(),/75.0%/);assert.match(h.output(),/cookware/);assert.match(h.output(),/1, 2, 3, 4/);

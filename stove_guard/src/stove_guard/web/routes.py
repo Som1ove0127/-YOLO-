@@ -295,7 +295,7 @@ def build_router(site: Site) -> Router:
   </section>
 </form>
 <p id="image-file-help" class="hint">最多 2000 万像素，长边超过 1600 像素会等比例缩小。按整张图片检测，不套用摄像头区域。图片默认不保存。</p>
-<section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p><p>自动发现优先使用 V7 best，缺失时尝试开发基线，跨来源样例中存在蓝色灶火漏检，尚未通过实际厨房泛化验证。“模型已加载”仅表示后端可运行，“未检测到”不能解释为安全。自定义权重的验证状态需单独核对。</p></section>'''
+<section class="card boundary-note"><h2>单张图片的能力边界</h2><p>图片检测展示当前可见目标及模型状态。单张图片无法判断人员离开时长、锅内液位或真实干烧，不触发离人计时、不写入预警记录，也不发送通知。</p><p>自动发现优先使用火焰 R13 和锅具 R15，实际加载的版本见检测结果。蓝色灶火仍有漏检，尚未通过实际厨房泛化验证。“模型已加载”仅表示后端可运行，“未检测到”不能解释为安全。自定义权重的验证状态需单独核对。</p></section>'''
         return render(req, "images", "本地图片检测", body)
 
     def detect_image(req: Request) -> Response:
@@ -600,7 +600,7 @@ def build_router(site: Site) -> Router:
         weights_path = Path(configured_weights) if configured_weights else None
         weights_exists = bool(weights_path and weights_path.is_file())
         flame_status = (
-            f"已配置专用权重：{H.esc(configured_weights)}"
+            f'<p>当前火焰权重</p><p class="muted"><code>{H.esc(configured_weights)}</code></p>'
             if weights_exists
             else "尚未发现可用的专用火焰权重。当前仿真或 COCO 路径不代表已训练灶火模型。"
         )
@@ -640,13 +640,8 @@ def build_router(site: Site) -> Router:
                 image_dir = cookware_data_root / "images" / split_name
                 image_count = sum(1 for path in image_dir.iterdir() if path.is_file() and path.suffix.lower() in image_suffixes) if image_dir.is_dir() else 0
                 cookware_split_rows.append([split_name, str(image_count), "已找到" if image_dir.is_dir() else "目录缺失"])
-        configured_cookware = str(settings.get("cookware_weights_path") or "").strip()
-        cookware_path = Path(configured_cookware).expanduser() if configured_cookware else (
-            code_root / "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt"
-        )
-        if not cookware_path.is_absolute():
-            cookware_path = code_root / cookware_path
-        cookware_exists = cookware_path.is_file()
+        cookware_path = config.cookware_weights or "未发现锅具权重"
+        cookware_exists = bool(config.cookware_weights and Path(cookware_path).is_file())
         cookware_detectors = [item.get("detector") or {} for item in runtime.get("cameras", [])]
         cookware_loaded = any(bool(item.get("cookware_backend_loaded")) for item in cookware_detectors)
         cookware_errors = [str(item.get("cookware_error")) for item in cookware_detectors if item.get("cookware_error")]
@@ -768,6 +763,8 @@ def build_router(site: Site) -> Router:
         person = ("作业区有人" if camera.get("person") else "作业区无人") if healthy else "人体待检测"
         if not healthy:
             cookware = "锅具待检测"
+        elif camera.get("pot_pending"):
+            cookware = "锅具确认中"
         elif camera.get("pot") is True:
             cookware = "检测到锅具"
         elif camera.get("pot") is False:

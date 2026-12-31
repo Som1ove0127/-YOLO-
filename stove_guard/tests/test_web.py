@@ -886,7 +886,31 @@ def test_round14_opt_in_and_restore(site, tmp_path, monkeypatch):
     assert service.settings["weights_path"] == service.settings["cookware_weights_path"] == ""
 
 
-def test_round15_research_weights_are_opt_in(site, tmp_path, monkeypatch):
+def test_automatic_models_match_service_and_keep_manual_settings(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, POT
+
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    for relative in (FLAME["v7"], FLAME["r13"], POT["v2"], POT["r15"]):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True)
+        path.touch()
+    service = site["service"]
+    service.update_settings({"flame_confidence": .41, "cookware_confidence": .51})
+    page = client.get("/models").text
+    assert "火焰 R13 · 0.41" in page and "锅具 R15 · 0.51" in page
+    assert str(tmp_path / POT["r15"]) in page
+    form = dict(csrf=client.csrf, weights_path="v7", cookware_weights_path="v2", confidence="keep")
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    config = service._detector_config({}, project_root=tmp_path)
+    assert config.weights == str(tmp_path / FLAME["v7"])
+    assert config.cookware_weights == str(tmp_path / POT["v2"])
+    assert service._detector_config({"weights": FLAME["r13"]}, project_root=tmp_path).weights == str(tmp_path / FLAME["r13"])
+    assert (config.flame_conf, config.cookware_conf) == (.41, .51)
+
+
+def test_round15_explicit_selection(site, tmp_path, monkeypatch):
     from stove_guard.profiles import FLAME, POT
 
     client = site["client"]
@@ -900,7 +924,7 @@ def test_round15_research_weights_are_opt_in(site, tmp_path, monkeypatch):
         path.parent.mkdir(parents=True)
         path.touch()
     page = client.get("/models").text
-    assert "R15 · 火焰复核候选" in page and "R15 · 锅具复核候选" in page
+    assert "R15 · 火焰复核候选" in page and "R15 · 锅具复核（默认）" in page
     assert "flash=" in client.post("/models/select", form=form).headers["location"]
     settings = site["service"].settings
     assert settings["weights_path"] == FLAME["r15"]

@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, IMAGE_TRIAL, POT, default_flame, model_key
+from .profiles import FLAME, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -715,6 +715,7 @@ class MonitorService:
                 "flame": observation.flame,
                 "person": observation.person,
                 "pot": observation.pot,
+                "pot_pending": observation.pot_pending,
                 "flame_confidence": round(observation.flame_confidence, 3),
                 "person_confidence": round(observation.person_confidence, 3),
                 "pot_confidence": round(observation.pot_confidence, 3),
@@ -798,15 +799,13 @@ class MonitorService:
             weights = str(default_flame(project_root) or "")
         cookware_weights = resolved_model_path(s.get("cookware_weights_path"))
         if not cookware_weights:
-            default_cookware = project_root / POT["v2"]
-            if default_cookware.is_file():
-                cookware_weights = str(default_cookware)
+            cookware_weights = str(default_cookware(project_root) or "")
         blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
         hd_replay = (self._replay_camera_id is not None and str(row.get("id")) == self._replay_camera_id
                      and source_kind(row.get("source")) == "video" and int(row.get("width") or 0) >= 960)
         return DetectorConfig(
             cookware_imgsz=max(960, int(s["imgsz"])) if hd_replay else None,
-            blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) == "v7" else None,
+            blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) in {"r13", "v7"} else None,
             weights=weights or None,
             coco_model=resolved_model_path(s["coco_model"]),
             conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
@@ -859,6 +858,8 @@ class MonitorService:
             return {
                 "flame_model": ("V11 · 图片实验" if trial else model_key(config.weights, FLAME).upper()
                                 if status["mode"] == "custom" else "未加载火焰权重"),
+                "cookware_model": (model_key(config.cookware_weights, POT).upper()
+                                    if status["cookware_backend_loaded"] else "未加载锅具权重"),
                 "jpeg": encoded.tobytes(), "boxes": boxes, "elapsed_ms": round(elapsed, 1),
                 "width": frame.shape[1], "height": frame.shape[0],
                 "flame": result.flame_present, "person": result.person_present, "pot": result.pot_present,

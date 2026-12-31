@@ -61,6 +61,7 @@ class Observation:
     frame_height: int = 0
     boxes: tuple[Box, ...] = ()
     simulated: bool = False
+    pot_pending: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +70,7 @@ class Observation:
             "flame": self.flame,
             "person": self.person,
             "pot": self.pot,
+            "pot_pending": self.pot_pending,
             "flame_confidence": round(self.flame_confidence, 3),
             "person_confidence": round(self.person_confidence, 3),
             "flame_source": self.flame_source,
@@ -96,6 +98,7 @@ class TemporalFilter:
         self._person_vote = VoteWindow(self.config.person_window, self.config.person_ratio, self.config.min_samples)
         self._pending: tuple[Box, float, int] | None = None
         self._streak_start = 0.0
+        self._pot_tracks: list[tuple[Box, float, int]] = []
         self._trim = 0.04  # ignore the border band when measuring brightness
         self._video_sequence: tuple[int, float] | None = None
         self._script_sequence: tuple[int, float] | None = None
@@ -109,8 +112,44 @@ class TemporalFilter:
     def _reset_votes(self) -> None:
         """Drop pending votes but keep the health counters (freeze detection)."""
         self._pending = None
+        self._pot_tracks.clear()
         self._flame_vote.reset()
         self._person_vote.reset()
+
+    @staticmethod
+    def _overlap(a: Box, b: Box) -> float:
+        width = max(0, min(a.x2, b.x2) - max(a.x1, b.x1))
+        height = max(0, min(a.y2, b.y2) - max(a.y1, b.y1))
+        intersection = width * height
+        union = a.area + b.area - intersection
+        return intersection / union if union > 0 else 0.
+
+    def _stable_cookware(self, raw: FrameDetection, ts: float, gap: float) -> FrameDetection:
+        """Only draw currently visible, confirmed pots in calibrated video."""
+        previous, self._pot_tracks = self._pot_tracks, []
+        if (not isinstance(self.detector, StoveDetector) or not self.detector.stove_zone
+                or raw.pot_present is None):
+            return raw
+        pots = [b for b in raw.boxes if b.label.casefold() == "cookware"]
+        if not pots:
+            return raw
+        remaining = [(b, n) for b, last, n in previous if 0 < ts - last <= gap]
+        confirmed = []
+        for box in sorted(pots, key=lambda b: -b.confidence):
+            if not self.detector._flame_in_stove_zone(box, raw.frame_width, raw.frame_height):
+                continue
+            match = max(remaining, key=lambda old: self._overlap(old[0], box), default=None)
+            streak = 1
+            if match is not None and self._overlap(match[0], box) >= .25:
+                remaining.remove(match)
+                streak = min(3, match[1] + 1)
+            self._pot_tracks.append((box, ts, streak))
+            if streak == 3:
+                confirmed.append(box)
+        boxes = tuple(b for b in raw.boxes if b.label.casefold() != "cookware")
+        state = True if confirmed else None if self._pot_tracks else False
+        return replace(raw, boxes=boxes + tuple(confirmed), pot_present=state,
+                       pot_confidence=max((b.confidence for b in confirmed), default=0.))
 
     def _confirm_local(self, box: Box | None, ts: float, gap: float = 0.6) -> bool:
         previous, self._pending = self._pending, None
@@ -119,10 +158,7 @@ class TemporalFilter:
         count = 1
         if previous:
             old, last, streak = previous
-            ix = max(0, min(old.x2, box.x2) - max(old.x1, box.x1))
-            iy = max(0, min(old.y2, box.y2) - max(old.y1, box.y1))
-            intersection = ix * iy
-            if 0 < ts - last <= gap and intersection >= .25 * (old.area + box.area - intersection):
+            if 0 < ts - last <= gap and self._overlap(old, box) >= .25:
                 count = streak + 1
         if count == 1:
             self._streak_start = ts
@@ -253,6 +289,10 @@ class TemporalFilter:
         speed = float(meta.get("speed", 1)) if meta.get("replay_clock") else 1
         interval = float(meta.get("sample_interval", self.config.sample_interval)) * speed
         gap = max(1.0, interval * 1.25)
+        if simulated:
+            self._pot_tracks.clear()
+        else:
+            raw = self._stable_cookware(raw, vote_time, max(.6, interval * 1.25))
         candidate = raw.local_candidate
         # A strong in-zone detection between two secondary detections is
         # positive evidence at that location, not a break in the streak.
@@ -279,6 +319,7 @@ class TemporalFilter:
             flame=flame,
             person=person,
             pot=raw.pot_present,
+            pot_pending=raw.pot_present is None and bool(self._pot_tracks),
             flame_confidence=raw.flame_confidence if flame else 0.0,
             person_confidence=raw.person_confidence if person else 0.0,
             pot_confidence=raw.pot_confidence if raw.pot_present is True else 0.0,

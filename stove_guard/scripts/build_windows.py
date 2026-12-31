@@ -51,13 +51,16 @@ def payload():
             old.unlink()
     for name in sorted(records):
         copy(ROOT / "docs/evidence" / (name + ".json"), evidence / (name + ".json"))
+    for relative in ("round14/profiles.json", "round14/ap.json", "round15/comparison.json",
+                     "round16/comparison.json", "round17/thresholds.json"):
+        copy(ROOT / "docs/evidence" / relative, evidence / relative)
     sys.path.insert(0, str(ROOT / "src"))
     from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL
     for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL,
                   "models/pretrained/yolo11n.pt", "models/runs/flame_v9_composite/weights/best.pt"]:
         if (ROOT / model).exists():
             copy(ROOT / model, APP / model)
-        elif model in (FLAME["v7"], POT["v2"], "models/pretrained/yolo11n.pt"):
+        elif model in (FLAME["r13"], POT["r15"], FLAME["v7"], POT["v2"], "models/pretrained/yolo11n.pt"):
             raise FileNotFoundError(model)
     for name in ["desktop.pyw", "client_ui.py", "stove.ico"]:
         copy(ROOT / "desktop" / name, APP / name)

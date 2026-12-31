@@ -101,6 +101,16 @@ def run():
         login("admin")
         assert win.command == "start"
         capture("console")
+        win.web.setUrl(ui["QUrl"](owner.url + "models"))
+        wait(lambda: js("!!document.querySelector('[data-host-resources]')"), "models")
+        if (target / "models/runs/r13v21_flame_balance/blend50.pt").is_file():
+            assert js("document.body.innerText.includes('火焰 R13 · 0.45')")
+            assert js("document.body.innerText.includes('锅具 R15 · 0.35')")
+            js("Array.from(document.querySelectorAll('summary')).find(n=>n.innerText.includes('降低阈值')).click()")
+            assert js("document.body.innerText.includes('23.4%–59.3%')")
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        win.web.setUrl(ui["QUrl"](owner.url))
+        wait(lambda: js("!!document.querySelector('#recent-events')"), "overview")
         dialog = ui["SettingsDialog"](win)
         dialog.show()
         capture("settings", dialog)

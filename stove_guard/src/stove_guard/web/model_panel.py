@@ -201,7 +201,7 @@ def comparison(root):
         + H.card(
             "暗光增强 · 选型对比",
             H.table(["方案", "夜间目标", "蓝火帧", "明火帧", "无火误报帧"], trials)
-            + "<p>夜间 4 张验证图共 5 个目标。另查 20 张暗光无可见火焰图片，两种 V7 模式均未误报。视频沿用上表 20 帧，另加 14 帧，均未触发暗光增强。V8 在蓝火上退步，保留 V7。暗光增强仍未解决俯视漏检。</p>",
+            + "<p>夜间 4 张验证图共 5 个目标。另查 20 张暗光无可见火焰图片，两种 V7 模式均未误报。视频沿用上表 20 帧，另加 14 帧，均未触发暗光增强。该轮 V8 在蓝火上退步。暗光增强仍未解决俯视漏检。</p>",
         )
         + H.card(
             "新增实拍与合成训练对照",
@@ -216,7 +216,7 @@ def comparison(root):
                 ],
                 additions,
             )
-            + "<p>每组取 best 权重。新增 5 张实拍，合成组另加 72 张训练图。评估使用 18 张留出的真实照片和旧样本。蓝火帧命中提高，但无火误报增加，俯视仍未改善。保留 V7。</p>",
+            + "<p>每组取 best 权重。新增 5 张实拍，合成组另加 72 张训练图。评估使用 18 张留出的真实照片和旧样本。蓝火帧命中提高，但无火误报增加，俯视仍未改善。</p>",
         )
         + H.card(
             "火焰 · 分辨率与局部训练对照",
@@ -231,12 +231,12 @@ def comparison(root):
                 ["模型", "图像", "阈值", "正确框", "误框", "漏检", "mAP50", "mAP50–95"],
                 measures,
             )
-            + "<p>前三项框数按固定阈值、IoU ≥ 0.5 统计。mAP 跨置信度计算。火焰集仅含同一段俯视录像的 7 个目标和 5 张负例，均已用于开发复核，不能代表家庭厨房效果。锅具 V4 误框增加，保留 V2。</p>",
+            + "<p>前三项框数按固定阈值、IoU ≥ 0.5 统计。mAP 跨置信度计算。火焰集仅含同一段俯视录像的 7 个目标和 5 张负例，均已用于开发复核，不能代表家庭厨房效果。该轮锅具 V4 误框增加。</p>",
         )
         + H.card(
             "锅具 · 分组测试集",
             H.table(["权重", "阈值", "正确框", "误框", "漏检"], pot_rows)
-            + "<p>1,232 张，IoU ≥ 0.5。默认 V2 取 0.35。调整至 0.50 可少 73 个误框，也会多漏 55 个目标。V3 仅供对比。</p>",
+            + "<p>1,232 张，IoU ≥ 0.5。历史 V2 对照取 0.35。调整至 0.50 可少 73 个误框，也会多漏 55 个目标。V3 仅供对比。</p>",
         )
     )
 
@@ -266,13 +266,13 @@ def _round14(root):
         reviewed = _reviewed_results(root)
         rows = []
         for key, label in [
-            ("flame_v7", "火焰 V7 · 默认"),
-            ("flame_r13", "火焰 R13 · 均衡"),
+            ("flame_v7", "火焰 V7 · 旧版"),
+            ("flame_r13", "火焰 R13 · 默认"),
             ("flame_r14", "火焰 R14 · 蓝火专项"),
             ("flame_r15", "火焰 R15 · 复核微调"),
-            ("cookware_v2", "锅具 V2 · 默认"),
+            ("cookware_v2", "锅具 V2 · 旧版"),
             ("cookware_r14", "锅具 R14 · 混合训练"),
-            ("cookware_r15", "锅具 R15 · 复核微调"),
+            ("cookware_r15", "锅具 R15 · 复核微调（默认）"),
         ]:
             if key in reviewed:
                 ap[key] = reviewed[key]
@@ -299,9 +299,33 @@ def _round14(root):
         H.table(["模型", "验证 mAP50", "留出 mAP50", "留出 mAP50–95", "新集检出", "新集精确率", "新集召回率", "旧集召回率", "旧集误框"], rows)
         + '<p class="hint">火焰新集 34 张、旧集 17 张，锅具新集 31 张、旧集 1,232 张。'
           '各模型使用相同的第 13 批开发留出图，未使用第 15 批封存集。mAP 跨置信度计算。精确率与召回率按单图 640、IoU ≥ 0.5、火焰阈值 0.45、锅具阈值 0.35 统计。样本已用于开发，不能推断家庭厨房误报率。</p>'
-          '<p>候选模型仅供对比。请同时关注召回率和旧集误框数。'
+          '<p>自动发现优先选择 R13 和 R15，缺少文件时火焰依次尝试 V7、基线，锅具尝试 V2。R15 在旧集的误框多于 V2。'
           '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换权重不会重置阈值。</p>'
-        + _round16(root),
+        + _round17(root) + _round16(root),
+    )
+
+
+def _round17(root):
+    """Keep operating points separate from AP and from the user's live settings."""
+    try:
+        data = json.loads((root / "docs/evidence/round17/thresholds.json").read_bytes())
+        rows = []
+        for key, label in (("flame_r13", "火焰 R13"), ("cookware_r15", "锅具 R15")):
+            for threshold, score in data[key]["test"].items():
+                values = []
+                for metric in ("precision", "recall"):
+                    lo, hi = score[metric + "_ci"]
+                    values.append(f"{score[metric]:.1%}（{lo:.1%}–{hi:.1%}）")
+                rows.append([label, f"{float(threshold):.2f}",
+                             f'{int(score["tp"])} / {int(score["fp"])} / {int(score["fn"])}',
+                             *values])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+    return (
+        '<details class="model-notes"><summary>降低阈值的影响 · 命中与误框</summary>'
+        + H.table(["模型", "阈值", "命中 / 误框 / 漏检", "精确率（95% 区间）", "召回率（95% 区间）"], rows)
+        + '<p class="hint">新场景开发留出集含 25 个火焰目标、27 个锅具目标。括号内为 Wilson 参考区间，'
+          '同一画面或序列中的目标可能相关。误框数与实际预警次数不同。这些固定记录不会改动检测阈值。</p></details>'
     )
 
 
@@ -330,7 +354,7 @@ def _round16(root):
         + '<p class="hint">三组均从 R13 开始，展示各组两次训练的均值。每组 265 张，合成图分别为 0、54、15 张。'
           '合成图仅用于训练。留出集 34 张，其中蓝火 22 张、23 个目标，旧集 17 张。'
           '精确率和召回率按置信度 0.45 计算。仅合成锅底火焰时，留出 mAP50 最高，'
-          '但召回率和蓝火命中数仍低于 R13。追加实验已参考前两组留出结果，仅供开发分析，未更换默认模型。</p></details>'
+          '但召回率和蓝火命中数仍低于 R13。追加实验已参考前两组留出结果，仅供开发分析，未采用 R16 权重。</p></details>'
     )
 
 
@@ -339,11 +363,11 @@ def panel(req, root, config, requested=False):
     if req.is_admin:
         controls = []
         candidates = {
-            ("火焰", "r13"): "R13 · 均衡候选",
+            ("火焰", "r13"): "R13 · 均衡（默认）",
             ("火焰", "r14"): "R14 · 蓝火专项候选",
             ("锅具", "r14"): "R14 · 混合训练候选",
             ("火焰", "r15"): "R15 · 火焰复核候选",
-            ("锅具", "r15"): "R15 · 锅具复核候选",
+            ("锅具", "r15"): "R15 · 锅具复核（默认）",
         }
         for key, label, catalog in [
             ("weights_path", "火焰", FLAME),
@@ -396,11 +420,11 @@ def panel(req, root, config, requested=False):
     summary = f"<p>火焰 {model_key(config.weights, FLAME).upper()} · {config.flame_conf:.2f}　锅具 {model_key(config.cookware_weights, POT).upper()} · {config.cookware_conf:.2f}</p>"
     zoom_state = "开启" if config.stove_zoom else "关闭"
     blue = (
-        "V7 弱信号由 V9 核对位置和蓝色特征，其余漏检尝试局部放大。"
+        "主模型弱信号由 V9 核对位置和蓝色特征，其余漏检尝试局部放大。"
         if config.blue_weights
         else "仅局部放大，V9 辅助未配置。"
     )
-    overview = summary
+    overview = summary + '<p class="hint">已标定灶台的监测和视频分析中，锅具在区内连续 3 帧位置吻合才显示。单图直接检测。锅具状态不控制离人计时。</p>'
     summary = f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
     state = "开启" if config.low_light else "未生效" if requested else "关闭"
     summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"

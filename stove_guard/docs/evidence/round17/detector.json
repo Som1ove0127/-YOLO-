@@ -1,0 +1,31 @@
+{
+  "frames": 42,
+  "person_frames": 14,
+  "flame_conf": 0.45,
+  "cookware_conf": 0.35,
+  "flame_sha": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592",
+  "cookware_sha": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+  "coco_sha": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+  "flame": {
+    "images": 34,
+    "tp": 10,
+    "fp": 4,
+    "fn": 15,
+    "empty": 10,
+    "empty_with_fp": 1,
+    "precision": 0.714286,
+    "recall": 0.4,
+    "f1": 0.512821
+  },
+  "cookware": {
+    "images": 31,
+    "tp": 16,
+    "fp": 8,
+    "fn": 11,
+    "empty": 7,
+    "empty_with_fp": 1,
+    "precision": 0.666667,
+    "recall": 0.592593,
+    "f1": 0.627451
+  }
+}

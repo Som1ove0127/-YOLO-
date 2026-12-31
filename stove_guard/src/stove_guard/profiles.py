@@ -21,7 +21,14 @@ POT = {
 
 def default_flame(root: Path) -> Path | None:
     return next(
-        (root / FLAME[k] for k in ("v7", "baseline") if (root / FLAME[k]).is_file()),
+        (root / FLAME[k] for k in ("r13", "v7", "baseline") if (root / FLAME[k]).is_file()),
+        None,
+    )
+
+
+def default_cookware(root: Path) -> Path | None:
+    return next(
+        (root / POT[k] for k in ("r15", "v2") if (root / POT[k]).is_file()),
         None,
     )
 
