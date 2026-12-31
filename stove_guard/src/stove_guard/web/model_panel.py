@@ -241,24 +241,49 @@ def comparison(root):
     )
 
 
+def _reviewed_results(root):
+    path = root / "docs/evidence/round15/comparison.json"
+    try:
+        report = json.loads(path.read_text(encoding="utf8"))
+        result = {}
+        for task in ("flame", "cookware"):
+            record = report[task]
+            if (record["best"] != report["detector"][task + "_sha"]
+                    or any(record["test"][k] != v for k, v in report["detector"][task].items())):
+                return {}
+            result[task + "_r15"] = record
+        return result
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 def _round14(root):
     """Show fixed development measurements independently of the active weights."""
     path = root / "docs/evidence/round14/profiles.json"
     try:
         evidence = json.loads(path.read_text(encoding="utf8"))
         ap = json.loads(path.with_name("ap.json").read_text(encoding="utf8"))
+        reviewed = _reviewed_results(root)
         rows = []
         for key, label in [
             ("flame_v7", "火焰 V7 · 默认"),
             ("flame_r13", "火焰 R13 · 均衡"),
             ("flame_r14", "火焰 R14 · 蓝火专项"),
+            ("flame_r15", "火焰 R15 · 复核微调"),
             ("cookware_v2", "锅具 V2 · 默认"),
             ("cookware_r14", "锅具 R14 · 混合训练"),
+            ("cookware_r15", "锅具 R15 · 复核微调"),
         ]:
-            row = evidence[key]
-            if row["sha256"] != ap[key]["sha256"]:
-                return ""
-            new, old = row["new"], row["prior_single"]
+            if key in reviewed:
+                ap[key] = reviewed[key]
+                new, old = reviewed[key]["test"], reviewed[key]["prior"]
+            elif key in evidence:
+                row = evidence[key]
+                if row["sha256"] != ap[key]["sha256"]:
+                    return ""
+                new, old = row["new"], row["prior_single"]
+            else:
+                continue
             rows.append([
                 label, f'{float(ap[key]["validation"]["map50"]):.2%}',
                 f'{float(ap[key]["test"]["map50"]):.2%}',
@@ -270,11 +295,11 @@ def _round14(root):
     except (OSError, ValueError, KeyError, TypeError):
         return ""
     return H.card(
-        "新旧场景对照 · 第 14 批",
+        "新旧场景对照 · 开发集",
         H.table(["模型", "验证 mAP50", "留出 mAP50", "留出 mAP50–95", "新集检出", "新集精确率", "新集召回率", "旧集召回率", "旧集误框"], rows)
         + '<p class="hint">火焰新集 34 张、旧集 17 张，锅具新集 31 张、旧集 1,232 张。'
-          '新集指本批留出图片。mAP 跨置信度计算。精确率与召回率按单图 640、IoU ≥ 0.5、火焰阈值 0.45、锅具阈值 0.35 统计。样本已用于开发，不能推断家庭厨房误报率。</p>'
-          '<p>R13 和 R14 仅供对比。R14 锅具在新场景检出更多，旧场景误框也更多。'
+          '各模型使用相同的第 13 批开发留出图，未使用第 15 批封存集。mAP 跨置信度计算。精确率与召回率按单图 640、IoU ≥ 0.5、火焰阈值 0.45、锅具阈值 0.35 统计。样本已用于开发，不能推断家庭厨房误报率。</p>'
+          '<p>候选模型仅供对比。请同时关注召回率和旧集误框数。'
           '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换权重不会重置阈值。</p>',
     )
 
@@ -287,6 +312,8 @@ def panel(req, root, config, requested=False):
             ("火焰", "r13"): "R13 · 均衡候选",
             ("火焰", "r14"): "R14 · 蓝火专项候选",
             ("锅具", "r14"): "R14 · 混合训练候选",
+            ("火焰", "r15"): "R15 · 火焰复核候选",
+            ("锅具", "r15"): "R15 · 锅具复核候选",
         }
         for key, label, catalog in [
             ("weights_path", "火焰", FLAME),

@@ -885,6 +885,27 @@ def test_round14_opt_in_and_restore(site, tmp_path, monkeypatch):
     assert service.settings["weights_path"] == service.settings["cookware_weights_path"] == ""
 
 
+def test_round15_research_weights_are_opt_in(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, POT
+
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    assert "锅具 R15 · 复核微调" in client.get("/models").text
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    form = dict(csrf=client.csrf, weights_path="r15", cookware_weights_path="r15", confidence="keep")
+    assert "err=" in client.post("/models/select", form=form).headers["location"]
+    for relative in (FLAME["r15"], POT["r15"]):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True)
+        path.touch()
+    page = client.get("/models").text
+    assert "R15 · 火焰复核候选" in page and "R15 · 锅具复核候选" in page
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    settings = site["service"].settings
+    assert settings["weights_path"] == FLAME["r15"]
+    assert settings["cookware_weights_path"] == POT["r15"]
+
+
 def test_regular_user_cannot_change_profile(site):
     client = site["client"]
     client.login("viewer", "Viewer12345")

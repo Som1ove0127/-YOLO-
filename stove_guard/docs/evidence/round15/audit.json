@@ -1,0 +1,61 @@
+{
+  "counts": {
+    "cookware/external/source/neg": 28,
+    "cookware/external/source/pos": 134,
+    "cookware/test/source/neg": 136,
+    "cookware/test/source/pos": 242,
+    "cookware/train/pseudo/neg": 1106,
+    "cookware/train/pseudo/pos": 943,
+    "cookware/train/source/neg": 955,
+    "cookware/train/source/pos": 1762,
+    "cookware/val/source/neg": 126,
+    "cookware/val/source/pos": 247,
+    "flame/external/source/neg": 10,
+    "flame/external/source/pos": 25,
+    "flame/test/source/neg": 13,
+    "flame/test/source/pos": 12,
+    "flame/train/pseudo/neg": 2542,
+    "flame/train/pseudo/pos": 437,
+    "flame/train/source/pos": 43,
+    "flame/val/source/neg": 18,
+    "flame/val/source/pos": 15
+  },
+  "cross_pairs_by_split": {
+    "external/val": 1,
+    "test/train": 130,
+    "test/val": 34,
+    "train/val": 76
+  },
+  "cross_phash_pairs": 241,
+  "decode_issues": [
+    "R000734"
+  ],
+  "eligible": 3037,
+  "eligible_clusters": 2215,
+  "manifest": "ff479b73449910536dafd6dc1d4579cf349c65a9e0e8401f845072251f3cfe2f",
+  "missing_license": 8794,
+  "old_exact": 6,
+  "old_near_uids": 2195,
+  "pixels": 5906,
+  "rows": 8794,
+  "shared_external_sources": [
+    "rf_object-detector__cooker",
+    "rf_threat-detection-6fbag__danger-detection",
+    "rf_yolov8-mqwel__fried-egg-detection"
+  ],
+  "source_moves": {
+    "test_to_train": {
+      "records": 189,
+      "uids": 112
+    },
+    "test_to_val": {
+      "records": 47,
+      "uids": 47
+    },
+    "val_to_train": {
+      "records": 552,
+      "uids": 350
+    }
+  },
+  "uids": 5911
+}

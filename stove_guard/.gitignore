@@ -6,6 +6,9 @@ __pycache__/
 *.egg-info/
 data/raw/
 data/processed/
+data/external_test/
+data/quarantine/
+data/synthetic/
 models/pretrained/
 models/runs/
 outputs/
