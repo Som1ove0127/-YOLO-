@@ -42,6 +42,7 @@ $python = ".\.venv\Scripts\python.exe"
 | [src/stove_guard](src/stove_guard/) | 视频采集、检测器、时序确认、状态机、事件、通知、鉴权与 SQLite 存储 |
 | [src/stove_guard/web](src/stove_guard/web/) | 本机 HTTP 服务、页面渲染、表单及静态资源 |
 | [desktop](desktop/) | PySide6 客户端、Windows 启动器与安装程序源码 |
+| [examples](examples/) | 4 张可直接上传的样例、YOLO 标注与图片检测结果 |
 | [scripts](scripts/) | 数据检查、训练、模型比较、回放验证、客户端构建 |
 | [tests](tests/) | Python、JavaScript 与桌面端功能检查 |
 | [docs](docs/) | 实现说明、历史实验和评测摘要，模型页面读取部分 [evidence](docs/evidence/) 文件 |

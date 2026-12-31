@@ -4,6 +4,14 @@
 
 [快速安装](stove_guard/docs/安装与运行.md) · [核心源码](stove_guard/src/stove_guard/) · [桌面客户端](stove_guard/desktop/) · [模型评测](stove_guard/docs/第17批模型切换与视频验收.md) · [自动化测试](stove_guard/tests/)
 
+## 图片检测效果
+
+[![人员操作、双炉蓝火及锅底火焰的实际检测结果](stove_guard/examples/preview.jpg)](stove_guard/examples/README.md)
+
+红框标识火焰，蓝框标识锅具，绿框标识人体。图中百分比为各框的置信度。以上是从训练集、验证集和开发留出集中挑选的成功案例，整体表现见[完整评测](stove_guard/docs/第17批模型切换与视频验收.md)。
+
+[查看 4 张原图、空灶台对照与来源](stove_guard/examples/README.md) · [YOLO 标注](stove_guard/examples/labels/) · [原始预测框与置信度](stove_guard/examples/predictions.json)
+
 ## 快速体验
 
 在 Windows PowerShell 中打开仓库根目录。以下命令适用于首次下载源码、已安装 Python 3.13 的电脑。已有项目虚拟环境时跳过创建步骤。
@@ -22,7 +30,7 @@ $python = ".\.venv\Scripts\python.exe"
 2. 登录后进入 **视频分析 → 启动场景仿真**，观察人员离开、分级预警、人员返回和事件结束。仿真使用 8、16、24 秒阈值，无需摄像头、显卡或模型文件。
 3. 在 **预警记录** 中查看仿真来源的事件和处置时间线。用 `Ctrl+C` 关闭服务。
 
-仿真画面和检测框由脚本生成，用于检查预警流程。实际图片、录像和摄像头检测需要另行准备 [推理依赖与模型权重](stove_guard/README.md)。仓库不含训练数据、权重、个人录像、数据库或安装包。
+仿真画面和检测框由脚本生成，用于检查预警流程。实际图片、录像和摄像头检测需要另行准备 [推理依赖与模型权重](stove_guard/README.md)。仓库仅附 4 张样例及标注，完整数据集、模型权重、个人录像、数据库和安装包均保留在本地。
 
 ## 系统功能
 

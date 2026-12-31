@@ -1,0 +1,121 @@
+{
+  "device": "cpu",
+  "imgsz": 640,
+  "thresholds": {
+    "flame": 0.45,
+    "person": 0.4,
+    "cookware": 0.35
+  },
+  "weights_sha256": {
+    "flame_r13": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592",
+    "cookware_r15": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+    "person_yolo11n": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+  },
+  "samples": [
+    {
+      "id": "N036926",
+      "split": "train",
+      "source": "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1",
+      "source_file": "online_195_jpg.rf.dd7f921851fa6a68ca0cddbba44b601e.jpg",
+      "sha256": "52d1194413234f8ca76ffd3c29e0ae82f6e59ffc3d608dc2529f28121492dbb4",
+      "boxes": [
+        {
+          "label": "flame",
+          "confidence": 0.4582,
+          "xyxy": [
+            131.7,
+            494.4,
+            440.1,
+            575.7
+          ]
+        },
+        {
+          "label": "person",
+          "confidence": 0.848,
+          "xyxy": [
+            202.6,
+            73.6,
+            639.3,
+            286.2
+          ]
+        },
+        {
+          "label": "cookware",
+          "confidence": 0.7005,
+          "xyxy": [
+            3.2,
+            248.8,
+            466.9,
+            527.6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "N037129",
+      "split": "val",
+      "source": "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1",
+      "source_file": "online_112_jpg.rf.7c1a587d61365acf8144b68e577e366f.jpg",
+      "sha256": "aa5b800d253fcc71116e4ad53bc9ceec036a1f650a6ac52b35696748e2930250",
+      "boxes": [
+        {
+          "label": "flame",
+          "confidence": 0.7428,
+          "xyxy": [
+            307.8,
+            11.6,
+            515.6,
+            126.7
+          ]
+        },
+        {
+          "label": "flame",
+          "confidence": 0.4536,
+          "xyxy": [
+            69.7,
+            265.5,
+            485.2,
+            510.4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "N036594",
+      "split": "test",
+      "source": "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1",
+      "source_file": "online_172_jpg.rf.ab09f006e76bbe5755afa87ce7008c49.jpg",
+      "sha256": "9ec6aa6373c5bae3d07ac1d3860c4cb57fe69ce1531633dee49ae0f294c0873d",
+      "boxes": [
+        {
+          "label": "flame",
+          "confidence": 0.5145,
+          "xyxy": [
+            217.8,
+            507.0,
+            577.0,
+            631.9
+          ]
+        },
+        {
+          "label": "cookware",
+          "confidence": 0.7895,
+          "xyxy": [
+            0.0,
+            62.9,
+            607.7,
+            553.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "N035916",
+      "split": "test",
+      "source": "roboflow_gas-stove-detetction__gas-stove-safety",
+      "source_file": "-6-_jpeg.rf.c154c495d8bb116ea04ecfa25de310b1.jpg",
+      "sha256": "bc84643c9c23612169814c1078e6ee6cb3fc72e59d1884ca46bc87b0412133ff",
+      "boxes": []
+    }
+  ]
+}
