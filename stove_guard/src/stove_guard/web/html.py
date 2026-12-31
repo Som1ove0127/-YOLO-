@@ -230,6 +230,7 @@ def page(
 {refresh_meta}
 {csrf_meta}
 <title>{esc(title)} · 灶台守护</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23b3261e'/%3E%3Cpath d='M16 7c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="{asset('app.css')}">
 {extra_head}
 </head>
