@@ -1,0 +1,356 @@
+{
+  "flame": {
+    "counts": {
+      "parent": {
+        "images": 249,
+        "unique": 249,
+        "boxes": 252,
+        "empty": 85
+      },
+      "parent_val": {
+        "images": 24,
+        "unique": 24,
+        "boxes": 12,
+        "empty": 14
+      },
+      "train": {
+        "images": 447,
+        "unique": 447,
+        "boxes": 303,
+        "empty": 218
+      },
+      "val": {
+        "images": 50,
+        "unique": 50,
+        "boxes": 48,
+        "empty": 17
+      },
+      "test": {
+        "images": 34,
+        "unique": 34,
+        "boxes": 25,
+        "empty": 10
+      },
+      "external": {
+        "images": 35,
+        "unique": 35,
+        "boxes": 31,
+        "empty": 10
+      },
+      "ft": {
+        "images": 297,
+        "unique": 297,
+        "boxes": 303,
+        "empty": 68
+      }
+    },
+    "shared_sha256": {
+      "parent/val": 50,
+      "parent/test": 0,
+      "parent/external": 0,
+      "parent_val/val": 0,
+      "parent_val/test": 0,
+      "parent_val/external": 0,
+      "train/val": 0,
+      "train/test": 0,
+      "train/external": 0,
+      "val/test": 0,
+      "val/external": 0,
+      "ft/val": 0,
+      "ft/test": 0,
+      "ft/external": 0,
+      "test/external": 0
+    },
+    "parent_missing_source": 211,
+    "test": {
+      "sources": {
+        "roboflow_flame-stove__ta-final-uwlvb": 9,
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 19
+      },
+      "groups": 26,
+      "traced_parent": 135,
+      "known_shared_sources_parent": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 31
+      },
+      "shared_known_groups_parent": 0,
+      "traced_train": 110,
+      "known_shared_sources_train": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 5,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 27
+      },
+      "shared_known_groups_train": 0,
+      "traced_ft": 110,
+      "known_shared_sources_ft": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 5,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 27
+      },
+      "shared_known_groups_ft": 0
+    },
+    "external": {
+      "sources": {
+        "rf_threat-detection-6fbag__danger-detection": 35
+      },
+      "groups": 9,
+      "traced_parent": 135,
+      "known_shared_sources_parent": {
+        "rf_threat-detection-6fbag__danger-detection": 4
+      },
+      "shared_known_groups_parent": 0,
+      "traced_train": 110,
+      "known_shared_sources_train": {
+        "rf_threat-detection-6fbag__danger-detection": 4
+      },
+      "shared_known_groups_train": 0,
+      "traced_ft": 110,
+      "known_shared_sources_ft": {
+        "rf_threat-detection-6fbag__danger-detection": 4
+      },
+      "shared_known_groups_ft": 0
+    },
+    "ft_video_frames": {
+      "v0": 2,
+      "v1": 86,
+      "v2": 10
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "reported": [
+          199,
+          50
+        ],
+        "actual": [
+          199,
+          125
+        ],
+        "shared_sha256": 75,
+        "reported_boxes": 130,
+        "actual_boxes": 130
+      },
+      {
+        "fold": 2,
+        "reported": [
+          199,
+          50
+        ],
+        "actual": [
+          249,
+          174
+        ],
+        "shared_sha256": 174,
+        "reported_boxes": 181,
+        "actual_boxes": 181
+      },
+      {
+        "fold": 3,
+        "reported": [
+          199,
+          50
+        ],
+        "actual": [
+          199,
+          50
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 48,
+        "actual_boxes": 48
+      },
+      {
+        "fold": 4,
+        "reported": [
+          199,
+          50
+        ],
+        "actual": [
+          199,
+          50
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 50,
+        "actual_boxes": 50
+      },
+      {
+        "fold": 5,
+        "reported": [
+          200,
+          49
+        ],
+        "actual": [
+          200,
+          49
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 47,
+        "actual_boxes": 47
+      }
+    ]
+  },
+  "cookware": {
+    "counts": {
+      "parent": {
+        "images": 620,
+        "unique": 620,
+        "boxes": 720,
+        "empty": 206
+      },
+      "parent_val": {
+        "images": 29,
+        "unique": 29,
+        "boxes": 17,
+        "empty": 12
+      },
+      "train": {
+        "images": 900,
+        "unique": 900,
+        "boxes": 1160,
+        "empty": 156
+      },
+      "val": {
+        "images": 124,
+        "unique": 124,
+        "boxes": 132,
+        "empty": 50
+      },
+      "test": {
+        "images": 31,
+        "unique": 31,
+        "boxes": 27,
+        "empty": 7
+      },
+      "external": {
+        "images": 162,
+        "unique": 162,
+        "boxes": 147,
+        "empty": 28
+      }
+    },
+    "shared_sha256": {
+      "parent/val": 124,
+      "parent/test": 0,
+      "parent/external": 0,
+      "parent_val/val": 0,
+      "parent_val/test": 0,
+      "parent_val/external": 0,
+      "train/val": 0,
+      "train/test": 0,
+      "train/external": 0,
+      "val/test": 0,
+      "val/external": 0,
+      "test/external": 0
+    },
+    "parent_missing_source": 564,
+    "test": {
+      "sources": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 25
+      },
+      "groups": 31,
+      "traced_parent": 279,
+      "known_shared_sources_parent": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 65
+      },
+      "shared_known_groups_parent": 0,
+      "traced_train": 217,
+      "known_shared_sources_train": {
+        "roboflow_gas-stove-detetction__gas-stove-safety": 6,
+        "roboflow_hkust-ya8dx__fyp-human_hand_fire_pot-online_1": 53
+      },
+      "shared_known_groups_train": 0
+    },
+    "external": {
+      "sources": {
+        "rf_object-detector__cooker": 19,
+        "rf_threat-detection-6fbag__danger-detection": 35,
+        "rf_yolov8-mqwel__fried-egg-detection": 108
+      },
+      "groups": 79,
+      "traced_parent": 279,
+      "known_shared_sources_parent": {
+        "rf_threat-detection-6fbag__danger-detection": 5,
+        "rf_yolov8-mqwel__fried-egg-detection": 28
+      },
+      "shared_known_groups_parent": 0,
+      "traced_train": 217,
+      "known_shared_sources_train": {
+        "rf_threat-detection-6fbag__danger-detection": 4,
+        "rf_yolov8-mqwel__fried-egg-detection": 24
+      },
+      "shared_known_groups_train": 0
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "reported": [
+          495,
+          125
+        ],
+        "actual": [
+          495,
+          125
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 144,
+        "actual_boxes": 144
+      },
+      {
+        "fold": 2,
+        "reported": [
+          496,
+          124
+        ],
+        "actual": [
+          496,
+          124
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 142,
+        "actual_boxes": 142
+      },
+      {
+        "fold": 3,
+        "reported": [
+          496,
+          124
+        ],
+        "actual": [
+          496,
+          124
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 138,
+        "actual_boxes": 138
+      },
+      {
+        "fold": 4,
+        "reported": [
+          496,
+          124
+        ],
+        "actual": [
+          496,
+          124
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 142,
+        "actual_boxes": 142
+      },
+      {
+        "fold": 5,
+        "reported": [
+          497,
+          123
+        ],
+        "actual": [
+          497,
+          123
+        ],
+        "shared_sha256": 0,
+        "reported_boxes": 154,
+        "actual_boxes": 154
+      }
+    ]
+  }
+}
