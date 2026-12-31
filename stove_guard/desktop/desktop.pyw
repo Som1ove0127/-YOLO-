@@ -43,12 +43,14 @@ def workspace():
         if linked.is_absolute() and (linked / "outputs/stove_guard.db").is_file():
             return linked
         missing = str(linked)
+    # A pointer that names a workspace must never be silently replaced by another
+    # database; only a fresh install without a pointer may auto-discover one.
+    if missing:
+        raise RuntimeError("原工作目录不可用，请恢复该目录或检查 " + str(pointer) + "（指向 " + missing + "）")
     for parent in (BASE, *BASE.parents):
         existing = parent / "outputs/handoff-preview"
         if (existing / "outputs/stove_guard.db").is_file():
             return existing
-    if missing:
-        raise RuntimeError("原工作目录不可用，请恢复该目录或检查 " + str(pointer) + "（指向 " + missing + "）")
     return USER / "data"
 
 
