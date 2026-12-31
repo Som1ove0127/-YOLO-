@@ -36,8 +36,9 @@ def sample():
         cap.release()
 
 
-def check(key):
-    weights = ROOT / FLAME[key]
+def check(key, weights=None):
+    if weights is None:
+        weights = ROOT / FLAME[key]
     detector = StoveDetector(DetectorConfig(
         weights=str(weights), coco_model=str(ROOT / "models/pretrained/yolo11n.pt"),
         device="0", flame_conf=.45, imgsz=640, use_flame_heuristic=False, stove_zoom=False,

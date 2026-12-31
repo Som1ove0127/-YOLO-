@@ -1,0 +1,185 @@
+{
+  "data": {
+    "images": 620,
+    "positives": 414,
+    "boxes": 720,
+    "min_phash": {
+      "validation": 16,
+      "test": 16,
+      "old_val": 10,
+      "prior": 10,
+      "challenge": 14
+    },
+    "dataset": "45b776e7bc0473d79328bb7e61bac69c54e71b913000ba7998187064d24d0fdf"
+  },
+  "trials": {
+    "r15": {
+      "best": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+      "validation": {
+        "images": 29,
+        "tp": 13,
+        "fp": 8,
+        "fn": 4,
+        "empty": 12,
+        "empty_with_fp": 4,
+        "precision": 0.619048,
+        "recall": 0.764706,
+        "f1": 0.684211,
+        "batch": 1,
+        "map50": 0.753956,
+        "map50_95": 0.448799
+      },
+      "old_val": {
+        "images": 1162,
+        "tp": 1113,
+        "fp": 216,
+        "fn": 199,
+        "empty": 566,
+        "empty_with_fp": 35,
+        "precision": 0.837472,
+        "recall": 0.848323,
+        "f1": 0.842863,
+        "batch": 4
+      },
+      "test": {
+        "images": 31,
+        "tp": 16,
+        "fp": 8,
+        "fn": 11,
+        "empty": 7,
+        "empty_with_fp": 1,
+        "precision": 0.666667,
+        "recall": 0.592593,
+        "f1": 0.627451,
+        "batch": 1,
+        "map50": 0.741639,
+        "map50_95": 0.287576
+      },
+      "prior": {
+        "images": 1232,
+        "tp": 944,
+        "fp": 245,
+        "fn": 301,
+        "empty": 673,
+        "empty_with_fp": 45,
+        "precision": 0.793944,
+        "recall": 0.758233,
+        "f1": 0.775678,
+        "batch": 1,
+        "map50": 0.80333,
+        "map50_95": 0.608123
+      },
+      "challenge": {
+        "images": 10,
+        "fp": 21,
+        "images_with_fp": 10
+      },
+      "detector_frames": 42
+    },
+    "r18_cookware_42": {
+      "settings": {
+        "epochs": 32,
+        "patience": 10,
+        "batch": 10,
+        "freeze": 10,
+        "lr0": 0.0001,
+        "imgsz": 640,
+        "seed": 42,
+        "device": 0,
+        "workers": 0,
+        "amp": false,
+        "cache": false,
+        "optimizer": "AdamW",
+        "warmup_epochs": 1,
+        "cos_lr": true,
+        "mosaic": 0.0,
+        "close_mosaic": 0,
+        "degrees": 4,
+        "scale": 0.25,
+        "hsv_h": 0.002,
+        "hsv_s": 0.2,
+        "hsv_v": 0.2,
+        "deterministic": true,
+        "channels_last": false,
+        "plots": false,
+        "verbose": false
+      },
+      "dataset": "45b776e7bc0473d79328bb7e61bac69c54e71b913000ba7998187064d24d0fdf",
+      "parent": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+      "epochs": 20,
+      "seconds": 180.261,
+      "best": "280e794acf24f95708081769c93ff5b851fc5b2a45bd3b06c36536ab00683703",
+      "peak_reserved_mib": 2090,
+      "validation": {
+        "images": 29,
+        "tp": 14,
+        "fp": 3,
+        "fn": 3,
+        "empty": 12,
+        "empty_with_fp": 1,
+        "precision": 0.823529,
+        "recall": 0.823529,
+        "f1": 0.823529,
+        "batch": 1,
+        "map50": 0.798394,
+        "map50_95": 0.442385
+      },
+      "old_val": {
+        "images": 1162,
+        "tp": 1122,
+        "fp": 191,
+        "fn": 190,
+        "empty": 566,
+        "empty_with_fp": 26,
+        "precision": 0.854532,
+        "recall": 0.855183,
+        "f1": 0.854857,
+        "batch": 4
+      },
+      "test": {
+        "images": 31,
+        "tp": 14,
+        "fp": 7,
+        "fn": 13,
+        "empty": 7,
+        "empty_with_fp": 1,
+        "precision": 0.666667,
+        "recall": 0.518519,
+        "f1": 0.583333,
+        "batch": 1,
+        "map50": 0.777334,
+        "map50_95": 0.306809
+      },
+      "prior": {
+        "images": 1232,
+        "tp": 942,
+        "fp": 227,
+        "fn": 303,
+        "empty": 673,
+        "empty_with_fp": 39,
+        "precision": 0.805817,
+        "recall": 0.756627,
+        "f1": 0.780447,
+        "batch": 1,
+        "map50": 0.804109,
+        "map50_95": 0.614073
+      },
+      "challenge": {
+        "images": 10,
+        "fp": 18,
+        "images_with_fp": 10
+      },
+      "detector_frames": 42
+    }
+  },
+  "ap": {
+    "imgsz": 640,
+    "conf": 0.001,
+    "iou": 0.7,
+    "batch": 4,
+    "half": false
+  },
+  "conf": 0.35,
+  "nms": 0.35,
+  "selected": "r18_cookware_42"
+}
