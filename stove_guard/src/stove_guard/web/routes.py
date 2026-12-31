@@ -487,6 +487,7 @@ def build_router(site: Site) -> Router:
 
     # ---------------------------------------------------------- models / data
     from .model_panel import panel, resources
+    from .training_view import render as render_training_view
     from ..profiles import FLAME, IMAGE_TRIAL, POT
 
     def select_models(req: Request) -> Response:
@@ -695,9 +696,14 @@ def build_router(site: Site) -> Router:
             ])
         if not detector_rows:
             detector_rows = [["当前无运行摄像头", "—", "—", "—", H.esc(str(cookware_path) if cookware_exists else "—")]]
+        try:
+            training_html = render_training_view(code_root, configured_weights, str(config.cookware_weights or ""))
+        except (OSError, ValueError, KeyError, TypeError):
+            training_html = '<section class="card"><h2>训练分析台</h2><p class="muted">本机未找到完整的 round18 训练证据。部署包可继续使用模型配置与历史说明。</p></section>'
 
         body = f"""
 <section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把分析结果当作模型指标。</p></div></section>
+{training_html}<script src="/static/training.js" defer></script>
 {panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">
   {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
