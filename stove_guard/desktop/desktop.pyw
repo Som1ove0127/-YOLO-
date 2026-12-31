@@ -37,15 +37,18 @@ from client_ui import NAME, Preferences, SettingsDialog, Startup, close_question
 def workspace():
     # The local installation uses the operator's existing database; no media is bundled.
     pointer = USER / "workspace.txt"
+    missing = ""
     if pointer.is_file():
         linked = Path(pointer.read_text(encoding="utf-8-sig").strip())
         if linked.is_absolute() and (linked / "outputs/stove_guard.db").is_file():
             return linked
-        raise RuntimeError("原工作目录不可用，请恢复该目录或检查 " + str(pointer))
+        missing = str(linked)
     for parent in (BASE, *BASE.parents):
         existing = parent / "outputs/handoff-preview"
         if (existing / "outputs/stove_guard.db").is_file():
             return existing
+    if missing:
+        raise RuntimeError("原工作目录不可用，请恢复该目录或检查 " + str(pointer) + "（指向 " + missing + "）")
     return USER / "data"
 
 
