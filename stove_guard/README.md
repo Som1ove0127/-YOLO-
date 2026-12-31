@@ -25,7 +25,7 @@ $python = ".\.venv\Scripts\python.exe"
 | 人体 | `models/pretrained/yolo11n.pt` | COCO 人体类别 |
 | 蓝火辅助 V9 | `models/runs/flame_v9_composite/weights/best.pt` | 可选，用于已标定灶台的局部复查 |
 
-[权重选择规则](src/stove_guard/profiles.py) 支持回退到旧模型。启动后在 **系统管理 → 模型与数据** 核对实际加载的权重。没有相应权重时，不能复现报告中的模型效果。
+[权重选择规则](src/stove_guard/profiles.py) 依次尝试火焰 R13、V7、早期基线，锅具 R15、V2。R18 仅用于[实验比较](docs/第18批模型训练与视频回归.md)。启动后在 **系统管理 → 模型与数据** 核对实际加载的权重。没有相应权重时，不能复现报告中的模型效果。
 
 ```powershell
 & $python -m stove_guard serve --open --port 8080

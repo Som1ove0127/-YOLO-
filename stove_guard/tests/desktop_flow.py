@@ -103,6 +103,13 @@ def run():
         capture("console")
         win.web.setUrl(ui["QUrl"](owner.url + "models"))
         wait(lambda: js("!!document.querySelector('[data-host-resources]')"), "models")
+        wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r13", "R13 baseline")
+        assert js("document.querySelector('[data-mv-origin]').textContent.includes('插值')")
+        assert js("document.querySelector('[data-mv-video]').textContent.includes('34/50')")
+        js("var taskSelect=document.querySelector('[data-mv-task]');taskSelect.value='pot';taskSelect.dispatchEvent(new Event('change'))")
+        assert js("document.querySelector('[data-mv-run]').value") == "pot_r15"
+        js("var splitSelect=document.querySelector('[data-mv-split]');splitSelect.value='old_val';splitSelect.dispatchEvent(new Event('change'))")
+        assert js("document.querySelector('[data-mv-kpis] strong').textContent") == "未测"
         if (target / "models/runs/r13v21_flame_balance/blend50.pt").is_file():
             assert js("document.body.innerText.includes('火焰 R13 · 0.45')")
             assert js("document.body.innerText.includes('锅具 R15 · 0.35')")
@@ -132,6 +139,7 @@ def run():
             win.web.setUrl(ui["QUrl"](owner.url + "defense"))
             wait(lambda: win.signed_in and js("document.querySelector('[data-replay-status]')?.textContent") == "视频分析中", "replay")
             wait(lambda: "分析 8/16/24 秒" in win.readout.toolTip(), "parallel status")
+            assert "仿真压缩计时 8/16/24 秒" in win.readout.toolTip()
             assert "监测 60/120/240 秒" in win.readout.toolTip()
             assert win.command == "stop" and "停止监测" in win.switch.text()
             assert owner.service._runtimes["1"] is first and first.is_running()

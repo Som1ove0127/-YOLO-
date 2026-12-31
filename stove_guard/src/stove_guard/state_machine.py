@@ -165,6 +165,17 @@ class Thresholds:
         if not 1 <= self.notice_seconds <= self.warning_seconds <= self.emergency_seconds:
             raise ValueError("阈值必须满足 1 ≤ 轻提示 ≤ 警示 ≤ 紧急")
 
+    def as_dict(self) -> dict[str, float]:
+        return {
+            "notice_seconds": self.notice_seconds,
+            "warning_seconds": self.warning_seconds,
+            "emergency_seconds": self.emergency_seconds,
+            "recovery_healthy_seconds": self.recovery_healthy_seconds,
+        }
+
+    def label(self) -> str:
+        return f"{self.notice_seconds:g} / {self.warning_seconds:g} / {self.emergency_seconds:g} 秒"
+
     def level_for(self, elapsed: float) -> WarningLevel:
         if elapsed >= self.emergency_seconds:
             return WarningLevel.EMERGENCY

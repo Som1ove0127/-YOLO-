@@ -543,6 +543,7 @@ body[data-theme="dark"] .legend-pot::before { border-color:#41aeee !important; }
 .camera-inspector .monitor-signals { grid-column:1/-1; display:grid; grid-template-columns:1fr; width:auto; gap:8px; padding:12px 0 0; font-size:12px; }
 .camera-inspector .monitor-signals > span:not(:first-child) { border-bottom:1px solid var(--line-2); padding-bottom:8px; }
 .camera-inspector .away-readout strong { font-size:26px; }
+.threshold-mode { margin:0; font-size:13px; font-weight:600; color:var(--ink-2); text-align:center; }
 .camera-mode { margin:10px 0 0; font-size:10.5px; letter-spacing:.04em; color:var(--dim); }
 .reason, .fault-line { min-height:19px; margin:6px 0 0; font-size:11.5px; line-height:1.55; }
 .reason { color:var(--muted); }
@@ -852,7 +853,7 @@ body[data-expanded-camera] .camera-stage .preview-shell { max-height:72vh; }
   .menu-panel { position:absolute; top:100%; right:0; width:160px; display:grid; background:var(--paper); box-shadow:var(--shadow); border-radius:14px; padding:10px; }
   .whoami { gap:12px; font-size:14px; }
   .whoami > span:first-child { max-width:9em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; }
-  .status-rack { top:66px; background:var(--paper); }
+  .status-rack { top:var(--topbar-height,66px); background:var(--paper); }
   .global-status { max-width:1440px; margin:auto; padding:3px clamp(18px,3.33vw,48px); min-height:32px; }
   #connection-state .icon { color:var(--ok); }
   .alert-slot:has([data-level="none"],[data-level="ok"]) { display:none; }
@@ -866,6 +867,7 @@ body[data-expanded-camera] .camera-stage .preview-shell { max-height:72vh; }
   .kitchen-title h1 { margin:0; font-size:clamp(26px,2.3vw,32px); line-height:1.5; }
   .kitchen-title .monitor-strip { display:flex; align-items:center; gap:14px; border:0; box-shadow:none; padding:0; margin:0; background:none; backdrop-filter:none; }
   .kitchen-title .monitor-strip > .hint,.kitchen-title .monitor-strip > a,.kitchen-title .monitor-switch-actions a { display:none; }
+  [data-simulation-only] form { margin:0; }
   .monitor-scope { font-size:13px; color:var(--ink-2); }
   .kitchen-title .monitor-switch-status { font:500 14px var(--sans); color:var(--ink-2); }
   .camera-head-actions [data-state-pill] { background:var(--paper); border-radius:20px; }
@@ -1022,7 +1024,7 @@ body[data-expanded-camera] .camera-stage .preview-shell { max-height:72vh; }
 .sim-vapour i:nth-child(4) { left:47%; animation-delay:-2.1s; }
 
 /* Workspaces share the console palette, including dark and reduced-motion modes. */
-.hero .record-status { display:block; }
+.hero .record-status, body[data-page="models"] .hero p { display:block; overflow-wrap:anywhere; }
 body[data-theme="dark"] { --muted:#b3c5bf; --dim:#a7b9b3; }
 body[data-theme="dark"] .source-switch [aria-pressed="true"] { background:var(--ink); color:var(--paper); }
 .library-link { display:inline-flex; align-items:center; padding:10px 14px; border-radius:12px; background:var(--glass-2); font-weight:600; color:var(--ink); }

@@ -357,3 +357,14 @@ test('overview keeps video archives off the live feed while exposing running and
   assert.equal(scope.sourceView,'all');
   assert.deepEqual(cards.map(c=>c.hidden),[false,false,true,true]);
 });
+
+test('simulation limits survive mixed sources, replay takeover and return to standby',()=>{
+  const scope={};vm.runInNewContext(previewFunctions,scope);
+  const data={monitor:{mode:'replay',camera_id:'1'},replay_thresholds:{emergency_seconds:4},
+    simulation_thresholds:{emergency_seconds:24},configured_thresholds:{emergency_seconds:180}};
+  const camera={camera_id:1,source_kind:'demo',thresholds:data.replay_thresholds,running:false};
+  assert.equal(scope.cameraLimits(data,camera,false).emergency_seconds,24);
+  assert.equal(scope.cameraLimits(data,camera,true).emergency_seconds,4);
+  assert.equal(scope.cameraLimits(data,{camera_id:2,thresholds:data.simulation_thresholds},false).emergency_seconds,24);
+  assert.equal(scope.cameraLimits(data,{camera_id:3,thresholds:data.configured_thresholds},false).emergency_seconds,180);
+});

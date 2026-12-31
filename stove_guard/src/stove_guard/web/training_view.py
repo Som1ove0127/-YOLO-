@@ -10,13 +10,13 @@ from . import html as H
 
 EVIDENCE = Path("docs/evidence/round18")
 TRIALS = {
-    "r13": ("flame", "R13 · 当前基线", None, "r13"),
-    "r18_flame_n_42": ("flame", "YOLO11n · 种子 42", "r18_flame_n_42.csv", "r18_flame_n_42"),
-    "r18_flame_s_42": ("flame", "YOLO11s · 种子 42", "r18_flame_s_42.csv", "r18_flame_s_42"),
-    "r18_flame_r13_42": ("flame", "R13 微调 · 种子 42", "r18_flame_r13_42.csv", "r18_flame_r13_42"),
-    "r18_flame_n_73": ("flame", "YOLO11n · 种子 73", "r18_flame_n_73.csv", "r18_flame_n_73"),
-    "pot_r15": ("pot", "R15 · 当前基线", None, "r15"),
-    "r18_cookware_42": ("pot", "锅具模型 · 种子 42", "r18_cookware_42.csv", "r18_cookware_42"),
+    "r13": ("flame", "R13 · 默认基线", "round13_v2/r13v21_flame_scale.csv", "r13"),
+    "r18_flame_n_42": ("flame", "R18 · YOLO11n · 种子 42", "r18_flame_n_42.csv", "r18_flame_n_42"),
+    "r18_flame_s_42": ("flame", "R18 · YOLO11s · 种子 42", "r18_flame_s_42.csv", "r18_flame_s_42"),
+    "r18_flame_r13_42": ("flame", "R18 · R13 微调 · 种子 42", "r18_flame_r13_42.csv", "r18_flame_r13_42"),
+    "r18_flame_n_73": ("flame", "R18 · YOLO11n · 种子 73", "r18_flame_n_73.csv", "r18_flame_n_73"),
+    "pot_r15": ("pot", "R15 · 默认基线", "round15/cookware.csv", "r15"),
+    "r18_cookware_42": ("pot", "R18 · 锅具模型 · 种子 42", "r18_cookware_42.csv", "r18_cookware_42"),
 }
 METRICS = {
     "map50": ("验证 mAP50", "metrics/mAP50(B)", "higher", "0–1"),
@@ -46,11 +46,15 @@ def _read(root: Path, task: str, key: str) -> dict:
 
 def data_payload(root: Path) -> dict:
     runs = {}
+    nist_path = root / EVIDENCE / "nist.json"
+    nist = json.loads(nist_path.read_bytes())["trials"] if nist_path.is_file() else {}
     for key, (task, label, csv_name, evidence_key) in TRIALS.items():
         record = _read(root, task, evidence_key)
         points = []
         if csv_name:
-            with (root / EVIDENCE / csv_name).open(encoding="utf-8-sig", newline="") as source:
+            log = (root / EVIDENCE / csv_name if key.startswith("r18_")
+                   else root / EVIDENCE.parent / csv_name)
+            with log.open(encoding="utf-8-sig", newline="") as source:
                 for row in csv.DictReader(source):
                     point = {"epoch": int(row["epoch"])}
                     for metric_key, (_label, column, _direction, _scale) in METRICS.items():
@@ -60,13 +64,16 @@ def data_payload(root: Path) -> dict:
                     points.append(point)
             if not points or any(a["epoch"] >= b["epoch"] for a, b in zip(points, points[1:])):
                 raise ValueError(f"invalid epoch series for {key}")
+        video = nist.get(key)
+        if video and video["weights_sha256"] != record["best"]:
+            raise ValueError("NIST weight mismatch")
         runs[key] = {
             "key": key, "task": task, "label": label, "points": points,
             "validation": record["validation"], "test": record["test"],
             "old_val": record.get("old_val"), "blue": record.get("blue"),
-            "video": record.get("video"),
+            "nist": video,
         }
-    return {"runs": runs, "default": {"flame": "r18_flame_n_42", "pot": "r18_cookware_42"},
+    return {"runs": runs, "default": {"flame": "r13", "pot": "pot_r15"},
             "metrics": {key: {"label": value[0], "direction": value[2], "scale": value[3]}
                         for key, value in METRICS.items()}}
 
@@ -97,37 +104,38 @@ def _matrix(test: dict, label: str) -> str:
     </div>'''
 
 
-def render(root: Path, active_weights: str, cookware_weights: str) -> str:
+def render(root: Path) -> str:
     payload = data_payload(root)
-    s = payload["runs"]["r18_flame_s_42"]
-    pot = payload["runs"]["r18_cookware_42"]
+    flame = payload["runs"]["r13"]["test"]
+    pot = payload["runs"]["pot_r15"]["test"]
     summary = ''.join((
-        _summary_card("火焰 · 训练样本", "249 张", "164 正样本 · 252 个标注框", "◉"),
-        _summary_card("锅具 · 训练样本", "620 张", "414 正样本 · 720 个标注框", "▱"),
-        _summary_card("火焰候选 · 留出 mAP50", _pct(s["test"]["map50"]), "YOLO11s / 42 · 34 张", "↗"),
-        _summary_card("锅具候选 · 留出 mAP50", _pct(pot["test"]["map50"]), "锅具 / 42 · 31 张", "↗"),
+        _summary_card("火焰 R13 · 留出 mAP50", _pct(flame["map50"]), f"{flame['images']} 张 · 开发留出", "◉"),
+        _summary_card("火焰 R13 · 召回率", _pct(flame["recall"]), f"命中 {flame['tp']} / {flame['tp'] + flame['fn']} 框 · 阈值 0.45", "↗"),
+        _summary_card("锅具 R15 · 留出 mAP50", _pct(pot["map50"]), f"{pot['images']} 张 · 开发留出", "▱"),
+        _summary_card("锅具 R15 · 召回率", _pct(pot["recall"]), f"命中 {pot['tp']} / {pot['tp'] + pot['fn']} 框 · 阈值 0.35", "↗"),
     ))
     control = f'''<section class="mv-shell" id="training-analysis" aria-labelledby="mv-title">
       <div class="mv-heading"><div><span class="mv-eyebrow">MODEL LAB · OFFLINE EVIDENCE</span>
-      <h2 id="mv-title">训练分析台</h2><p>逐轮查看训练轨迹，核对同一留出集的预测框统计，并对照视频回归。</p></div>
+      <h2 id="mv-title">训练分析台</h2><p>上方配置用于检测。下列四项固定展示默认基线的开发留出结果。切换实验版本只更新图表，R18 仅供实验对比。</p></div>
       <span class="mv-local"><i></i>本地记录 · 离线可用</span></div>
       <div class="mv-stat-grid">{summary}</div>
       <div class="mv-controls">
         <label>检测任务<select data-mv-task aria-label="选择检测任务"><option value="flame">火焰检测</option><option value="pot">锅具检测</option></select></label>
-        <label>训练版本<select data-mv-run aria-label="选择训练版本"></select></label>
+        <label>查看版本<select data-mv-run aria-label="选择训练版本"></select></label>
         <label>曲线指标<select data-mv-metric aria-label="选择训练曲线指标">{''.join(f'<option value="{k}">{H.esc(v[0])}</option>' for k,v in METRICS.items())}</select></label>
-        <label>数据集<select data-mv-split aria-label="选择评估数据集"><option value="test">新开发留出</option><option value="validation">本轮验证</option><option value="old_val">旧验证</option></select></label>
+        <label>数据集<select data-mv-split aria-label="选择评估数据集"><option value="test">新开发留出</option><option value="validation">开发验证</option><option value="old_val">旧验证</option></select></label>
       </div>
       <div class="mv-main-grid"><div class="mv-chart-panel">
         <div class="mv-chart-head"><div><span class="mv-overline">EPOCH TRACE</span><h3 data-mv-chart-title>训练曲线 · 验证 mAP50</h3></div><span class="mv-badge" data-mv-epoch-count></span></div>
+        <p class="mv-provenance" data-mv-origin></p>
         <div class="mv-chart" data-mv-chart role="img" aria-label="训练曲线图"></div>
         <label class="mv-scrubber">逐轮检查 <output data-mv-epoch-output>—</output><input type="range" min="1" max="1" value="1" data-mv-epoch aria-label="逐轮检查训练曲线数据"></label>
         <div class="mv-point-detail" data-mv-point aria-live="polite">选择一个带训练日志的版本查看每轮数据。</div>
-      </div><aside class="mv-score-panel"><div class="mv-score-head"><div><span class="mv-overline">FIXED-CONFIDENCE REVIEW</span><h3 data-mv-score-title>留出集检测结果</h3></div><span class="mv-active" data-mv-active></span></div>
+      </div><aside class="mv-score-panel"><div class="mv-score-head"><div><span class="mv-overline">FIXED-CONFIDENCE REVIEW</span><h3 data-mv-score-title>检测框复测结果</h3></div><span class="mv-active" data-mv-active></span></div>
         <div class="mv-kpis" data-mv-kpis></div><div data-mv-matrix></div>
         <p class="mv-provenance" data-mv-provenance></p>
       </aside></div>
-      <section class="mv-compare" aria-labelledby="mv-compare-title"><div class="mv-compare-head"><div><span class="mv-overline">SAME SPLIT · SAME OPERATING POINT</span><h3 id="mv-compare-title">版本横向对照</h3></div><p>选择评估数据集后，下表随之更新</p></div><div class="mv-table-wrap" data-mv-table></div></section>
+      <section class="mv-compare" aria-labelledby="mv-compare-title"><div class="mv-compare-head"><div><span class="mv-overline">SAME SPLIT · SAME OPERATING POINT</span><h3 id="mv-compare-title">版本横向对照</h3></div><p>所有结果均来自开发数据，不能推断家庭现场误报率</p></div><div class="mv-table-wrap" data-mv-table></div></section>
       <details class="mv-notes"><summary>视频回归与结果边界</summary><div data-mv-video></div><ul>
         <li>开发留出集此前已反复用于版本比较，属于内部回归数据，不能代表独立家庭厨房测试。</li>
         <li>mAP 跨置信度计算。精确率、召回率与 TP / FP / FN 使用火焰 0.45、锅具 0.35、IoU ≥ 0.5。</li>

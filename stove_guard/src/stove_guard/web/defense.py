@@ -12,6 +12,7 @@ from . import html as H
 from .http import HTTPError, Request, Response
 from .defense_media import library_markup, register_media_routes, video_path, parse_polygon
 from ..state_machine import Thresholds
+from ..service import SIMULATION_LIMITS
 
 
 def probe_video(path: Path) -> dict:
@@ -72,14 +73,15 @@ def featured_video(rows, featured_id):
     return None
 
 
-def quick_start(req, cid, label, settings=None, compressed=True):
+def quick_start(req, cid, label, settings=None, compressed=True, *, secondary=False):
     if not req.is_admin:
         return '<p class="hint">请由管理员启动分析。</p>'
     limits = settings or {"notice_seconds": 2, "warning_seconds": 5, "emergency_seconds": 8}
     fields = {"csrf": req.csrf_token, "camera": cid, "profile": "demo" if compressed else "configured"}
     fields.update({key: limits[key + "_seconds"] for key in ("notice", "warning", "emergency")})
     inputs = "".join(f'<input type="hidden" name="{k}" value="{H.esc(v)}">' for k, v in fields.items())
-    return f'<form method="post" action="/defense/start">{inputs}<button type="submit" class="btn btn-primary">{H.esc(label)}</button></form>'
+    style = "btn-secondary" if secondary else "btn-primary"
+    return f'<form method="post" action="/defense/start">{inputs}<button type="submit" class="btn {style}">{H.esc(label)}</button></form>'
 
 
 def register_defense(router, site, render, camera_card) -> None:
@@ -147,9 +149,11 @@ def register_defense(router, site, render, camera_card) -> None:
             kind = f"本地视频 · {duration:g} 秒"
         else:
             cover, title = "/static/kitchen-cover.webp", "灶台离人预警仿真"
-            steps = '<span>轻提示<strong>8 秒</strong></span><span>警示<strong>16 秒</strong></span><span>紧急<strong>24 秒</strong></span>'
+            steps = "".join(f"<span>{name}<strong>{value:g} 秒</strong></span>" for name, value in (
+                ("轻提示", SIMULATION_LIMITS.notice_seconds), ("警示", SIMULATION_LIMITS.warning_seconds),
+                ("紧急", SIMULATION_LIMITS.emergency_seconds)))
             start = quick_start(req, sim["id"], "启动场景仿真",
-                                {"notice_seconds": 8, "warning_seconds": 16, "emergency_seconds": 24}) if sim else '<p class="hint">请由管理员导入视频或在设备管理中登记合成源后开始分析。</p>'
+                                SIMULATION_LIMITS.as_dict()) if sim else '<p class="hint">请由管理员导入视频或在设备管理中登记合成源后开始分析。</p>'
             note = "脚本驱动，不用于评估模型精度"
             description = "用仿真画面回放人员离开、预警升级和返回后的状态变化。"
             kind = "模拟场景" if sim else "等待导入视频"

@@ -30,6 +30,8 @@ from .storage import Storage, source_kind
 from .temporal import Observation, TemporalConfig, TemporalFilter, overlay
 
 DEMO_FPS = 15.0
+# Seconds of unattended flame, measured on the simulation timeline.
+SIMULATION_LIMITS = Thresholds(8, 16, 24)
 
 SETTING_DEFAULTS: dict[str, Any] = {
     "notice_seconds": 60.0,
@@ -171,6 +173,11 @@ class MonitorService:
             recovery_healthy_seconds=float(s["recovery_healthy_seconds"]),
         )
 
+    def monitor_limits(self, source: Any) -> Thresholds:
+        if source_kind(source) == "demo":
+            return SIMULATION_LIMITS
+        return self.thresholds()
+
     def select_models(self, changes):
         with self._lifecycle_lock:
             if not self._stopped or self._pausing or any(r.is_running() for r in self._runtimes.values()):
@@ -199,7 +206,7 @@ class MonitorService:
                 if runtime.replay:
                     continue  # A segment keeps its original thresholds and detector configuration.
                 if runtime.machine is not None:
-                    runtime.machine.thresholds = self.thresholds()
+                    runtime.machine.thresholds = self.monitor_limits(runtime.row["source"])
                 if runtime.recorder is not None:
                     runtime.recorder.policy = replace(runtime.recorder.policy, repeat_seconds=float(self._settings["repeat_seconds"]))
                 detector = runtime.detector
@@ -247,7 +254,7 @@ class MonitorService:
                 row["source"] = {"kind": "synthetic", "speed": 1.0, "loop": False}
             self._replay_camera_id = key
             self._replay_compressed = compressed
-            self._replay_thresholds = thresholds or (Thresholds(8, 16, 24) if compressed else self.thresholds())
+            self._replay_thresholds = thresholds or (SIMULATION_LIMITS if compressed else self.thresholds())
             self._replay_start_seconds = start_seconds
             try:
                 self._launch(row)
@@ -400,11 +407,14 @@ class MonitorService:
         detector = StoveDetector(self._detector_config(row), stove_zone=stove_zone, work_zone=work_zone)
         temporal = TemporalFilter(detector, self._temporal_config(), self._health_config())
         replay = camera_id == self._replay_camera_id
-        limits = self._replay_thresholds if replay else self.thresholds()
+        source_type = source_kind(row.get("source"))
+        limits = self._replay_thresholds if replay else self.monitor_limits(row.get("source"))
         machine = RiskStateMachine(limits, confirm_clear=0.6)
         rule = str(self._settings["rule_version"])
         if replay:
             rule += f"-replay-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
+        elif source_type == "demo":
+            rule += f"-demo-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
@@ -440,6 +450,7 @@ class MonitorService:
             "reason": "等待首帧",
             "updated_at": _now_iso(),
             "running": False,
+            "threshold_mode": "replay" if replay else "simulation" if source_type == "demo" else "configured",
         }
         return runtime
 
@@ -500,6 +511,7 @@ class MonitorService:
     def _run_camera(self, runtime: CameraRuntime) -> None:
         demo = runtime.replay and self._replay_compressed
         live = source_kind(runtime.row.get("source")) == "live"
+        simulation = not runtime.replay and source_kind(runtime.row.get("source")) == "demo"
         # Only auto-select GPU for a compressed local demo with no explicit device.
         if (demo and source_kind(runtime.row.get("source")) == "video" and runtime.detector and runtime.detector.config.weights
                 and self.storage.get_setting("device") is None):
@@ -569,6 +581,10 @@ class MonitorService:
             if source.kind == "file" and runtime.replay and packet.meta:
                 packet.meta["replay_clock"] = True
                 packet.meta["speed"] = getattr(source, "speed", 1.0)
+            if simulation:
+                # Use the same time base for temporal voting and the state machine.
+                packet.meta.update(replay_clock=True, speed=source.speed,
+                                   position_seconds=max(0, packet.ts - runtime.started_at) * source.speed)
             packet.meta["sample_interval"] = frame_interval
             runtime.error = ""
             try:
@@ -592,9 +608,14 @@ class MonitorService:
                 source.sync_after_load()
             ts = max(observation.ts, last_ts + 1e-3)
             last_ts = ts
-            # Recorded-file timers follow media time. Pause never adds away time,
-            # speed affects presentation only. A seek always starts a new segment.
-            risk_ts = float((packet.meta or {}).get("position_seconds", ts)) if runtime.replay and source.kind == "file" else ts
+            # Scale only the registered simulation. Anchor at worker start so the
+            # clock stays monotonic when the 51-second scene loops. Event timestamps
+            # and notification cooldowns must stay on the wall clock.
+            risk_ts = ts
+            if runtime.replay and source.kind == "file":
+                risk_ts = float(packet.meta.get("position_seconds", ts))
+            elif simulation:
+                risk_ts = packet.meta["position_seconds"]
             # Evidence always quotes the replay clock of the current material:
             # media time for recorded files, scripted timeline seconds for the
             # synthetic scene (its packet ts is wall time and would print epochs).
@@ -630,7 +651,13 @@ class MonitorService:
                 last_preview = time.time()
             if runtime.stop.is_set():
                 break
-            effects = runtime.recorder.apply(result, observation, jpeg, now=ts) if runtime.recorder else {}
+            effects = runtime.recorder.apply(result, observation, jpeg, now=ts,
+                                             clock_rate=source.speed if simulation else 1.0) if runtime.recorder else {}
+            if simulation and effects.get("action") in {"opened", "escalated"}:
+                limits = runtime.machine.thresholds
+                self.storage.add_event_action(effects["event_id"], action="simulation_position",
+                    detail=f"仿真压缩计时 {limits.label()} · {source.speed:g} 倍速 · "
+                           f"{result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
             if runtime.replay and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
                 self.storage.add_event_action(effects["event_id"], action="replay_position",
                     detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
@@ -763,6 +790,8 @@ class MonitorService:
                 clock = self.clock()
                 if runtime.replay and source_kind(runtime.row.get("source")) == "video":
                     clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0))
+                elif not runtime.replay and source_kind(runtime.row.get("source")) == "demo":
+                    clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0))
                 result = runtime.machine.update(Tick(ts=clock, flame=False, person=False, healthy=False, fault_kind=kind, fault_detail=detail))
                 if runtime.recorder:
                     runtime.recorder.apply(result, Observation(clock, False, False, False, fault_kind=kind, fault_detail=detail))
@@ -887,6 +916,7 @@ class MonitorService:
                     "name": runtime.name,
                     "running": runtime.is_running(),
                     "frames": runtime.frames,
+                    "thresholds": runtime.machine.thresholds.as_dict() if runtime.machine else {},
                     "replay": runtime.replay, "reconnects": runtime.reconnects,
                     "preview_ts": runtime.preview.get()[1],
                     "error": runtime.error,

@@ -87,12 +87,13 @@ class EpisodeRecorder:
         observation: Observation,
         frame_jpeg: bytes | None = None,
         now: float | None = None,
+        *, clock_rate: float = 1.0,
     ) -> dict[str, Any]:
         now = self.clock() if now is None else now
         with self._lock:
-            return self._apply(result, observation, frame_jpeg, now)
+            return self._apply(result, observation, frame_jpeg, now, clock_rate)
 
-    def _apply(self, result: RiskResult, observation: Observation, frame_jpeg: bytes | None, now: float) -> dict[str, Any]:
+    def _apply(self, result: RiskResult, observation: Observation, frame_jpeg: bytes | None, now: float, clock_rate: float) -> dict[str, Any]:
         effects: dict[str, Any] = {"event_id": self.event_id, "action": "none"}
         level = LEVEL_BY_WARNING.get(result.level, "none")
 
@@ -103,7 +104,7 @@ class EpisodeRecorder:
 
         if result.alert_triggered and self.event_id is None:
             snapshot = self._save_snapshot(frame_jpeg, now) if frame_jpeg else ""
-            started = now - result.elapsed_seconds
+            started = now - result.elapsed_seconds / clock_rate
             event_id = self.storage.open_event(
                 camera_id=self.camera_id,
                 started_at=_wall_iso(started),

@@ -27,7 +27,7 @@ from typing import Any
 
 from .auth import AuthService
 from .notifier import Notifier
-from .service import MonitorService
+from .service import MonitorService, SIMULATION_LIMITS
 from .sources import SyntheticSource
 from .state_machine import RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage
@@ -70,7 +70,7 @@ def _ensure_default_target(storage: Storage) -> None:
     )
 
 
-def _ensure_synthetic_camera(storage: Storage, *, speed: float = 6.0, name: str = "仿真灶台") -> str:
+def _ensure_synthetic_camera(storage: Storage, *, speed: float = 1.0, name: str = "仿真灶台") -> str:
     for camera in storage.list_cameras():
         if str(camera.get("source", "")).lower().startswith("synthetic"):
             return str(camera["id"])
@@ -143,7 +143,7 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     username, password = auth.ensure_default_admin()
     _ensure_default_target(storage)
     if demo:
-        _ensure_synthetic_camera(storage, speed=float(getattr(args, "speed", 6.0)))
+        _ensure_synthetic_camera(storage, speed=float(getattr(args, "speed", 1.0)))
     app = create_app(storage=storage, service=service, notifier=notifier, auth=auth, root=base)
     server = run_server(app, args.host, args.port)
     autostart = getattr(args, "autostart", False)
@@ -157,7 +157,7 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     _print_admin(username, password)
     print("  监测开关: 默认待机，请登录后进入“监测开关”点击开始；--autostart 可显式自动启动")
     if demo:
-        print("  仿真源已登记。实时监测使用正式设置，压缩计时请在视频分析中选择。")
+        print(f"  仿真源已登记。仿真压缩计时 {SIMULATION_LIMITS.label()}，实时摄像头 {service.thresholds().label()}。")
     if (demo and not args.no_open) or (not demo and getattr(args, "open", False)):
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print("  按 Ctrl+C 退出")
@@ -213,9 +213,6 @@ def cmd_simulate(args: argparse.Namespace) -> int:
     service = MonitorService(storage, notifier, workdir, sound=not args.mute)
     service.update_settings(
         {
-            "notice_seconds": 3.0,
-            "warning_seconds": 6.0,
-            "emergency_seconds": 9.0,
             "inference_fps": 10.0,
             "preview_fps": 10.0,
         }
@@ -417,7 +414,7 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--port", type=int, default=8080)
     demo.add_argument("--autostart", action="store_true", help="启动控制台时同时开始分析（默认待机）")
     demo.add_argument("--seconds", type=float, default=0)
-    demo.add_argument("--speed", type=float, default=6.0)
+    demo.add_argument("--speed", type=float, default=1.0)
     demo.add_argument("--no-open", action="store_true", help="不自动打开浏览器")
     demo.set_defaults(func=cmd_demo)
 

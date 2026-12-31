@@ -1300,3 +1300,92 @@ def test_analysis_eof_keeps_enabled_sources_running(site, monkeypatch):
     eof.close.assert_called_once()
     assert not db.get_event(incident)["ended_at"]
     assert service._runtimes["1"] is current and current.is_running()
+
+
+def test_overview_simulation_uses_own_clock_and_one_record(site, monkeypatch):
+    from datetime import datetime
+    from stove_guard.state_machine import Thresholds
+    from stove_guard.sources import SyntheticSource
+
+    client, service, db = site["client"], site["service"], site["storage"]
+    client.login("admin", "Admin12345")
+    live_id = str(db.add_camera(name="正式摄像头", source="0"))
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
+    page = client.get("/").text
+    assert 'name="origin" value="overview"' in page
+    assert 'data-simulation-only' in page and '仅运行仿真' in page
+    import re
+    shortcut = page.split("data-simulation-only", 1)[1].split("</form>", 1)[0]
+    assert 'action="/defense/start"' in shortcut
+    fields = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', shortcut))
+    assert client.post("/defense/start", form=fields).headers["location"] == "/defense"
+    assert list(service._runtimes) == ["1"] and service._runtimes["1"].replay
+    service.stop_replay()
+    state = client.get("/api/state").json()
+    assert state["cameras"][0]["thresholds"]["emergency_seconds"] == 24
+    response = client.post("/monitor/start", form={"csrf": client.csrf, "origin": "overview"})
+    assert response.headers["location"] == "/"
+    demo, live = service._runtimes["1"], service._runtimes[live_id]
+    assert live.machine.thresholds == Thresholds()
+    assert service.monitor_limits("file:a.mp4") == Thresholds()
+    service.update_settings({"notice_seconds": 45, "sound_volume": 23})
+    assert demo.machine.thresholds == Thresholds(8, 16, 24)
+    assert live.machine.thresholds == Thresholds(45, 120, 240)
+    state = client.get("/api/state").json()
+    by_id = {camera["camera_id"]: camera for camera in state["cameras"]}
+    assert by_id["1"]["thresholds"]["notice_seconds"] == 8
+    assert by_id[live_id]["thresholds"]["notice_seconds"] == 45
+    assert "仿真压缩计时 · 8 / 16 / 24 秒" in client.get("/").text
+    assert "45 / 120 / 240 秒" in client.get("/monitor").text
+
+    # A complete loop and the beginning of the next one, without sleeping or
+    # capturing physical devices. Use real annotations, voting and recording.
+    from stove_guard.sources import FramePacket
+    source = SyntheticSource(speed=6, width=320, height=180)
+    demo.started_at = 1000
+    ticks = iter(range(56))
+    def read():
+        seq = next(ticks, None)
+        if seq is None:
+            source.ended = True
+            return None
+        t = seq % 51
+        frame, annotation = source.render(source.segment_at(t), t, seq)
+        return FramePacket(frame, demo.started_at + seq / 6, seq, annotation,
+                           {"source": "synthetic", "virtual_t": t, "timeline_end": 51})
+
+    monkeypatch.setattr(source, "read", read)
+    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda spec: source)
+    monkeypatch.setattr(demo.stop, "wait", lambda delay: False)
+    service._worker(demo)
+    assert not demo.error and demo.frames == 56
+    (event,) = db.list_events()
+    assert event["source_kind"] == "demo" and event["peak_level"] == "emergency"
+    assert event["model_version"] == "synthetic" and event["rule_version"].endswith("-demo-8-16-24")
+    assert event["end_reason"].startswith("cleared:")
+    assert (datetime.fromisoformat(event["ended_at"]) - datetime.fromisoformat(event["started_at"])).total_seconds() <= 8
+    assert db.count_events(source_kind="live") == 0
+    actions = db.event_actions(event["id"])
+    assert len(actions) == 3
+    for action, level in zip(actions, ("轻提示", "警示", "紧急")):
+        assert action["action"] == "simulation_position" and level in action["detail"]
+    assert "仿真压缩计时" in client.get(f"/events/{event['id']}").text
+
+
+def test_training_dashboard_separates_config_baselines_and_experiments(site):
+    from stove_guard.profiles import FLAME, POT
+    from stove_guard.web.training_view import data_payload
+    client, service = site["client"], site["service"]
+    client.login("admin", "Admin12345")
+    service.update_settings({"weights_path": FLAME["v7"], "cookware_weights_path": POT["v2"]})
+    page = client.get("/models").text
+    assert "当前全局检测配置" in page and "火焰 V7" in page and "锅具 V2" in page
+    assert "R18 仅供实验对比" in page
+    payload = data_payload(web_routes.PROJECT_ROOT)
+    assert payload["default"] == {"flame": "r13", "pot": "pot_r15"}
+    runs = payload["runs"]
+    assert len(runs["r13"]["points"]) == 20 and len(runs["pot_r15"]["points"]) == 12
+    assert len(runs["r13"]["nist"]["hit_seconds"]["large_fire"]) == 34
+    assert "map50" not in runs["pot_r15"]["old_val"]
+    assert all(row["label"].startswith("R18") for key, row in runs.items() if key.startswith("r18_"))
+    assert service.settings["weights_path"] == FLAME["v7"]

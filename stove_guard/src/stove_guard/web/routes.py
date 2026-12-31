@@ -22,6 +22,7 @@ from urllib.parse import quote
 from ..detector import Zone, default_zones
 from ..notifier import AlertPayload, suppression_reason
 from ..state_machine import LEVEL_LABELS, STATE_LABELS
+from ..service import SIMULATION_LIMITS
 from ..storage import EVENT_SOURCES, StorageError, source_kind
 from . import charts
 from . import html as H
@@ -352,6 +353,7 @@ def build_router(site: Site) -> Router:
         if req.is_admin:
             controls = f'''<div class="monitor-switch-actions">
 <form method="post" action="/monitor/start" data-monitor-start {"hidden" if running or stopping else ""}>
+{('<input type="hidden" name="origin" value="overview">' if compact else '')}
 <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
 <button class="btn btn-primary" type="submit" title="启动所有已启用的视频源，画面筛选不影响监测范围">开始监测</button></form>
 <form method="post" action="/monitor/stop" data-monitor-stop {"" if running or stopping else "hidden"}>
@@ -359,7 +361,7 @@ def build_router(site: Site) -> Router:
 <button class="btn btn-secondary" type="submit">停止监测</button></form>
 {H.link("仅检测本地图片", "/images", "default")}</div>'''
         if compact:
-            scope = '<small class="monitor-scope">仅控制已启用设备，回放独立运行</small>' if req.is_admin else ""
+            scope = '<small class="monitor-scope">启动所有已启用设备</small>' if req.is_admin else ""
             return f'''<div class="monitor-strip" data-monitor-control data-monitor-state="{H.esc(state)}">
 <span class="monitor-switch-status" data-monitor-label role="status" aria-live="polite">{H.esc(label)}</span>
 <span class="hint" data-monitor-detail>{H.esc(detail)}</span>
@@ -377,6 +379,7 @@ def build_router(site: Site) -> Router:
 <section class="card"><h2>按需使用</h2><ul>
 <li>控制台启动后默认待机，查看记录、统计和设置不会开启监测。</li>
 <li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维仿真。</li>
+<li>实时摄像头按当前设置计时（{site.service.thresholds().label()}）。场景仿真使用压缩计时，离人 {SIMULATION_LIMITS.label()} 依次触发轻提示、警示和紧急。仿真记录单独标记，不计入实时统计。</li>
 <li>停止监测只结束对应设备的事件，保留截图和处置记录。视频分析在独立页面启停。</li>
 <li>本地图片检测按点击执行，可在监测停止时单独使用。</li>
 <li>网页服务保持待机以便再次开启。桌面端可从托盘退出，命令行启动时按 Ctrl+C 退出。</li>
@@ -388,6 +391,8 @@ def build_router(site: Site) -> Router:
             site.service.start()
         except RuntimeError as exc:
             return Response.redirect("/monitor?err=" + quote(str(exc)))
+        if req.param("origin") == "overview":
+            return Response.redirect("/")
         return Response.redirect("/monitor?flash=" + quote("已开始监测，请到总览查看各视频源状态"))
 
     def monitor_stop(req: Request) -> Response:
@@ -408,8 +413,6 @@ def build_router(site: Site) -> Router:
         runtime_by_id = {str(item.get("camera_id")): item for item in status["cameras"]}
         camera_rows = site.storage.list_cameras()
         videos = sum(source_kind(row.get("source")) == "video" for row in camera_rows)
-        replay_id = str(status.get("monitor", {}).get("camera_id"))
-        configured = site.service.settings
         # Keep live inputs first during monitoring. In standby show the labelled
         # demonstration cover before inactive cameras.
         standby = status.get("monitor", {}).get("state") == "stopped"
@@ -434,8 +437,15 @@ def build_router(site: Site) -> Router:
                 }
             event = active_by_camera.get(str(camera["camera_id"]))
             camera = {**camera, "source": row.get("source")}
-            limits = status["replay_settings"] if str(row["id"]) == replay_id and camera.get("running") else configured
+            limits = site.service.monitor_limits(row["source"]).as_dict()
             camera_cards.append(_camera_card(req, camera, event, limits, overview=True))
+        shortcut = ""
+        sim = next((row for row in camera_rows if row["enabled"] and str(row["source"]).startswith("synthetic")), None)
+        if req.is_admin and sim and any(row["enabled"] and source_kind(row["source"]) == "live" for row in camera_rows):
+            available = standby and status["monitor"].get("replay_state") in {None, "stopped", "ended"}
+            shortcut = (f'<div data-simulation-only {"" if available else "hidden"}>'
+                        + quick_start(req, sim["id"], "仅运行仿真", SIMULATION_LIMITS.as_dict(), secondary=True)
+                        + "</div>")
         library = ""
         if videos:
             library = f'<a class="library-link" href="/defense">视频库 · {videos} ↗</a>'
@@ -468,6 +478,7 @@ def build_router(site: Site) -> Router:
 <section class="kitchen-title">
   <h1>厨房监控</h1>
   {_monitor_controls(req, status, compact=True)}
+  {shortcut}
   <div class="source-switch" title="仅切换显示，开始监测将启动全部启用的设备" role="group" aria-label="筛选画面，不改变监测状态" hidden>
     <button type="button" data-view="all" aria-pressed="true">全部</button>
     <button type="button" data-view="real" aria-pressed="false">实时画面</button>
@@ -488,7 +499,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import panel, resources
     from .training_view import render as render_training_view
-    from ..profiles import FLAME, IMAGE_TRIAL, POT
+    from ..profiles import FLAME, IMAGE_TRIAL, POT, model_key
 
     def select_models(req: Request) -> Response:
         try:
@@ -605,12 +616,7 @@ def build_router(site: Site) -> Router:
             if weights_exists
             else "尚未发现可用的专用火焰权重。当前仿真或 COCO 路径不代表已训练灶火模型。"
         )
-        configured_coco = str(settings.get("coco_model") or "").strip()
-        coco_path = Path(configured_coco).expanduser() if configured_coco else None
-        if coco_path and not coco_path.is_absolute():
-            primary_coco_path = site.root / coco_path
-            fallback_coco_path = code_root / coco_path
-            coco_path = primary_coco_path if primary_coco_path.is_file() or not fallback_coco_path.is_file() else fallback_coco_path
+        coco_path = Path(config.coco_model) if config.coco_model else None
         person_status = (
             "本机已找到配置的 COCO 权重，可作为 person 类基线；仍需在本机灶台视角验证。"
             if coco_path and coco_path.is_file()
@@ -619,7 +625,7 @@ def build_router(site: Site) -> Router:
         custom_detectors = [
             item.get("detector") or {}
             for item in runtime.get("cameras", [])
-            if str((item.get("detector") or {}).get("mode")) == "custom"
+            if source_kind(item.get("source")) != "demo" and str((item.get("detector") or {}).get("mode")) == "custom"
         ]
         if custom_detectors:
             person_available = all(
@@ -669,10 +675,16 @@ def build_router(site: Site) -> Router:
 
         detector_rows = []
         for camera in runtime.get("cameras", []):
+            if source_kind(camera.get("source")) == "demo":
+                detector_rows.append([H.esc(camera["name"]), "场景仿真 · 无模型推理", "脚本", "脚本", "—"])
+                continue
             detector = camera.get("detector") or {}
             names = {str(name).casefold() for name in detector.get("class_names", [])}
             mode = str(detector.get("mode") or "unknown")
-            flame_state = "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式"
+            flame_state = ("加载异常" if detector.get("error") else "等待加载" if not detector.get("loaded") else
+                           "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式")
+            if detector.get("weights"):
+                flame_state = model_key(detector["weights"], FLAME).upper() + " · " + flame_state
             person_state = "已加载" if detector.get("person_backend_loaded") or "person" in names else "未确认"
             if detector.get("cookware_backend_loaded"):
                 pot_state = "已加载"
@@ -691,19 +703,29 @@ def build_router(site: Site) -> Router:
                 H.esc(camera.get("name") or camera.get("camera_id")),
                 H.esc(flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "") + zoom_info),
                 H.esc(person_state),
-                H.esc(pot_state),
+                H.esc(model_key(detector["cookware_weights"], POT).upper() + " · " + pot_state if detector.get("cookware_weights") else pot_state),
                 H.esc(detector.get("cookware_weights") or "—"),
             ])
         if not detector_rows:
             detector_rows = [["当前无运行摄像头", "—", "—", "—", H.esc(str(cookware_path) if cookware_exists else "—")]]
         try:
-            training_html = render_training_view(code_root, configured_weights, str(config.cookware_weights or ""))
+            training_html = render_training_view(code_root)
         except (OSError, ValueError, KeyError, TypeError):
-            training_html = '<section class="card"><h2>训练分析台</h2><p class="muted">本机未找到完整的 round18 训练证据。部署包可继续使用模型配置与历史说明。</p></section>'
+            training_html = '<section class="card"><h2>训练分析台</h2><p class="muted">本机未找到可核对的完整训练证据。部署包可继续使用模型配置与历史说明。</p></section>'
+
+        def configured_name(path, catalog=None):
+            if not path:
+                return "未配置"
+            name = model_key(path, catalog).upper() if catalog else path.stem
+            if name == "CUSTOM":
+                name = "自定义 " + path.name
+            return H.esc(name) + ("" if path.is_file() else "（文件缺失）")
 
         body = f"""
-<section class="hero"><div><h1>模型与数据</h1><p class="muted">查看本机数据集、摄像头检测后端和训练准备状态。页面只展示可核验的配置，不把分析结果当作模型指标。</p></div></section>
-{training_html}<script src="/static/training.js" defer></script>
+<section class="hero"><div><h1>模型与数据</h1>
+<p class="muted"><strong>当前全局检测配置</strong>　火焰 {configured_name(weights_path, FLAME)}　·　锅具 {configured_name(Path(cookware_path) if config.cookware_weights else None, POT)}　·　人体 {configured_name(coco_path)}</p>
+<p class="hint">自动发现优先使用火焰 R13、锅具 R15，人体默认使用 COCO YOLO11n。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
+{training_html}<script src="{H.asset('training.js')}" defer></script>
 {panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">
   {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
@@ -714,7 +736,7 @@ def build_router(site: Site) -> Router:
   {H.card("锅具数据集", cookware_dataset_status, subtitle="Kitchen Safety System v9 · 单类映射")}
   {H.card("锅具模型", cookware_model_status, subtitle="独立 cookware 后端")}
 </section>
-<section class="grid grid-2">
+<section class="grid grid-2" id="backend-status">
   {H.card("各检测系统运行状态", H.table(["设备", "火焰", "人体", "锅具", "锅具权重路径"], detector_rows), subtitle="各后端独立加载和显示")}
   {H.card("人员在位能力", f'<p>{person_status}</p><p class="muted">公开 v6 数据没有 person 类。当前视觉逻辑也不能判断锅内是否无水、温度是否过高或真实干烧。</p>')}
 </section>
@@ -724,7 +746,7 @@ def build_router(site: Site) -> Router:
 </section>
 <section class="card"><h2>评估边界</h2>
 <p>该版本的文件完整性检查已通过，但近似图像跨越 train、valid、test 的风险较高。公开 test 划分暂不作为独立场景泛化结果。后续应记录按采集场次划分的测试数据；数据集本身没有人员、锅内干烧或无人时长真值。</p>
-<p>默认火焰基线在跨来源蓝色灶火样例上存在漏检。另一公开数据的 fire 标签中还发现瓷盘等语义问题，不能直接合并标签重训或当作真实误报率依据。旧权重保留供对比，数据复核、跨来源诊断和失败样例见 <code>docs/火焰数据复核与跨来源评估.md</code>。</p>
+<p>早期火焰基线在跨来源蓝色灶火样例上存在漏检。另一公开数据的 fire 标签中还发现瓷盘等语义问题，不能直接合并标签重训或当作真实误报率依据。旧权重保留供对比，数据复核、跨来源诊断和失败样例见 <code>docs/火焰数据复核与跨来源评估.md</code>。</p>
 <p class="muted">完整审计见 <code>docs/dataset_audit_gc_kitchen_v6.md</code>。训练映射和逐图记录见本地准备清单。人员检测继续使用单独的 person 基线。</p></section>
 """
         return render(req, "models", "模型与数据", body)
@@ -750,7 +772,13 @@ def build_router(site: Site) -> Router:
         if is_simulated:
             mode = "Blender 三维场景 · 脚本驱动"
         elapsed = max(0.0, float(camera.get("elapsed_seconds") or 0))
-        threshold = max(1.0, float(settings.get("emergency_seconds") or 240))
+        replay_active = camera.get("replay") and (not overview or running)
+        effective_settings = camera.get("thresholds") or settings
+        if camera.get("replay") and not replay_active:
+            effective_settings = settings  # Overview returns to standby at EOF.
+        timing = "视频分析 · 本段阈值" if replay_active else "仿真压缩计时" if is_simulated else "监测阈值"
+        timing_values = " / ".join(f"{float(effective_settings[k + '_seconds']):g}" for k in ("notice", "warning", "emergency"))
+        threshold = max(1.0, float(effective_settings.get("emergency_seconds") or 240))
         ratio = min(1.0, elapsed / threshold) if running else 0.0
         initial_src = f' src="/api/frame/{H.esc(camera_id)}"' if running and camera.get("preview_ts") else ""
         preview_text = "正在接收首帧" if running else "设备未启动 · 暂无监控画面"
@@ -796,7 +824,7 @@ def build_router(site: Site) -> Router:
         if overview:
             signals = ""
             steps = '<div class="risk-steps">' + "".join(
-                f'<div><span>{label}</span><strong data-limit="{key}">{float(settings[key]):g} 秒</strong></div>'
+                f'<div><span>{label}</span><strong data-limit="{key}">{float(effective_settings[key]):g} 秒</strong></div>'
                 for key, label in (("notice_seconds", "轻提示"), ("warning_seconds", "警示"), ("emergency_seconds", "紧急"))
             ) + "</div>"
             below = f"""
@@ -852,6 +880,7 @@ def build_router(site: Site) -> Router:
   </div>
   {steps}
   <p class="camera-mode muted" data-mode>{H.esc(mode)}{simulated}</p>
+  <p class="threshold-mode" data-threshold-mode>{timing} · {timing_values} 秒</p>
   <p class="{"fault-line" if state == "fault" else "reason"}" data-reason>{H.esc(fault or camera.get("reason") or "等待监测服务启动")}</p>
   <div class="camera-response"><span class="hint" data-ack-status>{H.esc(ack_text)}</span>{ack_button}</div>
   <div data-exempt-controls data-event="{H.esc(event_id)}">{_exemption_form(event, req.csrf_token)}</div>
@@ -946,7 +975,7 @@ def build_router(site: Site) -> Router:
         action_labels = {
             "ack": "已确认", "exempt": "限时豁免", "exemption_expired": "豁免到期",
             "monitor_stop": "停止监测", "fault": "监测故障", "replay_position": "回放节点",
-            "video_ended": "回放结束",
+            "video_ended": "回放结束", "simulation_position": "仿真节点",
         }
         action_items = []
         for row in site.storage.event_actions(int(event_id)):
@@ -1332,7 +1361,7 @@ def build_router(site: Site) -> Router:
 {banner}
 <section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
 <p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器仅显示提醒，避免多个页面重复发声。</p>
-{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">监测阈值立即生效。回放沿用本段开始时的阈值。</span>{H.submit("保存设置")}</div></form>')}
+{H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">实时摄像头立即生效。仿真压缩计时独立，回放沿用本段开始时的阈值。</span>{H.submit("保存设置")}</div></form>')}
 <section class="card stack" id="voice-preview"><h2>离线语音预警</h2>
 <p>实时监测播报离人时长。视频与仿真使用本机预录短句，建议以 1 倍速播放。可在上方“录像与仿真语音”开启自动播报。实时预警未结束时，回放语音暂停。录像和仿真不向外部发送通知。</p>
 <form action="/settings/voice-preview" method="post" class="row">
@@ -1647,7 +1676,7 @@ def build_router(site: Site) -> Router:
 <section class="hero"><div><h1>使用说明</h1><p class="muted">这一页解释状态机、预警等级与系统边界及使用方法。</p></div></section>
 <section class="grid grid-2">
 {H.card("五种状态", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(key)}</strong> {H.esc(text)}</li>" for key, text in STATE_LABELS.items())}</ul>')}
-{H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时达到 {seconds:g} 秒</li>" for (text, seconds) in (("轻提示", limits.notice_seconds), ("警示", limits.warning_seconds), ("紧急", limits.emergency_seconds)))}</ul><p class="muted small">阈值可在「阈值与通知」页修改。</p>')}
+{H.card("三级预警", f'<ul class="plain">{"".join(f"<li><strong>{H.esc(text)}</strong> 离人计时达到 {seconds:g} 秒</li>" for (text, seconds) in (("轻提示", limits.notice_seconds), ("警示", limits.warning_seconds), ("紧急", limits.emergency_seconds)))}</ul><p class="muted small">实时摄像头阈值可在「阈值与通知」页修改。首页仿真单独按 {SIMULATION_LIMITS.label()} 计时。</p>')}
 </section>
 {H.card("判定逻辑", '''
 <ol class="plain">
@@ -1659,7 +1688,7 @@ def build_router(site: Site) -> Router:
 {H.card("系统边界（必须如实说明）", '''
 <ul class="plain">
 <li>视觉系统不能证明锅内已干烧，只提示「有火且作业区无人达到阈值」。</li>
-<li>没有合法标注数据，系统不报告准确率/召回率；报告中的指标只有功能测试与合成/回放序列结果。</li>
+<li>模型页的精确率和召回率来自有标注的开发数据，不能推断实际厨房的预警效果。</li>
 <li>仿真源（synthetic）是程序化生成的画面，用于验证状态机与页面流程，不是真实厨房数据。</li>
 <li>断流、黑屏、冻结、模型异常都显示「监测不可用」，不会被当成安全。</li>
 <li>画面与截图仅保存在本机 outputs 目录，不上传云端。</li>
@@ -1689,6 +1718,7 @@ def build_router(site: Site) -> Router:
                 {
                     "camera_id": str(row["id"]),
                     "source_kind": kinds[str(row["id"])],
+                    "thresholds": site.service.monitor_limits(row["source"]).as_dict(),
                     "name": row.get("name"),
                     "running": False,
                     "state": "init",
@@ -1713,7 +1743,7 @@ def build_router(site: Site) -> Router:
         return Response.json(
             {
                 "cameras": cameras,
-                # Only the selected replay uses compressed thresholds.
+                "simulation_thresholds": SIMULATION_LIMITS.as_dict(),
                 "configured_thresholds": {key: configured[key] for key in limit_keys},
                 "replay_thresholds": {key: status["replay_settings"][key] for key in limit_keys},
                 "active_events": active,
@@ -1814,7 +1844,7 @@ def build_router(site: Site) -> Router:
         return _csv_response(header, data, "stove_guard_stats.csv")
 
     # ------------------------------------------------------------------- routes
-    from .defense import register_defense
+    from .defense import quick_start, register_defense
     register_defense(router, site, render, _camera_card)
     router.add("GET", "/login", login_page, public=True)
     router.add("POST", "/login", login_submit, public=True)

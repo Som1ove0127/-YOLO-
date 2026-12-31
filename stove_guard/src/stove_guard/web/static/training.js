@@ -20,14 +20,14 @@
   var active = document.querySelector("[data-mv-active]");
   var count = document.querySelector("[data-mv-epoch-count]");
   var colors = ["#2d6a50","#b77b2b","#b94b3f","#5b458b","#49718f"];
-  var fmt = function(v){ return Number(v).toLocaleString("zh-CN",{style:"percent",maximumFractionDigits:1}); };
+  var fmt = function(v){ return !Number.isFinite(v) ? "未测" : Number(v).toLocaleString("zh-CN",{style:"percent",maximumFractionDigits:1}); };
   var runsFor = function(){ return Object.values(data.runs).filter(function(r){return r.task===task.value;}); };
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
   function updateRuns(){
     var wanted = data.default[task.value];
     run.replaceChildren();
     runsFor().forEach(function(r){
-      var o=document.createElement("option");o.value=r.key;o.textContent=r.label+(r.key===wanted?" · 推荐查看":"");run.append(o);
+      var o=document.createElement("option");o.value=r.key;o.textContent=r.label;run.append(o);
     });
     run.value=wanted;
     update();
@@ -47,21 +47,29 @@
     return '<svg viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none" aria-label="训练曲线"><g class="mv-axis">'+grid+'<text x="'+pad.l+'" y="'+(h-8)+'">第 1 轮</text><text x="'+(w-pad.r-48)+'" y="'+(h-8)+'">第 '+points[points.length-1].epoch+' 轮</text></g><path class="mv-line" d="'+line+'"/>'+dots+'</svg>';
   }
   function score(run){
-    var selected=run[split.value]||run.test, label=split.options[split.selectedIndex].textContent;
-    var p=selected.precision||0,r=selected.recall||0;
-    kpis.innerHTML='<div><span>mAP50</span><strong>'+fmt(selected.map50||0)+'</strong></div><div><span>mAP50–95</span><strong>'+fmt(selected.map50_95||0)+'</strong></div><div><span>精确率</span><strong>'+fmt(p)+'</strong></div><div><span>召回率</span><strong>'+fmt(r)+'</strong></div>';
+    var selected=run[split.value], label=split.options[split.selectedIndex].textContent;
+    var p=selected.precision,r=selected.recall;
+    kpis.innerHTML='<div><span>mAP50</span><strong>'+fmt(selected.map50)+'</strong></div><div><span>mAP50–95</span><strong>'+fmt(selected.map50_95)+'</strong></div><div><span>精确率</span><strong>'+fmt(p)+'</strong></div><div><span>召回率</span><strong>'+fmt(r)+'</strong></div>';
     matrix.innerHTML='<div class="mv-matrix" role="group" aria-label="'+esc(label)+'固定置信度检测框计数"><div class="mv-matrix-head"><span>固定阈值框统计</span><span>'+esc(label)+' · IoU ≥ 0.5</span></div><div class="mv-matrix-cells"><div class="mv-cell mv-hit"><span>命中 TP</span><strong>'+selected.tp+'</strong><small>正确匹配目标框</small></div><div class="mv-cell mv-false"><span>误检 FP</span><strong>'+selected.fp+'</strong><small>没有对应目标的预测框</small></div><div class="mv-cell mv-miss"><span>漏检 FN</span><strong>'+selected.fn+'</strong><small>没有匹配到的标注框</small></div></div><p>标注框 '+(selected.tp+selected.fn)+' 个 · 预测框 '+(selected.tp+selected.fp)+' 个 · 不计算目标框 TN</p></div>';
-    active.textContent=(run.key==="r18_flame_s_42"?"实验候选":run.key==="r18_cookware_42"?"实验候选":"对照")+' · '+label;
+    active.textContent=run.label+" · "+label;
+    document.querySelector("[data-mv-provenance]").textContent =
+      selected.images + " 张 · " + (run.task === "flame" ? "火焰阈值 0.45" : "锅具阈值 0.35") +
+      (Number.isFinite(selected.map50) ? " · mAP 跨置信度计算" : " · 本组未记录 mAP");
     var n=run.nist;
-    video.innerHTML=n?'<p>同一 NIST 厨房片段抽查中，无火段命中 '+(n.false_positive_frames||0)+' 帧，大火段命中 '+((n.hit_seconds||{}).large_fire||[]).length+' 个时间点。该片段不能替代家庭厨房测试。</p>':'<p>该版本没有单独的视频回归记录。</p>';
+    video.textContent=n ? run.label+" 在 NIST 片段的无可见火段命中 "+n.false_positive_frames+
+      "/50 帧，大火段命中 "+n.hit_seconds.large_fire.length+"/50 帧。相邻帧相关，仅作视频回归参考。" :
+      "该版本没有单独的 NIST 视频回归记录。";
   }
   function compare(){
-    var rows=runsFor().map(function(r){var s=r[split.value]||r.test;return '<tr><th scope="row">'+esc(r.label)+'</th><td>'+fmt(s.map50||0)+'</td><td>'+fmt(s.map50_95||0)+'</td><td>'+fmt(s.precision||0)+'</td><td>'+fmt(s.recall||0)+'</td><td>'+s.tp+' / '+s.fp+' / '+s.fn+'</td></tr>';}).join("");
+    var rows=runsFor().map(function(r){var s=r[split.value];return '<tr><th scope="row">'+esc(r.label)+'</th><td>'+fmt(s.map50)+'</td><td>'+fmt(s.map50_95)+'</td><td>'+fmt(s.precision)+'</td><td>'+fmt(s.recall)+'</td><td>'+s.tp+' / '+s.fp+' / '+s.fn+'</td></tr>';}).join("");
     table.innerHTML='<div class="table-wrap"><table><thead><tr><th scope="col">版本</th><th scope="col">mAP50</th><th scope="col">mAP50–95</th><th scope="col">精确率</th><th scope="col">召回率</th><th scope="col">命中 / 误检 / 漏检</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
   }
   function update(){
     var r=data.runs[run.value], m=data.metrics[metric.value], points=r.points;
-    title.textContent="训练曲线 · "+m.label;
+    title.textContent=(r.key==="r13" ? "R13 插值前 · " : "训练曲线 · ")+m.label;
+    document.querySelector("[data-mv-origin]").textContent = r.key==="r13" ?
+      "曲线为 scale 微调日志。R13 由 V7 与 scale 权重各占 50% 插值得到，复测使用插值后的权重。" :
+      r.label+" · 逐轮验证与最终权重复测分开统计。";
     count.textContent=points.length?points.length+" 轮日志":"无逐轮日志";
     chart.innerHTML=svgChart(points,metric.value);
     epoch.max=String(Math.max(1,points.length)); epoch.value=String(points.length||1); epoch.disabled=!points.length;

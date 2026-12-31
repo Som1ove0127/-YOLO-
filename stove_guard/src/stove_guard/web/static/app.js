@@ -2,6 +2,12 @@
 (function () {
   "use strict";
   var body = document.body;
+  var bar = document.querySelector(".topbar");
+  if (bar && window.ResizeObserver) {
+    new ResizeObserver(function () {
+      body.style.setProperty("--topbar-height",bar.offsetHeight + "px");
+    }).observe(bar);
+  }
   var csrf = (document.querySelector('meta[name="csrf"]') || {}).content || "";
   var baseTitle = document.title;
   var RANK = { none: 0, notice: 1, warning: 2, emergency: 3 };
@@ -716,6 +722,10 @@
   function cameraLimits(data,camera,replayPage) {
     var monitor = data.monitor || {};
     var selected = monitor.mode === "replay" && String(monitor.camera_id) === String(camera.camera_id);
+    if (selected && !replayPage && !camera.running) {
+      return (camera.source_kind === "demo" ? data.simulation_thresholds : data.configured_thresholds) || {};
+    }
+    if (camera.thresholds && camera.thresholds.emergency_seconds) return camera.thresholds;
     return (selected && (replayPage || camera.running) ? data.replay_thresholds : data.configured_thresholds) || {};
   }
   function frameScores(boxes) {
@@ -808,6 +818,13 @@
     }
     updateReadout(card,elapsed,healthy,limits);
     text(card.querySelector("[data-threshold-label]"),threshold + " 秒");
+    var thresholdMode = card.querySelector("[data-threshold-mode]");
+    if (thresholdMode) {
+      var timing = camera.replay && (replay || camera.running) ? "视频分析 · 本段阈值" :
+        card.dataset.simulated === "true" ? "仿真压缩计时" : "监测阈值";
+      var rate = !camera.replay && videoMeta.speed && camera.simulated ? " · " + videoMeta.speed + " 倍速" : "";
+      text(thresholdMode,timing + " · " + [limits.notice_seconds,limits.warning_seconds,limits.emergency_seconds].join(" / ") + " 秒" + rate);
+    }
     text(card.querySelector("[data-flame]"),healthy ? camera.flame ? "检测到火焰" : "未检测到火焰" : "火焰待检测");
     text(card.querySelector("[data-person]"),healthy ? camera.person ? "作业区有人" : "作业区无人" : "人体待检测");
     var detectorStatus = camera.detector || {}, cookwareText;
@@ -891,7 +908,9 @@
     var liveCount = live.filter(function (c) { return c.running && c.state !== "fault" && c.state !== "init"; }).length;
     var count = live.length ? "摄像头 " + liveCount + " / " + live.length + " 台运行" : "未登记实时摄像头";
     var other = cameras.filter(function (c) { return c.running && !c.replay && c.source_kind !== "live" && c.state !== "fault"; }).length;
-    text(document.getElementById("global-counts"),count + (other ? " · 其他监测源 " + other + " 路" : "") +
+    var simulations = cameras.filter(function (c) { return c.running && !c.replay && c.source_kind === "demo" && c.state !== "fault"; }).length;
+    text(document.getElementById("global-counts"),count + (simulations ? " · 仿真压缩计时 " + simulations + " 路" : "") +
+      (other > simulations ? " · 其他监测源 " + (other - simulations) + " 路" : "") +
       (data.monitor?.replay_state === "running" ? " · 视频分析中" : data.monitor?.replay_state === "paused" ? " · 视频已暂停" : "") + " · 故障 " + faults);
     document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
   }
@@ -957,6 +976,8 @@
   function updateMonitorControls(monitor) {
     if (!monitor) return;
     var state = monitor.state, running = state === "running", stopping = state === "stopping";
+    var shortcut = document.querySelector("[data-simulation-only]");
+    if (shortcut) shortcut.hidden = state !== "stopped" || !["stopped","ended"].includes(monitor.replay_state);
     document.querySelectorAll("[data-monitor-control]").forEach(function (panel) {
       panel.dataset.monitorState = state;
       text(panel.querySelector("[data-monitor-label]"),running ? "监测运行中" : stopping ? "正在停止监测" : "监测已停止 · 待机");

@@ -320,12 +320,16 @@ class Window(QMainWindow):
                 self.command = "start" if monitor["state"] == "stopped" else "stop"
                 label = "开始监测…" if self.command == "start" else "停止监测…"
             if self.signed_in:
-                for key, group in (("monitor_settings", "监测"), ("replay_settings", "分析")):
+                for key, group in (("monitor_settings", "正式监测"), ("replay_settings", "分析")):
                     if key == "replay_settings" and monitor["mode"] != "replay":
                         continue
                     limits = "/".join(f"{float(status[key][k + '_seconds']):g}"
                                       for k in ("notice", "warning", "emergency"))
                     detail += f"   ·   {group} {limits} 秒"
+                sim = next((c for c in status["cameras"] if c.get("threshold_mode") == "simulation"), None)
+                if sim:
+                    limits = "/".join(f"{sim['thresholds'][k + '_seconds']:g}" for k in ("notice", "warning", "emergency"))
+                    detail += f"   ·   仿真压缩计时 {limits} 秒"
             else:
                 detail = "请登录查看详情"
         self.switch.setText(label)
