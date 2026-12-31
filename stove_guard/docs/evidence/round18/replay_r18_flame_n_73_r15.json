@@ -1,0 +1,64 @@
+{
+  "flame_sha": "420de478cd8ca01d5c2bc212c880522a28cd1f94b8c110476e3d8c5ce0982b2a",
+  "pot_sha": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+  "summary": {
+    "processed_frames": 376,
+    "valid_frames": 376,
+    "flame_frames": 0,
+    "person_frames": 187,
+    "pot_frames": 369,
+    "max_away_seconds": 0,
+    "event_ids": [],
+    "milestones": {},
+    "simulated": false
+  },
+  "events": 0,
+  "passed": false,
+  "version": "flame-custom+pot-r15+yolo11n",
+  "video_sha256": "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d",
+  "seconds": [
+    2,
+    5,
+    8
+  ],
+  "stove": [
+    [
+      0.09,
+      0.81
+    ],
+    [
+      0.34,
+      0.58
+    ],
+    [
+      0.63,
+      0.6
+    ],
+    [
+      0.48,
+      0.92
+    ],
+    [
+      0.09,
+      0.87
+    ]
+  ],
+  "work": [
+    [
+      0.54,
+      0.67
+    ],
+    [
+      0.8,
+      0.64
+    ],
+    [
+      0.82,
+      1
+    ],
+    [
+      0.54,
+      1
+    ]
+  ]
+}

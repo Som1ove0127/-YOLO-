@@ -136,9 +136,20 @@ def test_saved_comparisons_match_frozen_inputs(comparison):
         assert delta['same_hits'] + delta['recovered'] == row['test']['tp']
         assert delta['same_hits'] + delta['lost'] == report['trials']['r13']['test']['tp']
         assert read('nist')['trials'][key]['weights_sha256'] == row['best']
-    for key in ('r13', 'r18_flame_n_42', 'r18_flame_s_42'):
+    cpu = read('default_cpu_recheck')
+    assert cpu['device'] == 'cpu' and cpu['model'] == 'flame-r13+pot-r15+yolo11n'
+    assert cpu['seconds'] == [2, 5, 8] and not cpu['replay']['simulated']
+    assert len(cpu['replay']['event_ids']) == 1 and cpu['snapshot'] and cpu['live_events'] == 0
+    levels = {'notice', 'warning', 'emergency'}
+    assert set(cpu['replay']['milestones']) == levels
+    for key in report['trials']:
         replay = read('replay_' + key + '_r15')
         assert replay['flame_sha'] == report['trials'][key]['best']
         assert replay['pot_sha'] == pans['trials']['r15']['best']
-        assert replay['passed'] == ('emergency' in replay['summary']['milestones'])
+        for field in ('video_sha256', 'seconds', 'stove', 'work'):
+            assert replay[field] == cpu[field]
+        summary = replay['summary']
+        assert not summary['simulated'] and summary['valid_frames'] == summary['processed_frames'] > 0
+        assert replay['events'] == len(summary['event_ids'])
+        assert replay['passed'] == (replay['events'] == 1 and set(summary['milestones']) == levels)
     assert read('replay_r13_newpot')['pot_sha'] == pans['trials'][pot.TRIAL]['best']

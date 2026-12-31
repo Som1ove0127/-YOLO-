@@ -1,0 +1,101 @@
+{
+  "pages": {
+    "/": 200,
+    "/monitor": 200,
+    "/defense": 200,
+    "/images": 200,
+    "/models": 200,
+    "/events": 200,
+    "/stats": 200,
+    "/cameras": 200,
+    "/settings": 200,
+    "/users": 200,
+    "/account": 200,
+    "/help": 200
+  },
+  "device": "cpu",
+  "images": [
+    {
+      "flame_model": "R13",
+      "cookware_model": "R15",
+      "flame": true,
+      "person": true,
+      "pot": true
+    },
+    {
+      "flame_model": "R13",
+      "cookware_model": "R15",
+      "flame": true,
+      "person": false,
+      "pot": true
+    }
+  ],
+  "video_sha256": "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d",
+  "stove": [
+    [
+      0.09,
+      0.81
+    ],
+    [
+      0.34,
+      0.58
+    ],
+    [
+      0.63,
+      0.6
+    ],
+    [
+      0.48,
+      0.92
+    ],
+    [
+      0.09,
+      0.87
+    ]
+  ],
+  "work": [
+    [
+      0.54,
+      0.67
+    ],
+    [
+      0.8,
+      0.64
+    ],
+    [
+      0.82,
+      1
+    ],
+    [
+      0.54,
+      1
+    ]
+  ],
+  "replay": {
+    "processed_frames": 370,
+    "valid_frames": 370,
+    "flame_frames": 367,
+    "person_frames": 184,
+    "pot_frames": 363,
+    "max_away_seconds": 12.38,
+    "event_ids": [
+      1
+    ],
+    "milestones": {
+      "notice": 14.62,
+      "warning": 17.67,
+      "emergency": 20.67
+    },
+    "simulated": false
+  },
+  "model": "flame-r13+pot-r15+yolo11n",
+  "rule": "rules-v1-replay-2-5-8",
+  "end": "video_ended",
+  "snapshot": true,
+  "live_events": 0,
+  "seconds": [
+    2,
+    5,
+    8
+  ]
+}
