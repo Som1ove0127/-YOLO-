@@ -37,7 +37,7 @@
 .\.venv\Scripts\python.exe desktop\desktop.pyw
 ```
 
-构建需要本地火焰 V7、锅具 V2、人体 yolo11n 权重和 Windows .NET Framework 的 64 位 csc.exe。模型相对路径见 `src/stove_guard/profiles.py` 和 `scripts/build_windows.py`。构建到新目录时执行完整构建。仅修改项目源码且依赖不变时可追加 `--part app`。
+完整打包需要本地火焰 R13、V7，锅具 R15、V2，人体 yolo11n 权重和 Windows .NET Framework 的 64 位 csc.exe。模型相对路径见 `src/stove_guard/profiles.py` 和 `scripts/build_windows.py`。构建到新目录时执行完整构建。仅修改项目源码且依赖不变时可追加 `--part app`。
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\build_windows.py

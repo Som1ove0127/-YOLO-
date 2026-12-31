@@ -1,7 +1,0 @@
-# latexmk 配置：在项目目录运行一条命令  latexmk  即可完成 XeLaTeX + BibTeX + 多遍编译。
-# Overleaf 会自动读取本文件（也可以在菜单里把编译器选为 XeLaTeX）。
-$pdf_mode   = 5;                                   # 5 = xelatex
-$xelatex    = 'xelatex -interaction=nonstopmode -file-line-error -synctex=1 %O %S';
-$bibtex_use = 2;                                   # 需要时运行 bibtex；清理时删除 .bbl
-@default_files = ('main.tex');
-$clean_ext  = 'synctex.gz xdv';

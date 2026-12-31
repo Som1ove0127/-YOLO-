@@ -1,34 +1,90 @@
-# Python environments and caches
+# Python, tests and build products
 .venv/
-**/.venv/
 __pycache__/
-**/__pycache__/
+*.py[cod]
 .pytest_cache/
-**/.pytest_cache/
+.pytest-tmp/
 .ruff_cache/
-**/*.egg-info/
+*.egg-info/
+.coverage*
+htmlcov/
+node_modules/
+build/
+dist/
+*.exe
+*.msi
 
-# Local datasets and trained weights
-stove_guard/data/incoming/*
-!stove_guard/data/incoming/README.md
-stove_guard/data/raw/
-stove_guard/data/processed/
-stove_guard/models/pretrained/
-stove_guard/models/runs/
+# Keep only the dataset intake instructions in Git.
+/data/
+/stove_guard/data/*
+!/stove_guard/data/incoming/
+/stove_guard/data/incoming/*
+!/stove_guard/data/incoming/README.md
+models/
+runs/
+weights/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.engine
+*.tflite
+*.npy
+*.npz
+*.cache
 
-# The teacher-provided template archive is 332 MiB, above GitHub's 100 MiB per-file limit.
-河南师范大学本科毕业设计模板使用教程.zip
-
-# Generated outputs and logs
-stove_guard/outputs/
-stove_guard/.pytest-tmp/
-stove_guard/build/
+# Private workspaces, uploads, captures and local databases
+outputs/
+uploads/
+snapshots/
 *.log
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+*.m4v
+*.wav
+!/stove_guard/src/stove_guard/web/static/kitchen-loop.mp4
+!/stove_guard/src/stove_guard/web/static/kitchen-loop.webm
+!/stove_guard/src/stove_guard/voice_assets/*.wav
+/stove_guard/docs/ui-*/
+/stove_guard/docs/evidence/flame_candidate_dataset.json
+/stove_guard/docs/evidence/local_video_review.json
 
-# Local secrets and editor state
+# Archives, coursework and thesis working copies
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+/*.docx
+/*.pdf
+/*.pptx
+/*.html
+/01 论文/
+/02 论题/
+/03 图表/
+/04 源码与脚本/
+/毕业论文工程/
+
+# Local settings
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.pfx
 .idea/
 .vscode/
 .taste-skill/
+Thumbs.db
+.DS_Store
