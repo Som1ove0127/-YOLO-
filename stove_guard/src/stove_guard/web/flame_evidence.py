@@ -302,6 +302,69 @@ def _supplement(root: Path, accepted: dict) -> str:
 
 
 
+def _edge_review(root: Path, accepted: dict) -> str:
+    """Only render the matched continuations and the unchanged P input-size check together."""
+    if "overlap" not in accepted:
+        return ""
+    folder = root / "docs/evidence/flame_trials/flame_edges_stage5"
+    parent = accepted["overlap"][1]
+    try:
+        by_src = json.loads((folder / "sources.json").read_bytes())
+        sizes = json.loads((folder / "sizes.json").read_bytes())
+        if (by_src["dev"] != DEV or sizes["dev"] != DEV or sizes["sha256"] != parent
+                or sizes["group_sha256"] != GROUP_SHA or by_src["ring_sha256"] != RING[3]
+                or any(by_src["val"][k] != v for k, v in VAL.items())):
+            return ""
+        summary = []
+        training = None
+        for key, title in (("original", "原标注续训"), ("revised", "修订标注续训")):
+            record = json.loads((folder / key / f"{key}_dev.json").read_bytes())
+            protocol = json.loads((folder / key / "protocol.json").read_bytes())
+            expected = FAMILY_SPLIT if key == "original" else [
+                1722, 1116, 1603, "e25c4fa27daf31b54c5422d54bf76b7e20ab3115dad61063f8e79ff3878bfff0"]
+            if (protocol["start_sha256"] != parent or protocol["splits"] != {"dev": DEV, key: expected}
+                    or protocol["val"] != by_src["val"] or record["split_sha256"] != DEV[3]
+                    or record["counts"] != DEV[:3] or record["model"] != key or record["split"] != "dev"
+                    or by_src["models"][key]["sha256"] != record["sha256"]
+                    or not math.isclose(by_src["models"][key]["full"], record["map50_95"], abs_tol=1e-6)
+                    or protocol["train"]["epochs"] != 3 or (training and training != protocol["train"])):
+                return ""
+            training = protocol["train"]
+            _validate_scores(record, .45)
+            op = record["operating_point"]
+            summary.append([title, f'{record["map50"]:.2%}', f'{record["map75"]:.2%}',
+                            f'{record["map50_95"]:.2%}', str(op["fp"]), str(op["fn"])])
+        reference = by_src["models"]["overlap"]
+        if reference["sha256"] != parent or not math.isclose(
+                reference["full"], sizes["sizes"]["640"]["map50_95"], abs_tol=1e-6):
+            return ""
+        resolution = []
+        for size in (640, 800, 960):
+            row = sizes["sizes"][str(size)]
+            if row["val"] != dict(by_src["val"], imgsz=size):
+                return ""
+            _validate_scores(row, .45)
+            hits = []
+            for group, count in (("small", 33), ("weak", 54)):
+                item = row["groups"][group]
+                n = item["hits"]
+                if item["images"] != count or type(n) is not int or not 0 <= n <= count:
+                    return ""
+                hits.append(f"{n} / {count}")
+            op = row["operating_point"]
+            resolution.append([str(size), f'{row["map50"]:.2%}', f'{row["map50_95"]:.2%}',
+                               *hits, f'{op["fp"]} / {op["fn"]}'])
+    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return ""
+    return (
+        '<details class="model-notes" data-flame-edges><summary>火焰框边界与小目标 · P 模型对照</summary>'
+        '<p>固定 P 权重，仅改变输入尺寸。小目标和弱蓝火列为置信度 0.45 时的命中图数，分组可重叠。主表使用 640。</p>'
+        + H.table(["输入尺寸", "mAP50", "mAP50–95", "小目标", "弱蓝火", "误检 / 漏检"], resolution)
+        + '<p>从 P 分别续训 3 轮。两组均用同样的 1722 张图。修订组将 160 个大框收紧到可见火焰，另补 5 个漏标。</p>'
+        + H.table(["训练标签", "mAP50", "AP75", "mAP50–95", "误检框", "漏检框"], summary)
+        + '<p>开发集保持原标注，部分来源将锅和灶具一起框入。修订组的误检减少，漏检增加。以上实验未改变实时监测配置。</p></details>')
+
+
 def _blue_pair(root, accepted):
     if "family" not in accepted:
         return ""
@@ -389,6 +452,7 @@ def render(root: Path) -> str:
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
         + table + note + _views(root, accepted) + _focus(root, accepted) + _blue_pair(root, accepted)
+        + _edge_review(root, accepted)
         + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'

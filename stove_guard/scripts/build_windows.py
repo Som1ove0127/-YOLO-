@@ -57,6 +57,11 @@ def payload():
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     # Aggregate evaluation summaries only. Never bundle source images or video.
     trials = ROOT / "docs/evidence/flame_trials"
+    edges = trials / "flame_edges_stage5"
+    for name in ("sizes.json", "sources.json", "original/protocol.json", "original/original_dev.json",
+                 "revised/protocol.json", "revised/revised_dev.json"):
+        if (edges / name).is_file():
+            copy(edges / name, evidence / "flame_trials" / edges.name / name)
     pair = trials / "flame_blue_pair_stage4"
     for name in ("plan.json", "focus.json", "muted/protocol.json", "muted/muted_dev.json",
                  "unchanged/protocol.json", "unchanged/unchanged_dev.json"):

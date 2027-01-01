@@ -119,6 +119,11 @@ def run():
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-paired")
         js("paired.open=false")
+        js("var edges=document.querySelector('[data-flame-edges]');edges.open=true;edges.scrollIntoView()")
+        assert js("edges.querySelectorAll('tbody tr').length === 5 && edges.innerText.includes('41.36%')")
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        capture("flame-edges")
+        js("edges.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
         assert js("views.querySelectorAll('tbody tr').length") == 14
         assert js("document.documentElement.scrollWidth <= innerWidth")

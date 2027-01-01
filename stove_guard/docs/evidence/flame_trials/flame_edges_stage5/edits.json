@@ -1,0 +1,2109 @@
+{
+  "files": {
+    "r20__u2__ex_fyp_pot_fire_custom_104_jpg.rf.fd551ba9e1f2779330748b4750d22fd7.jpg": {
+      "edits": [
+        {
+          "index": null,
+          "xyxy": [
+            271,
+            393,
+            338,
+            424
+          ]
+        }
+      ],
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "8cd453ec33b2b97b07d429e073abafa0efd48d4ae5c950e1d3b0dbb32d443320"
+    },
+    "r20__u2__ex_fyp_pot_fire_online_245_jpg.rf.bb497367712f18c473b511aa0cd06c87.jpg": {
+      "edits": [
+        {
+          "index": null,
+          "xyxy": [
+            110,
+            369,
+            226,
+            430
+          ]
+        }
+      ],
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "f10675441c3ee6af447113ced8efc3e5f4045df448bc6d0c6768f3b028708f29"
+    },
+    "r20__u2__ex_fyp_pot_fire_online_279_jpg.rf.5a686ecb0c52eaf7963d9a6c13ed8a2b.jpg": {
+      "edits": [
+        {
+          "index": null,
+          "xyxy": [
+            438,
+            295,
+            509,
+            322
+          ]
+        }
+      ],
+      "label_sha256": "368a45ffc2e59d6b0c3add2bfa54288f037ad13c9d65d07eb42dae2e889f7fc8",
+      "sha256": "8bf68166fd8e7c345f0d75436fa389f8944880032fc36bb7e76aad07dd4cd678"
+    },
+    "r20__u2__ex_fyp_pot_fire_online_284_jpg.rf.daa925861aca97d23b7515587cc76fc4.jpg": {
+      "edits": [
+        {
+          "index": null,
+          "xyxy": [
+            111,
+            539,
+            164,
+            565
+          ]
+        }
+      ],
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "0f5e70f556d8a7dadedbabe278babe296624cc2cc6943231f9a342c0fecd06a9"
+    },
+    "r20__u2__ex_fyp_pot_fire_online_295_jpg.rf.84546bfba017795beb52eb58fd1628d1.jpg": {
+      "edits": [
+        {
+          "index": null,
+          "xyxy": [
+            315,
+            495,
+            451,
+            545
+          ]
+        }
+      ],
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sha256": "902bd871da82dabf16dc441d2c177aad69b9df3ed5c5bc0e2a57b406db736f8b"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3668_JPG.rf.190c8cab14027eba9f0e9d254a4cd574.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            152,
+            275,
+            252,
+            335
+          ]
+        }
+      ],
+      "label_sha256": "c83381e89fcc3291d82e40cf9f3debd64546dd3d8a890907198a5e25d426c142",
+      "sha256": "11873fb2f5ba6e877f06d76b6154eccc5afaa6a8dd2ab09d89d47144a55b0a46"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3669_JPG.rf.a89ed9f0c0404ac039aedaabd4423eb8.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            150,
+            310,
+            236,
+            369
+          ]
+        }
+      ],
+      "label_sha256": "6f4fbecfeae25a426e07797c9c4b0a1c0172b0c2a291f8691d4bec4539de12e3",
+      "sha256": "387c23f93b9f5f6bfa49194e6eb8a2386666ce89e9cb6d0b61a764d5348609ed"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3670_JPG.rf.f99b2bbf1ab92c08804614febddaee4e.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            156,
+            331,
+            283,
+            399
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            514,
+            315,
+            597,
+            357
+          ]
+        }
+      ],
+      "label_sha256": "7e2b03d1bf69d68a0e9d9b39cb1a4c6cae865e117d9847f726f25fa54285c8f6",
+      "sha256": "37b8831fa9d63531438a5b417844313a22d5227834e945295861c7c02eb8b67c"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3671_JPG.rf.2723629dd8fd31b87ed35e61bb0f1f90.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            318,
+            343,
+            449,
+            406
+          ]
+        }
+      ],
+      "label_sha256": "9733d769a67a909fe8fcf132f1b9c8f02bc3492bda386c9497e2e77fa23a4c1f",
+      "sha256": "b108b6fd352a2a90f85ffaaa23200b385d4f5637354b6077f5180256e25e2a24"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3672_JPG.rf.7b8a5b01f1f3b9c4deab6682a88214b1.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            267,
+            326,
+            402,
+            405
+          ]
+        }
+      ],
+      "label_sha256": "b472a9a0eb77cd95aa7cc9a38070b5967e5a5a6b07e01d22725502c6d4a404c9",
+      "sha256": "5ba1392df9825d8b34c31a0765a03024983c60fc651c2407ff68022fe436369d"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3673_JPG.rf.9cc6dd2d2aa7a1d899544484b0db4951.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            62,
+            269,
+            148,
+            321
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            395,
+            304,
+            497,
+            348
+          ]
+        }
+      ],
+      "label_sha256": "68cb77ab4fc5909eb6cf32fead81c280820e36b4b9195678dec069c6bcb9fb91",
+      "sha256": "ecc14ab4065006e5b5c6d64e735967a5afcf278bc77a6d495ba5da89b5dc7994"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3674_JPG.rf.407d5defa89496a70d7ba83c9ae6c1c7.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            160,
+            272,
+            285,
+            333
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            551,
+            257,
+            640,
+            307
+          ]
+        }
+      ],
+      "label_sha256": "5837a00fb7dee0760c8a14cad08d59aa00355226a779313342d510de572580c1",
+      "sha256": "2d9c89f7199de6a1f2a9d2cf20acfa6ab07a54884850ab60a61275c63786066e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3675_JPG.rf.f79685d65a81b0e796d60f638abd590e.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            130,
+            306,
+            212,
+            348
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            471,
+            297,
+            550,
+            337
+          ]
+        }
+      ],
+      "label_sha256": "c31fc21e7338d3ebdd7c577a8ef5ca1ed07afedb2deb5eb20dd9af9bd9cffbea",
+      "sha256": "dd5bf7eea37d348f565d074ea41bff541c05bd30249821739197249a3d54a679"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3695_JPG.rf.e503334c73f84bfe41b4bb09c52c792e.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            246,
+            391,
+            411,
+            469
+          ]
+        }
+      ],
+      "label_sha256": "062b77f1551e480f8ac0b335aa26444bc10053f977876b69cb39425b0cc16f4e",
+      "sha256": "76bf9d2fb58c8f28af99ef2ff07d243fb7d927be3ce1a9519d1cd792d414e907"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3696_JPG.rf.5cb750b151a9604ab44a4695fd959bbd.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            266,
+            333,
+            411,
+            399
+          ]
+        }
+      ],
+      "label_sha256": "4efbbad977fdf627445e616ab1605fab8db7e998adab1851eedbf6fa64bcad2e",
+      "sha256": "4ed83f90ef75d464dbf364f1f225e9b6a9d858f2aaa331c200f00bdd1bf2c010"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3697_JPG.rf.fa6346499cdbac6f8716b3d8da12c4ad.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            251,
+            338,
+            370,
+            400
+          ]
+        }
+      ],
+      "label_sha256": "072b5ddda040024111576171d27daed6870c0d9f15ac8a2ff40d6fbb133d1755",
+      "sha256": "b8dc9b946d9b6169004a935f5a59b4dbae7a95ecfd22911436dbcba3a37adb90"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3698_JPG.rf.e62541d96df3278d2789000184c9adb6.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            247,
+            391,
+            364,
+            452
+          ]
+        }
+      ],
+      "label_sha256": "789a7fc42e0869144d4f58d78479528b0993e0ce29886a7fbb8ef4f415364e66",
+      "sha256": "dc0bfccbb5975de9de797ee0fdd4809e0b44f396ced156905c3d4e364f407bd3"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3699_JPG.rf.eb2e18c980537eb72dfd06c2b925ca26.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            242,
+            367,
+            357,
+            437
+          ]
+        }
+      ],
+      "label_sha256": "784171417c5edaf45516257e2feddd649fee3922170895689136a5391c48aa0f",
+      "sha256": "e648376914e5ef8817b203879104394425ddfce8da6a6362d6da34a6061823f6"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3700_JPG.rf.78ee638896aa03508d35d03101d1cf85.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            235,
+            386,
+            355,
+            442
+          ]
+        }
+      ],
+      "label_sha256": "2e4ce12c13e34c22a1ae5b55f17b09c1f112b6466da6d3c7734ebe89db68964f",
+      "sha256": "3b4f5d6b32efabc9461f933a4526c49275ed40614bfb8ab212a2638f7c48705e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3701_JPG.rf.3887b1ff7bf88bdeee0035009a807f56.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            236,
+            338,
+            370,
+            405
+          ]
+        }
+      ],
+      "label_sha256": "98610878afd23a5dad329eb3796b6193ae2d6fac86abf53bc2f10d61a30d5011",
+      "sha256": "870cf8fadbcf7230bec76114bae8cf86a7afcd9c5ac96063132c7b42fc66b424"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3702_JPG.rf.47433bb0d12a27b52a7f83cdd7321738.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            221,
+            338,
+            353,
+            403
+          ]
+        }
+      ],
+      "label_sha256": "c94227024ac713c0044d55dfa4acfcc7a5c8e30e6e9bc2c63d2b084d74837c48",
+      "sha256": "381f5be11906567a377246c1b95c98977939244ed042ef635ae9f1b1fec44f5c"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3703_JPG.rf.53059d5cc5df4816dbaabd018b1dcb7b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            287,
+            346,
+            420,
+            422
+          ]
+        }
+      ],
+      "label_sha256": "64d839b2888eb36f94a26d3b300ba570a0718755f9f994120c436c71b862a023",
+      "sha256": "cf0f800bc022ed8dab728e9f6774107ee795c649cc453e9997f988fce81462ed"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3704_JPG.rf.cb60b1ade582da4205cbf5c5b32155d5.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            279,
+            283,
+            420,
+            348
+          ]
+        }
+      ],
+      "label_sha256": "826c31eb2616b5ba1cf44bfde0100ad2745aba276d4e7d241b433e3dfadc3000",
+      "sha256": "e87b0f674873bbf582e9511c0333693c9d4d30c10d0f31eb0406cce56ac0ca7b"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3705_JPG.rf.51d661aecad2ee2470d0c46822fbbd50.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            112,
+            285,
+            232,
+            331
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            441,
+            183,
+            523,
+            223
+          ]
+        }
+      ],
+      "label_sha256": "d1d6b9a1913145ef78ee99ab5da8f1eb208c5a526182a7a5b7f39e49c6dea38e",
+      "sha256": "ed4e312c968256a072857eca0462ef0aa8135aaefa4c20f347e79f9f2af8be1a"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3706_JPG.rf.79650f0935819d3369538032c9084215.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            111,
+            283,
+            253,
+            338
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            426,
+            211,
+            513,
+            240
+          ]
+        }
+      ],
+      "label_sha256": "eabfdcb277e26445775a6c3681ca56a404bf377146dc360da2ffa6d43a08f1bb",
+      "sha256": "c11e032aed13e4ee7ca9c68c4266d485bf9a35626694f4263c8b166c1d882858"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3707_JPG.rf.3a87a6f53067d7f6ef29841ef1fa32f2.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            101,
+            194,
+            193,
+            223
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            416,
+            228,
+            540,
+            280
+          ]
+        }
+      ],
+      "label_sha256": "50480960a0f0de1967bb537da97bbcc5e5463f75a27f9c28c237c666efe9cfc9",
+      "sha256": "44714e7d6e9e34f50a13897fd1d1f51db27c8afaab266615a6cb68b939603506"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3708_JPG.rf.d8b96e29dfe8f7b7780f070e72d9f0d1.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            88,
+            249,
+            176,
+            284
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            442,
+            246,
+            528,
+            280
+          ]
+        }
+      ],
+      "label_sha256": "bb0a798807a7580816757358c898baa8f891c8b494493376488e6532093f7235",
+      "sha256": "653fb3f96f07b650ebf0ef8f36742a1b2cadbd2b8603b56d32e421abd9674e25"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3709_JPG.rf.08c79cfa771b22332589b031b483b270.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            168,
+            281,
+            257,
+            312
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            502,
+            279,
+            579,
+            313
+          ]
+        }
+      ],
+      "label_sha256": "bc5e335be2d390183d7c9b39cdbc5a381ed2e927f10386dfbb04ba3129e9cffa",
+      "sha256": "7b3c625876a145bb9eda2749b3de043ede92683322ce1e76a15da638670b02c3"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3710_JPG.rf.ee3b1510690d1f72577777196eaf3cef.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            93,
+            254,
+            169,
+            281
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            382,
+            313,
+            484,
+            350
+          ]
+        }
+      ],
+      "label_sha256": "0ff19c88fe8dc5dd9fc537d80316d4be34af770b5f6815a5be198635040d26cd",
+      "sha256": "dbde2303ba9108a1a8117eb42ced8eedba5a7a1879d203fd2c3c909828a68ce3"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3711_JPG.rf.e1fc917cd2a0edf3e91474ab64a8e336.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            146,
+            275,
+            270,
+            322
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            435,
+            239,
+            518,
+            266
+          ]
+        }
+      ],
+      "label_sha256": "cab752d845a93db7af3707c3e274d29bc8eb8cfe3927321debc012b4c0042a2b",
+      "sha256": "ec70d497963823a7413ceed468ef811dd60687c5dfe6ef559ad2c982e2fdd500"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3712_JPG.rf.c03c0bff8229e1d667f05547114ff645.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            201,
+            294,
+            271,
+            318
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            461,
+            287,
+            537,
+            315
+          ]
+        }
+      ],
+      "label_sha256": "002f6b18198c13eca52e4327807457dc5ed2dc327c38b3e9ebb868b8fd526578",
+      "sha256": "67a0024fcc7861f69565bfac77bd4bf7acd379b63e768744211a31afbb15bb20"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3713_JPG.rf.261feb60dd27d25e5deb74fa90299fca.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            272,
+            282,
+            341,
+            309
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            508,
+            260,
+            575,
+            285
+          ]
+        }
+      ],
+      "label_sha256": "6246bab659a4382fd9471931e33140f469dbfd80c129833ce5841f7158190dff",
+      "sha256": "89464695915afa9b5b030d367677265753d83cd8718c91247a4461f0c34ac274"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3715_JPG.rf.ec2655d76dae2185a019be1f3858b317.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            174,
+            370,
+            250,
+            399
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            466,
+            354,
+            543,
+            391
+          ]
+        }
+      ],
+      "label_sha256": "299048a9a88b19d09ba725145f9645befceeacb4b07cb40a50f25c96ff585aa3",
+      "sha256": "7711c22fcc9fe580dea5b9ec0d68cbcfab9a69663585abee2521877ab74f547b"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3716_JPG.rf.aced36a80b60c2115919e1d9aaf9b780.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            138,
+            390,
+            205,
+            417
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            403,
+            405,
+            489,
+            444
+          ]
+        }
+      ],
+      "label_sha256": "7c477bc6f0749a891f0a1f2074659b5edba955f155bf23cf4cebc8b3cbb69cd4",
+      "sha256": "fbf8524679c2cbfebfc61f3ded9d2da093cf69646c49b389979cab782cabcf5f"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3717_JPG.rf.91ba028d5aa49248b808445b11f0f7e6.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            216,
+            322,
+            290,
+            355
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            496,
+            309,
+            562,
+            344
+          ]
+        }
+      ],
+      "label_sha256": "a33a6f51046166848c07d4cb367d3f01b7e4a3b6310f04824b70a52160822196",
+      "sha256": "71ecbb9c228355731b35f2db86482806e2e09748d0a4fca70f12da6ad028cb25"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3718_JPG.rf.2d144f8f21d909f91150299acd29d462.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            159,
+            375,
+            232,
+            401
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            443,
+            376,
+            525,
+            418
+          ]
+        }
+      ],
+      "label_sha256": "7ddb6e6ed7decafa8cd33a159cd455203982553b2a3df4ccc7ebdbaadc361618",
+      "sha256": "065f2823b5e313fd2bba387a05d0184f5fdd256b5ad2681541ca61e93135487a"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3719_JPG.rf.797cec041d31fd8281b6bd60a75b4099.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            259,
+            401,
+            336,
+            429
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            475,
+            310,
+            542,
+            340
+          ]
+        }
+      ],
+      "label_sha256": "39d98ffcf21fd4c9aa321ddbdf5f90abf16ea5ee2a74108d4d7ca5e4e3ac16af",
+      "sha256": "41851403f0db9f40dd4259d76d316cafdff9b5c8ca39e914755b59f76dee2b44"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3720_JPG.rf.46557334afa58c489159cbc3d52bbacd.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            194,
+            352,
+            252,
+            383
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            428,
+            358,
+            495,
+            381
+          ]
+        }
+      ],
+      "label_sha256": "042b18f6cafb19d78fdd72d4f1fb18b78204a39dff2f000bf1180bc50fd53abc",
+      "sha256": "4fb361372c3c491da9b612d9d7d09c0effcf90c1fe2dc7ede32e18e2d0bfbdb5"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3722_JPG.rf.af7e9027dcb28cf5a0e3a5a41387fd24.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            127,
+            247,
+            207,
+            280
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            390,
+            297,
+            459,
+            334
+          ]
+        }
+      ],
+      "label_sha256": "ab1da6eccea1e636bad783013415694d34104919d75a5e2f90d8192a42b4bd84",
+      "sha256": "e43170f008fe075b2706bfb7d35f7b64a14afd10074be76480e1b231af498412"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3723_JPG.rf.63746cdc473f43cbbb06575d0166e1ea.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            158,
+            269,
+            267,
+            318
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            466,
+            246,
+            545,
+            280
+          ]
+        }
+      ],
+      "label_sha256": "0ac255de6307bab73a349732e53754d10eae685ffad498122fe1969079291835",
+      "sha256": "7ca9e7be698107d5d2d9ddccc7597bfcb8ab3be2a3490c4b802d64cb5f7597c2"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3725_JPG.rf.d50bae25aac38b9548e61efc0118db40.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            117,
+            245,
+            216,
+            295
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            482,
+            261,
+            575,
+            308
+          ]
+        }
+      ],
+      "label_sha256": "345ef3be99607e69be5de0477eee38fdef79f519c7b4f44ba9dea2ef1b5e797e",
+      "sha256": "e3e3e90ee557a02dd50a70cb62a75eaa81e5bc5ad884f2645204753930a40ef6"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3727_JPG.rf.1b765649221f8b9042d4ff7b9dae6738.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            215,
+            266,
+            277,
+            295
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            416,
+            260,
+            476,
+            284
+          ]
+        }
+      ],
+      "label_sha256": "9abb0c6938d341116ae34bb9d4e4be41d4874e0949a6febdaaf7b98b4bc9f528",
+      "sha256": "c36b16c04ed11fcd94491de8f8290c00bbf4501558bde3497af2cb4beae2a3af"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3728_JPG.rf.b1f14cc0625a87c25bcd776689bb3d9a.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            210,
+            333,
+            266,
+            361
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            388,
+            339,
+            428,
+            364
+          ]
+        }
+      ],
+      "label_sha256": "8acecaa96c950656878dc0a7e4d9856cdc1ecde557a89f0babdfd6b544549f69",
+      "sha256": "b65cbf2a10c53d5e4a3b05f53b4f79e5321eb9aee93fc330cc595d083181362b"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3730_JPG.rf.bf880444c3c58f99e56c36e69364648c.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            170,
+            305,
+            272,
+            350
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            463,
+            313,
+            544,
+            351
+          ]
+        }
+      ],
+      "label_sha256": "90281361fcb5b30523ab7ebb0006b635df527a72a77c00a651cb9e734d30bcb6",
+      "sha256": "c7508fd53add0ad071aacc69dbe63b80b8889b4cda3ae9a7cd34c3cb8e9a91b1"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3731_JPG.rf.8fcd9b669f8171631e4825a1b6764386.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            240,
+            252,
+            323,
+            275
+          ]
+        }
+      ],
+      "label_sha256": "97c8ab313e918c2f3309ed22c4e83659a0d4bc2e3b54164a4ebb007688806872",
+      "sha256": "c3c373395b1e0d73b80d2a10256ad547a5da4bd7c48fd74f0e398cf31ea470ca"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3743_JPG.rf.7452c2dbcdea4fff8dbcf2f1dc36169a.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            236,
+            334,
+            365,
+            397
+          ]
+        }
+      ],
+      "label_sha256": "264213b589c05616682820270653fe9c68ca174a864e3bd19e498048eb6d376c",
+      "sha256": "78f26601814d602d40279fb70629bb210ec9850276e57ef1cce466d7d3b16b24"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3744_JPG.rf.2329edbf7b127217c29aba3032476f36.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            266,
+            327,
+            394,
+            389
+          ]
+        }
+      ],
+      "label_sha256": "275bb4531e044184f1b997c0e9293dbb003f7a9954d69691716d93d31f3aecb1",
+      "sha256": "5673e1d629e4143cf6bc76304978bd63da8829de8349b6a58578eb43e4fb6c44"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3745_JPG.rf.fbf6e755f7f5628c2a69f72d7364ee52.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            242,
+            342,
+            373,
+            407
+          ]
+        }
+      ],
+      "label_sha256": "84528bef31b81779ebbabee73b133207d12cf4362e0ad5bf1fe2a42aa89da0a6",
+      "sha256": "fcf6b7a23587ec5584227ae5e4faf4c9974dc92023d35e3017035500fad2a126"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3746_JPG.rf.acf5ea6d31d1577fe2bd0ea3b6a5a6f4.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            299,
+            298,
+            401,
+            348
+          ]
+        }
+      ],
+      "label_sha256": "a409c60b822f72777a86b9f08665064c90bf8a23e17a0ded669576229d7e0beb",
+      "sha256": "fba14b7b57ffe756ea9c4fab61747356eac3e805d3b79e4e9c4a7e37570a09af"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3747_JPG.rf.58c905c1716cd345464ee5e81021268b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            228,
+            263,
+            315,
+            304
+          ]
+        }
+      ],
+      "label_sha256": "81ad4f7ec46a1cf7c130ceec5365a636009a80feb982cfb0e6972c28f0575b45",
+      "sha256": "45e9187399d52f46107884b25a33bc5adcb20aa5454eb348517ee74a9bdecbaf"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3748_JPG.rf.ba722f629dbf3fb4d2697d25261bbf4b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            259,
+            262,
+            388,
+            320
+          ]
+        }
+      ],
+      "label_sha256": "9e5378eec3aebf1c35b3690f3006e1a56ac35cca2870e5b0cc252229a2f13def",
+      "sha256": "33ba12da6b7ec88e63f35bbd58f168c9937c7551515c1aa3555bf299df8885d7"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3749_JPG.rf.7633db9f9a407a44c085f52139cb5a81.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            257,
+            268,
+            330,
+            297
+          ]
+        }
+      ],
+      "label_sha256": "2ed4a4cbea5aa97bfff172e4ec55ffdca753be2fb8fa4f459bcc1dccd75cbb82",
+      "sha256": "964edbfab8ca69adcc8c360f802083d88ead86c05bfc5cc66c97b305583df259"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3750_JPG.rf.ae753cd9768652b7e09b5abebb8228bb.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            246,
+            298,
+            357,
+            349
+          ]
+        }
+      ],
+      "label_sha256": "c31a7a378c8c9764d77e27a55c7264fbdcf403b18733f923cdf5479d9350e1ce",
+      "sha256": "43a1f90951a4194b782481152a0ca21cdaff30e19b2d8a7c8fc1006a3cac2185"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3752_JPG.rf.b8e1a4d6f79a8da151afb918f6be77a0.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            263,
+            282,
+            384,
+            344
+          ]
+        }
+      ],
+      "label_sha256": "1077bb727cbd5eab8a927ee58fb98e5ca2a90ad4a274a193e40e59a14e392f14",
+      "sha256": "b9cc7acf245dd8ad48d7880fc291c623f208d044683f1c176a4df082093e210c"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3754_JPG.rf.30ac9b995b1cea0529f3202dde6964fc.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            365,
+            328,
+            473,
+            385
+          ]
+        }
+      ],
+      "label_sha256": "8f2cc404aba10cacef92f19603ddc8957ec74ebd6a119b80bd7525ea20990394",
+      "sha256": "ccaa6f7f6dfebc9688950d360571ea50f16c5899c2acfb6820c70237616dafc5"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3755_JPG.rf.ab0512d9bac72a4b970eba05afff863b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            277,
+            326,
+            449,
+            420
+          ]
+        }
+      ],
+      "label_sha256": "56294600727d511c8b5460c6183ae363f2b97bc75bde4adaed274765b613f3c7",
+      "sha256": "adb0de445ba639c0d4cdf04394ea8f149674bc74d7e1ccf612c0d000ba7c87a7"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3756_JPG.rf.99584d8ffdd40db65aa270caa015ef6f.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            257,
+            277,
+            392,
+            351
+          ]
+        }
+      ],
+      "label_sha256": "6b9f67b845109a7e578f72347f6d00b7d4e6b209ddd40f303e5971615815984d",
+      "sha256": "e08b6199e01525eda641c586b0b6a3be41c7c27b384e9ca90e86c398f0312037"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3757_JPG.rf.93c5e8fbf5c9486af411a2e258553a7f.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            294,
+            321,
+            398,
+            385
+          ]
+        }
+      ],
+      "label_sha256": "c2a09de8fa4a83b772ea05c59bb9be5d53df883032afe425fb63e9558a4c870e",
+      "sha256": "5e76f80a24cb8e5dbe47e729a347a851380e75b45f0a155f43843fc5983873b9"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3758_JPG.rf.42439fb7d0946ded87ed4af58761649b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            294,
+            307,
+            392,
+            365
+          ]
+        }
+      ],
+      "label_sha256": "17d48afb4e7606d895c0725ebc1a587f73d839bc223667d3887a7af2b8b1c4ea",
+      "sha256": "754ed6efc5275a6e81e5db93cc3aae8b2c84ad0fb70d954367663d1f0c65d2da"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3761_JPG.rf.dcadc25ab1e4c60f6cb490c0f4a333e8.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            219,
+            168,
+            292,
+            200
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            529,
+            245,
+            640,
+            303
+          ]
+        }
+      ],
+      "label_sha256": "3691e0ea61f8e078e3bd4f6c175e374f08129ef115134c766ae2c887e3fa865f",
+      "sha256": "e5cf8388ee46645b9437197c0b4f9300adc1a6a5f2963712af61db496ddb6166"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3762_JPG.rf.1c57bef9de73b00ababaed57f967a557.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            292,
+            154,
+            344,
+            167
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            385,
+            201,
+            489,
+            230
+          ]
+        }
+      ],
+      "label_sha256": "5e0ecbd83fdcba72fe0b3af2f7e6d8cc97d9d51aeac561e363015721df86e8c4",
+      "sha256": "7b54872053a5108ed38f0811a17594fdc3df9e6ff2752d373e3a4c2acb10ac97"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3763_JPG.rf.044603f97f650c321b5d07d58d94864c.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            63,
+            202,
+            176,
+            244
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            399,
+            172,
+            496,
+            212
+          ]
+        }
+      ],
+      "label_sha256": "910e5cb7e8815fc3835a91e90ce2992d51204e19f70ae7b71c4ceb1049a150f3",
+      "sha256": "2d0be7c47615327e0fbd19a781fd31fcabeb0efec006b24291e02e12d39e50bd"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3767_JPG.rf.a85e639adb8720ef358accc97e0242d0.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            319,
+            244,
+            357,
+            259
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            433,
+            304,
+            478,
+            321
+          ]
+        }
+      ],
+      "label_sha256": "00fa800abe585117cc28426ec61fa39e9411093a8decc6e391f86900bf09c6bb",
+      "sha256": "9a26fa4bdaffb54a8032e7ad8ced51c581ec7ef581051356608571fd88d5bee6"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3768_JPG.rf.d6d65aeeb78b90afeac45c34815623d4.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            28,
+            202,
+            185,
+            262
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            473,
+            174,
+            583,
+            228
+          ]
+        }
+      ],
+      "label_sha256": "b44a25787f9bb0ab051d1ab167b66e94e2f88825ba9c6a090408a5cf278f14b3",
+      "sha256": "f561aa043cf9069fdd7fd0f82f3601ca9ba59019496937079a78aa4932f1c7a4"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3769_JPG.rf.e6f0318eb84eb00d27623cbb11753e6f.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            200,
+            128,
+            268,
+            160
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            423,
+            215,
+            515,
+            255
+          ]
+        }
+      ],
+      "label_sha256": "0a603316e3e6a9c022733b06b5b5452f87acfc0ec19937bbb2104fe5cf6a81cc",
+      "sha256": "0c62eb703f5df4a9d55fa8ddbb65c422dfb47c6139454fc5a74132f1ba60ce9e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3773_JPG.rf.6928fa29e282f45cbaed4ff09bc73607.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            314,
+            345,
+            350,
+            359
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            446,
+            370,
+            504,
+            392
+          ]
+        }
+      ],
+      "label_sha256": "1bca00e60c773d046253791a04a98703da186c0d79e8d8e45e9cd453376eb738",
+      "sha256": "c599991c15ee83b7156440b9bc74f6079bca3951b5b7974467e9268720bf3729"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3775_JPG.rf.54d26e1c01da97f7c792c712fd78d486.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            264,
+            150,
+            318,
+            178
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            449,
+            249,
+            533,
+            280
+          ]
+        }
+      ],
+      "label_sha256": "d8ab9fd092a6fa5882c59ec05261c03438c51538a7e84373901c8f34e1210c49",
+      "sha256": "9e84df37e4432500e821827bfa9e54787df11ea78a0589e2ba11bc35070d4fba"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3777_JPG.rf.9e561d36d96f2a7c41191a4f0d488160.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            250,
+            313,
+            317,
+            344
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            532,
+            344,
+            616,
+            384
+          ]
+        }
+      ],
+      "label_sha256": "7e98eae88c96ac766e55ee403c6598c2409a8b8d2ee28af71c900f66e47503df",
+      "sha256": "ffe3bc47937baf9ddef388b9e2eb4d26083fc449239f095725e9f390d9f931c1"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3779_JPG.rf.fe5efed74ecdb0dcaa081a97afbad674.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            88,
+            218,
+            199,
+            261
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            409,
+            194,
+            493,
+            227
+          ]
+        }
+      ],
+      "label_sha256": "d8ec04ccb8830f5e67d3d5046cc061e3b0d5c2ced01699d58c821154615ddb01",
+      "sha256": "5eb8c9ac29bd96b7fe604b2f5d6a58f1bba769a8f19c076aacf21a4e85b842d0"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3781_JPG.rf.a284c6adc5c6d2b26442c2a7a9075eba.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            233,
+            168,
+            304,
+            202
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            558,
+            235,
+            640,
+            293
+          ]
+        }
+      ],
+      "label_sha256": "1558f667bdacc54b753cd5dfa71a25561ea8239f256069e96b2230542ae2538c",
+      "sha256": "2ddd774b6869da4d7ee1808d98db0c8f59f441f919f91eab5a5442233d6f1929"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3785_JPG.rf.ce67ac7023de145a560875906991779e.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            354,
+            276,
+            381,
+            289
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            461,
+            284,
+            499,
+            297
+          ]
+        }
+      ],
+      "label_sha256": "5bbf7ca1d4e3a11e1a9114c16738112d2929ab01d089e8fbc59b09b15921e82f",
+      "sha256": "d0c280afa4ac41e24ab48ebf1ea10d454f4567895a35995eada1a94e785d6918"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3786_JPG.rf.5c8431d44838a66a721fc4854f1eeab5.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            378,
+            293,
+            416,
+            310
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            477,
+            357,
+            517,
+            374
+          ]
+        }
+      ],
+      "label_sha256": "af6a3b421bc96c6e120eafe54fcc22db3a4f8cbcabd3c13de04ed0f4dc2a6d80",
+      "sha256": "93e241a210a045d0bc73af6e4f7f0dee92ceef4f2ead523f13afbed7f8841c11"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3787_JPG.rf.8353298ff91f31152341f1dc9f776813.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            137,
+            308,
+            208,
+            325
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            383,
+            310,
+            450,
+            327
+          ]
+        }
+      ],
+      "label_sha256": "54830c94721618df8b6e19906293503fcfb293ab4043f9e78696cfd36af7a41c",
+      "sha256": "ada791f146cd8c3bdce68f682079b5abb78be98ebf0eda6358e23c1fc29f39bb"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3789_JPG.rf.b770614bc1a3bd7d396e85d3dd4384a4.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            344,
+            355,
+            381,
+            370
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            499,
+            364,
+            550,
+            385
+          ]
+        }
+      ],
+      "label_sha256": "63527ad401f4537703cf7817ea09ada32e392dbd15002921d3fc105e77334daf",
+      "sha256": "37ba07386cf3c63ae9ee5b504acc56becd7690ba896d90a82cf2687454b3d3e8"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3790_JPG.rf.53d3c04e1dec78e8d1caa411af27fdd4.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            289,
+            360,
+            340,
+            373
+          ]
+        }
+      ],
+      "label_sha256": "f34e741552155f39c3f1b9ab8e573f14da254444716cb8d3f8b093896fbcdb4c",
+      "sha256": "77e9e2450bc13fa116126bb84264fe6a5450205bf480d0e9616ddede408899e1"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3791_JPG.rf.6844c137134161879a56af4d9ef5ef2e.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            285,
+            224,
+            328,
+            235
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            451,
+            225,
+            498,
+            237
+          ]
+        }
+      ],
+      "label_sha256": "7e49857e82b2295d2329eca1c8d3c2884c656adf5c22c30ca909624155bd3a0a",
+      "sha256": "326e1067ce99a74fab15f18a1eea5f7576cc89ed2fa6cac4dbfb6716120b6b8e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3792_JPG.rf.154d845f3bd0cb5b736a43f77394c7ce.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            262,
+            257,
+            305,
+            267
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            414,
+            278,
+            456,
+            290
+          ]
+        }
+      ],
+      "label_sha256": "a72cf8db60eeb10724385de65e23f7c141a1ca033bb447c7cb48d6cd98f30e2c",
+      "sha256": "f49abbdb55cbeeae4b1b5f1daaef7208374e9b7ececbf71a6866e530669f5a48"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3793_JPG.rf.a6b58501703ca00efb94743eb389eabe.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            191,
+            363,
+            259,
+            382
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            448,
+            399,
+            539,
+            423
+          ]
+        }
+      ],
+      "label_sha256": "95c85d3678b5771b415e2c2baf0fe2f1c1c7c5b6468bfd4d63d3325148be3775",
+      "sha256": "dee4469bc9e3886c1f8198f1b27a5c512c71b0718138b6793810373bc4d29d47"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3794_JPG.rf.6e21677ef81672ac5e4f8e39cac74706.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            127,
+            383,
+            222,
+            412
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            459,
+            356,
+            533,
+            378
+          ]
+        }
+      ],
+      "label_sha256": "0bad590ac18499fe004a52d4f824315fb5271e9cc5b3cd86ce918c0b264ff126",
+      "sha256": "ff8b75bdccd6f3f8f5879927380083142d0df9a9b08033b83cbe4ec626e4a45f"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3799_JPG.rf.911bf23913eb8e7be94a69ba09e534e4.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            269,
+            359,
+            318,
+            371
+          ]
+        }
+      ],
+      "label_sha256": "a4a8f766948734796890c6a38ffa75d1a05dac17d85c957a4aeefbe7bef1e813",
+      "sha256": "02c740cb68b7bfda725c1c1db13fc4dd6b9f5e5fac8c2f8ba12d18e855bb8ef8"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3800_JPG.rf.f42e8af58c9bbb2a162484329b818b78.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            309,
+            228,
+            353,
+            239
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            478,
+            227,
+            522,
+            238
+          ]
+        }
+      ],
+      "label_sha256": "260dc0fa4e524724a5d4db461055f3df221c536f1ffe107dd0f3a1499917a773",
+      "sha256": "4654abb2f27acd36a536d3217ac8befc0f10c1b55c3d9451c5bfac6bebe61090"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3801_JPG.rf.a9278dbde3f0e0e530a0720d36193eaa.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            58,
+            356,
+            167,
+            379
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            488,
+            390,
+            634,
+            421
+          ]
+        }
+      ],
+      "label_sha256": "feafeed6ddc0adfbffdc62c6869460505d8de716bb17f37a369334cf67c066f9",
+      "sha256": "b5254ccde6b590489578a51b2c5e8e2e744c167c9fd59f4058440fe86841b70d"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3802_JPG.rf.0aa5b930b581e2d8186b8c9436582026.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            119,
+            321,
+            191,
+            335
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            331,
+            346,
+            418,
+            364
+          ]
+        }
+      ],
+      "label_sha256": "3d6fb44d3a2065c75504078a18991445912e97bed04a23e653e09bdc72d5afab",
+      "sha256": "f15f814d6ac74803ff295bdebd3263460c093775afef59e9844dfbbadcf42b7e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3803_JPG.rf.480b72e9e9c48ffac9503dfe67ffd323.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            267,
+            286,
+            455,
+            342
+          ]
+        }
+      ],
+      "label_sha256": "848660ca4bf956b20d4158f8995e6856b347997d37696d56a4ae9fdcb3ed78e8",
+      "sha256": "f77eed9a502e9a8f0b60d2ac2f30cf9ecb8f632014da2b2d363115ada3c243f0"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3804_JPG.rf.06e41650838276ed9ef9aa194583e864.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            277,
+            288,
+            314,
+            298
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            432,
+            301,
+            483,
+            315
+          ]
+        }
+      ],
+      "label_sha256": "e2792717d7600793e29c2bfaf26f83b00d004fcef43dfa9231ac7d1f5c6ca138",
+      "sha256": "b9300d0a9ab20c386bbff68bd30a2079c8a6a7e0bbb02d6f32b890275749d4f8"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3805_JPG.rf.5a613111fd9c5aa46349a4f0c38821b8.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            146,
+            377,
+            216,
+            395
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            414,
+            392,
+            499,
+            411
+          ]
+        }
+      ],
+      "label_sha256": "0fedc3d754e5c571c65f3fd6c8a1bffad98bbd554b1b32e4d416048a16c62a6d",
+      "sha256": "a4609e9951e9beac6de29b8925ddfe2901f2ee60d4aed1827998292a6302adf7"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3806_JPG.rf.8daa5d338c770f32cffcee10b2ac8fad.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            175,
+            364,
+            207,
+            372
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            292,
+            378,
+            321,
+            388
+          ]
+        }
+      ],
+      "label_sha256": "1d41c9c177bd873edee31ece1d75a6ac8bf494f918b984c5b9ace8c841129f75",
+      "sha256": "41cdac5aa8418b51116291b7dd6952f8de2940fb83e6edb8c23b7103f7580b90"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3807_JPG.rf.36aaaf4ddb7042c1a71206c28fa80809.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            133,
+            393,
+            225,
+            421
+          ]
+        }
+      ],
+      "label_sha256": "a8959b3f2f82d916d27639a5b476342b0db3af3d77d082bd8ac6ed77e61d4ffb",
+      "sha256": "66dde2db9dbaaf19ff2167fa455a6031f1d00dbe5b5354082bdfc30b95badef7"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3808_JPG.rf.22122bac69f3214691f40fb5d1331c3b.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            236,
+            396,
+            275,
+            408
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            394,
+            400,
+            439,
+            415
+          ]
+        }
+      ],
+      "label_sha256": "2d4ff69342be1b70822335361edd6b9c5b85cd0c8448d88be14ad30109a9d315",
+      "sha256": "8c43bbb55bb63dd2f27b1627a2cfbe1c7863a45a5e545d0d0a67d6cc86c13d9b"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3816-1-_JPG.rf.a8e8782a224a86db42c1487fae02abad.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            300,
+            216,
+            345,
+            229
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            452,
+            244,
+            520,
+            260
+          ]
+        }
+      ],
+      "label_sha256": "e9fd2ca619dedddeed3bb0857049d2b0aaa1c70fdcb8d1635170cf7a39fe48e2",
+      "sha256": "c59cc9c096b1d16f1104f37a8bbde6e349658cad31752d334fdcb6263351de49"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3818-1-_JPG.rf.c214fedae56698197e7c9bde8c961086.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            185,
+            247,
+            238,
+            264
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            374,
+            271,
+            441,
+            290
+          ]
+        }
+      ],
+      "label_sha256": "4ec24e579979e252ab1a9734e63c18abd01f000adc897d784a1d08414ffe28b3",
+      "sha256": "29103f139151d8e0eebbe8f1e621502db0470c0dc4474817ab10438f3d6a4e2d"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3821-1-_JPG.rf.23e639806af8952efd699b6e5d16611c.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            297,
+            204,
+            341,
+            229
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            458,
+            281,
+            515,
+            303
+          ]
+        }
+      ],
+      "label_sha256": "34e2a862e3d7ebdbad2802e69cd2615c3d01b3fa108d6a0afb6f7c9111f291b7",
+      "sha256": "3bf26ac3a6429aaa15013cbfa213d946c1c8abfb018d9ce7f605f10653ca324e"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3822-1-_JPG.rf.65310824fee7a4f4c3e1c78cdd5526ac.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            299,
+            289,
+            325,
+            298
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            386,
+            291,
+            415,
+            302
+          ]
+        }
+      ],
+      "label_sha256": "9498b51760107a9f7853699ce2d87f53debc4eea232c93ac03663b25e87e4883",
+      "sha256": "66f74b8f917884bbcd4aebd33f7b695f9dbdfdf0e3a358ac79275ff247f16bf1"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3823-1-_JPG.rf.a9402669adcf7e624b04c0fbe8a1198d.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            234,
+            133,
+            291,
+            160
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            432,
+            216,
+            521,
+            256
+          ]
+        }
+      ],
+      "label_sha256": "090e8344b7b60eb524e43edf27a36ace61c681b6b12edaf91aca8b9318f86321",
+      "sha256": "7e6b5a052019d48ad5b7b21ae7f9d559c99a0c5af2e29cebd4c0f339d3727e81"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3829_JPG.rf.c0c6b4036674ad4acf010341eb43eabe.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            281,
+            171,
+            327,
+            193
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            450,
+            249,
+            536,
+            285
+          ]
+        }
+      ],
+      "label_sha256": "408961bdb31b3ee96652a11c608439a48d269464646d84ae9712672fc6e45b60",
+      "sha256": "55d154bbce1fbd6ccebd70c4d8717de1b4b16feafc859b5eba72b1c3ac45971c"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3831-1-_JPG.rf.0d301da781707dae86b54bbe57c71b91.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            288,
+            182,
+            336,
+            204
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            448,
+            262,
+            524,
+            293
+          ]
+        }
+      ],
+      "label_sha256": "1718de2dfa340b6ac72461362deded5dc9741c1d1a055058da6d2572d74f2b7e",
+      "sha256": "e48665538259a4fb1be7f5bd355c8295741dcce68b47e54a6865b1414c7fdeab"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3835-1-_JPG.rf.647803d61560550af08b6f8912eedfdf.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            184,
+            155,
+            263,
+            187
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            465,
+            239,
+            581,
+            280
+          ]
+        }
+      ],
+      "label_sha256": "214c59fa42d70f8b11e46b855cd51b5ea64e43b5648c2e9a23f1bf55c256ac3c",
+      "sha256": "52a5b02edb5ab2b6877698e6596997116387a9e5012a0d5d520f2f28353d45f7"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3842-1-_JPG.rf.b85004090263e8a8dd571acfcb0f0ccc.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            320,
+            223,
+            369,
+            234
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            497,
+            222,
+            542,
+            234
+          ]
+        }
+      ],
+      "label_sha256": "7dbc39de32889e1f4b6a602cd8fb27aa0b6d6afe75d54a3f56ea70e95c3eb82f",
+      "sha256": "f34a345f7eca5b1d9e01b842e1e7996d00b2d609d5a57bdbf3385ea361d0fe17"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3843-1-_JPG.rf.53de451e3a6262104e21ea2a16ab92f7.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            224,
+            180,
+            336,
+            213
+          ]
+        }
+      ],
+      "label_sha256": "2efe50a51a5f11e070c4caba215099ca2cf4f79ebb13af9cbf6ae206c9f036e8",
+      "sha256": "0b3885eb6733a332fe1eb169092b410730fca45f551da5f0c5b78298a07a2ef5"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3845-1-_JPG.rf.357a925bef927449babf9bcbdc4d2289.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            205,
+            194,
+            270,
+            219
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            384,
+            290,
+            461,
+            323
+          ]
+        }
+      ],
+      "label_sha256": "b98ad97d7a19ea0ea4dc120d69c0557a5da0c3786aaf1fcfde57a2430d085d86",
+      "sha256": "d7ee6efe60b8e39ddd8850e0bd43eb8532c12048dd727352dbc006fc93c4dcfc"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3850-1-_JPG.rf.324197d90bb23fc75cce037501938ac6.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            243,
+            129,
+            322,
+            145
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            389,
+            180,
+            512,
+            216
+          ]
+        }
+      ],
+      "label_sha256": "8f0416b39c7582a0da046a963c165a7d0e6b784c4137def53a4942dd310acdaf",
+      "sha256": "3a8d3e78aa8020ea5e734873a48da0a9ad1482efd26659544a733826fc09f8b3"
+    },
+    "r20__u2__ex_stove_with_fire_IMG_3863-1-_JPG.rf.01310fbb84ea83e03bc92fcf9bb660bf.jpg": {
+      "edits": [
+        {
+          "index": 0,
+          "xyxy": [
+            254,
+            383,
+            296,
+            403
+          ]
+        },
+        {
+          "index": 1,
+          "xyxy": [
+            420,
+            426,
+            462,
+            439
+          ]
+        }
+      ],
+      "label_sha256": "5f4c306aa28ffc1ff14f3be910a0d57c012747fe918d0ffe31402bb635765a42",
+      "sha256": "6a03ec106c745beccf5c77f17abd3ead8b20813ff4cce63d325b3f1f29a38d8c"
+    }
+  },
+  "grid": 640,
+  "scope": "Experimental training edits only. Visually estimated on rescaled images. No development labels.",
+  "source": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ]
+}
