@@ -1,0 +1,18 @@
+{
+  "source": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "grid": 640,
+  "arm": "spurious",
+  "files": {
+    "r20__u2__ex_kitchen_safety_20240902_212411_jpg.rf.1bfe845fbba36ef6fbbb032a2131a604.jpg": {
+      "sha256": "6043fc9bd4a49883e7c7821f06c345f76ab187b9ad35cdb8143812bd9ddef0aa",
+      "label_sha256": "35054f92d40bf1fe9edb9229aad04c390f711f4042228da3cf8784ff55dbb298",
+      "index": 0,
+      "xyxy": []
+    }
+  }
+}

@@ -32,17 +32,21 @@ def describe(stats, ids):
 
 
 def run():
+    trial.check("revised")
+    compare_sources(trial.audit.WORK/"sources", trial.DATA,
+                    {"overlap": trial.p.RUN, **{k: trial.RUN/k for k in trial.ARMS}})
+
+
+def compare_sources(out, data, models, *, capture=None):
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false")
     import torch
     from ultralytics import YOLO
     from ultralytics.models.yolo.detect.val import DetectionValidator
 
     torch.set_num_threads(2)
-    trial.check("revised")
-    out = trial.audit.WORK/"sources"
     ring = rings.prepare(out/"ring")
     names = [r["sha256"] for r in json.loads(rings.MANIFEST.read_bytes())]
-    if set(names) & {ab.sha(p) for p in ab.images(trial.DATA/"images")}:
+    if set(names) & {ab.sha(p) for p in ab.images(data/"images")}:
         raise ValueError("Ring collision")
     report = dict(dev=ab.SPLITS["dev"], val=ab.VAL, ring_sha256=ab.sha(rings.MANIFEST), models={})
 
@@ -50,12 +54,14 @@ def run():
         def init_metrics(self, model):
             super().init_metrics(model)
             self.ids = defaultdict(list)
+            self.filenames = []
 
         def update_metrics(self, preds, batch):
             begin = self.seen
             super().update_metrics(preds, batch)
             for i, path in enumerate(batch["im_file"], begin):
                 self.ids[source(path)].append(i)
+                self.filenames.append(Path(path).name)
 
         def get_stats(self):
             if {k: len(v) for k,v in self.ids.items()} != {k: n for k,(n,_) in SOURCES.items()}:
@@ -63,10 +69,11 @@ def run():
             grouped.update({k: describe(self.metrics.stats, v) for k, v in self.ids.items()})
             if any(grouped[k]["targets"] != n for k,(_,n) in SOURCES.items()):
                 raise ValueError("Unexpected source counts")
+            if capture is not None:
+                capture(name, self.filenames, self.metrics.stats)
             return super().get_stats()
 
-    for name in ("overlap", *trial.ARMS):
-        dest = trial.p.RUN if name == "overlap" else trial.RUN/name
+    for name, dest in models.items():
         weight = dest/name/"weights/best.pt"
         ref = json.loads((dest/f"{name}_dev.json").read_bytes())
         if ab.sha(weight) != ref["sha256"] or ref["split_sha256"] != ab.SPLITS["dev"][3]:

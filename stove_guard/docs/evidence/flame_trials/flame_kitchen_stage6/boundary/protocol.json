@@ -1,0 +1,61 @@
+{
+  "train": {
+    "imgsz": 640,
+    "epochs": 3,
+    "patience": 3,
+    "batch": 12,
+    "workers": 2,
+    "device": 0,
+    "amp": true,
+    "cache": false,
+    "seed": 42,
+    "deterministic": true,
+    "optimizer": "AdamW",
+    "lr0": 4e-05,
+    "warmup_epochs": 0.5,
+    "warmup_bias_lr": 4e-05,
+    "cos_lr": true,
+    "mosaic": 0.0,
+    "close_mosaic": 0,
+    "degrees": 0.0,
+    "scale": 0.12,
+    "translate": 0.04,
+    "hsv_h": 0.0,
+    "hsv_s": 0.1,
+    "hsv_v": 0.1,
+    "plots": false,
+    "verbose": false,
+    "freeze": 23
+  },
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "start_sha256": "dc193701a9c3773cb36aaf8b0cfcbf2d33f8e0f37356d2d6af7249d8de171e48",
+  "splits": {
+    "boundary": [
+      1722,
+      1112,
+      1598,
+      "23c6cf21567b242b8f4ecda248fa6940ceb950b220b33dcb8a312a752acbf642"
+    ],
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ]
+  },
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.262",
+  "review_sha256": "9e8cc3ad3eda8e85eb2b8ed82b5af460d3a90aca9839da9f7179ee2520151315"
+}

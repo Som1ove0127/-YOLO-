@@ -62,6 +62,12 @@ def payload():
                  "revised/protocol.json", "revised/revised_dev.json"):
         if (edges / name).is_file():
             copy(edges / name, evidence / "flame_trials" / edges.name / name)
+    kitchen = trials / "flame_kitchen_stage6"
+    for name in ("paired.json", "missing/protocol.json", "missing/missing_dev.json",
+                 "boundary/protocol.json", "boundary/boundary_dev.json", "spurious/protocol.json",
+                 "spurious/spurious_dev.json"):
+        if (kitchen / name).is_file():
+            copy(kitchen / name, evidence / "flame_trials" / kitchen.name / name)
     pair = trials / "flame_blue_pair_stage4"
     for name in ("plan.json", "focus.json", "muted/protocol.json", "muted/muted_dev.json",
                  "unchanged/protocol.json", "unchanged/unchanged_dev.json"):

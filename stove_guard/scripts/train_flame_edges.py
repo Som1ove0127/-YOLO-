@@ -106,24 +106,27 @@ def check(name):
 
 
 def run(name):
+    data = s.OUT if name == "original" else DATA
+    continue_p(name, RUN/name, data, check, review_hash() if name=="revised" else None)
+
+
+def continue_p(name, dest, data, verify, digest):
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
     import torch
     import ultralytics
 
-    train = check(name)
-    dest = RUN/name
+    train = verify(name)
     dest.mkdir(parents=True, exist_ok=False)
-    data = s.OUT if name == "original" else DATA
     ab.save(dest/"protocol.json", dict(train=PARAMS, val=ab.VAL, start_sha256=audit.P_HASH,
             splits={name: train, "dev": ab.SPLITS["dev"]}, torch=torch.__version__,
-            ultralytics=ultralytics.__version__, review_sha256=review_hash() if name=="revised" else None))
+            ultralytics=ultralytics.__version__, review_sha256=digest))
     model = ultralytics.YOLO(str(audit.START))
     if len(model.model.model) != 24:
         raise ValueError("Expected detection head at layer 23")
     model.add_callback("on_train_start", partial(ab.verify_training_inputs, train_split=tuple(train)))
     model.train(data=str(data/"train.yaml"), project=str(dest), name=name, **PARAMS)
     best = dest/name/"weights/best.pt"
-    if model.trainer.best.resolve() != best or check(name) != train or model.trainer.epoch+1 != PARAMS["epochs"]:
+    if model.trainer.best.resolve() != best or verify(name) != train or model.trainer.epoch+1 != PARAMS["epochs"]:
         raise ValueError("Incomplete or changed trial")
     del model
     gc.collect()
@@ -132,15 +135,17 @@ def run(name):
 
 
 def compare():
+    compare_models(audit.WORK/"focus", {"overlap": p.RUN, **{k: RUN/k for k in ARMS}})
+
+
+def compare_models(out, models):
     from ultralytics import YOLO
 
-    out = audit.WORK/"focus"
     out.mkdir(exist_ok=False)
     val = dict(ab.VAL, conf=.45)
     report = dict(val=val, group_sha256=ab.sha(groups.GROUPS), split_sha256=ab.SPLITS["dev"][3], models={})
     items = json.loads(groups.GROUPS.read_bytes())
-    for name in ("overlap", *ARMS):
-        dest = p.RUN if name == "overlap" else RUN/name
+    for name, dest in models.items():
         checkpoint = dest/name/"weights/best.pt"
         ref = json.loads((dest/f"{name}_dev.json").read_bytes())
         if ref["sha256"] != ab.sha(checkpoint) or ref["split_sha256"] != report["split_sha256"]:

@@ -365,6 +365,53 @@ def _edge_review(root: Path, accepted: dict) -> str:
         + '<p>开发集保持原标注，部分来源将锅和灶具一起框入。修订组的误检减少，漏检增加。以上实验未改变实时监测配置。</p></details>')
 
 
+def _kitchen_review(root, accepted):
+    if "overlap" not in accepted:
+        return ""
+    folder = root / "docs/evidence/flame_trials/flame_kitchen_stage6"
+    arms = {
+        "original": ("原标注", FAMILY_SPLIT),
+        "missing": ("补标 4 框", [1722, 1112, 1602, "aa4b4f84ac2fc3088ef6d1c50499498473a5023b69ea358c7e4267127472cc4b"]),
+        "boundary": ("调整 13 框", [1722, 1112, 1598, "23c6cf21567b242b8f4ecda248fa6940ceb950b220b33dcb8a312a752acbf642"]),
+        "spurious": ("去除 1 个误标", [1722, 1112, 1597, "d2cd199ab072d126622603e2e924347f8b9a18d91920628d9b08b1176de6a955"]),
+    }
+    rows = []
+    try:
+        paired = json.loads((folder/"paired.json").read_bytes())
+        if (paired["dev"] != DEV or paired["unit"] != "image" or paired["draws"] != 1000
+                or paired["metric"] != "map50_95" or paired["percentiles"] != [2.5, 50, 97.5]
+                or paired["models"]["overlap"]["sha256"] != accepted["overlap"][1]):
+            return ""
+        control = json.loads((folder.parent/"flame_edges_stage5/original/protocol.json").read_bytes())
+        if (control["start_sha256"] != accepted["overlap"][1] or control["train"]["epochs"] != 3
+                or any(control["val"][k] != v for k, v in VAL.items())):
+            return ""
+        for key, (title, expected) in arms.items():
+            path = (folder.parent/"flame_edges_stage5" if key == "original" else folder)/key
+            spec = json.loads((path/"protocol.json").read_bytes())
+            data = json.loads((path/f"{key}_dev.json").read_bytes())
+            pair = paired["models"][key]
+            lo, mid, hi = pair["delta_vs_original"]
+            if (spec != dict(control, splits={"dev": DEV, key: expected}, review_sha256=spec["review_sha256"])
+                    or data["split_sha256"] != DEV[3] or data["counts"] != DEV[:3]
+                    or data["model"] != key or data["split"] != "dev" or pair["sha256"] != data["sha256"]
+                    or not -1 <= lo <= mid <= hi <= 1 or (key == "original" and (lo or hi))):
+                return ""
+            _validate_scores(data, .45)
+            op = data["operating_point"]
+            interval = "参照" if key == "original" else f"{lo*100:+.2f} 至 {hi*100:+.2f}"
+            rows.append([title, f'{data["map50"]:.2%}', f'{data["map75"]:.2%}', f'{data["map50_95"]:.2%}',
+                         interval, f'{op["fp"]} / {op["fn"]}'])
+    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return ""
+    return (
+        '<details class="model-notes" data-flame-kitchen><summary>训练标注复核 · 补标、修框与去除误标</summary>'
+        '<p>各组从 P 续训 3 轮，使用同一批 1722 张图，每次只改一类标注。均在原有 754 张开发图上复测。</p>'
+        + H.table(["训练标签", "mAP50", "AP75", "mAP50–95", "差值区间（百分点）", "误检 / 漏检"], rows)
+        + '<p>差值为各组 mAP50–95 减去原标注续训结果。按图片配对重采样 1000 次，取中间 95% 的范围。'
+          '区间包含 0 时，尚不能确认改动有稳定收益。同一厨房的画面可能相关。</p></details>')
+
+
 def _blue_pair(root, accepted):
     if "family" not in accepted:
         return ""
@@ -452,7 +499,7 @@ def render(root: Path) -> str:
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
         + table + note + _views(root, accepted) + _focus(root, accepted) + _blue_pair(root, accepted)
-        + _edge_review(root, accepted)
+        + _edge_review(root, accepted) + _kitchen_review(root, accepted)
         + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'

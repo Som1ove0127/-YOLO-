@@ -1,0 +1,164 @@
+{
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.45,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "group_sha256": "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33",
+  "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+  "models": {
+    "overlap": {
+      "sha256": "dc193701a9c3773cb36aaf8b0cfcbf2d33f8e0f37356d2d6af7249d8de171e48",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 272,
+        "fp": 65,
+        "fn": 102,
+        "negative_images": 481,
+        "false_positive_images": 15
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 95,
+          "fp": 27
+        },
+        "weak": {
+          "images": 54,
+          "hits": 30,
+          "fp": 14
+        },
+        "small": {
+          "images": 33,
+          "hits": 18,
+          "fp": 11
+        }
+      }
+    },
+    "original": {
+      "sha256": "b659e80212a9c8b29638a6adc5e960cddc2e52a832b7f8944c0f2877e9e30569",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 271,
+        "fp": 69,
+        "fn": 103,
+        "negative_images": 481,
+        "false_positive_images": 15
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 94,
+          "fp": 29
+        },
+        "weak": {
+          "images": 54,
+          "hits": 29,
+          "fp": 15
+        },
+        "small": {
+          "images": 33,
+          "hits": 17,
+          "fp": 11
+        }
+      }
+    },
+    "missing": {
+      "sha256": "7cd9202035f4bb254a143de80aecbe09ac568c2972ab0aa198ec0f94ef09990f",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 271,
+        "fp": 69,
+        "fn": 103,
+        "negative_images": 481,
+        "false_positive_images": 15
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 94,
+          "fp": 29
+        },
+        "weak": {
+          "images": 54,
+          "hits": 29,
+          "fp": 15
+        },
+        "small": {
+          "images": 33,
+          "hits": 17,
+          "fp": 11
+        }
+      }
+    },
+    "boundary": {
+      "sha256": "e1a49f7381fd2578a6fc2d82bfcfae0fa7f22666f84d936128fdb3aae1ea9304",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 271,
+        "fp": 70,
+        "fn": 103,
+        "negative_images": 481,
+        "false_positive_images": 16
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 94,
+          "fp": 29
+        },
+        "weak": {
+          "images": 54,
+          "hits": 29,
+          "fp": 15
+        },
+        "small": {
+          "images": 33,
+          "hits": 17,
+          "fp": 11
+        }
+      }
+    },
+    "spurious": {
+      "sha256": "bba7c5e09f16429e4b9c6bef2e1ea7720e7c0b468cdc6beaa5b264efa1bb3562",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 271,
+        "fp": 69,
+        "fn": 103,
+        "negative_images": 481,
+        "false_positive_images": 15
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 94,
+          "fp": 29
+        },
+        "weak": {
+          "images": 54,
+          "hits": 29,
+          "fp": 15
+        },
+        "small": {
+          "images": 33,
+          "hits": 17,
+          "fp": 11
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,155 @@
+{
+  "source": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "grid": 640,
+  "arm": "boundary",
+  "files": {
+    "r20__u2__ex_kitchen_detection_image_64_jpg.rf.2418586a42e0c795f4a25ecbf926dbdc.jpg": {
+      "sha256": "daf2831d6b131d5f7caea9dd4df7fd720c1a7432a3c03429d2d85a551c544dbb",
+      "label_sha256": "ec5ee51ee8ef663a718271028440e18a3279f8c06e99c6168c3ed79b17ac5ec7",
+      "index": 0,
+      "xyxy": [
+        78,
+        263,
+        254,
+        365
+      ]
+    },
+    "r20__u2__ex_kitchen_safety_20240902_212441_jpg.rf.99450f6614639943af734e082abd5faf.jpg": {
+      "sha256": "4005d867cec716796e6e439d5d4a90149ebcb8fdce8395dcbf52392578fe81b9",
+      "label_sha256": "5cdf7dc87da3ff1662452b81cb4470956cc6765e03e4f28a1585b1b06d80ca2f",
+      "index": 0,
+      "xyxy": [
+        381,
+        354,
+        517,
+        433
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_image_52_jpg.rf.7141f448157bbacac2f96f8db3a75bc8.jpg": {
+      "sha256": "bcab807cf97f042591fd039a3e1ce987ca14ea87e7fcc22851ff2981ad3e097f",
+      "label_sha256": "066a33a2581a8cf1d7812c7faee8aff7948653cb23b66605cd6e401e0342c9be",
+      "index": 0,
+      "xyxy": [
+        99,
+        169,
+        499,
+        387
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_image_44_jpg.rf.446f9e3560c8de5817e5c3f572041cb3.jpg": {
+      "sha256": "509d435b67d1f44d83601249935f9328004ca8b76684b43be7f53b1d621d19c0",
+      "label_sha256": "9007a3b95bcbf152bcfb6af3f6f8171a7166b8989820d6d5c52b84f3eec7f60d",
+      "index": 0,
+      "xyxy": [
+        177,
+        0,
+        549,
+        558
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01483_png_jpg.rf.30d31083185a803ae4d2038760ba4b83.jpg": {
+      "sha256": "ff79eb3a87a5542b36e71979b877b7132d976bde26967d5d1ffdcca8e31b173f",
+      "label_sha256": "f063c3f77a21516827628e2d760ddd43be59c9fdfdd73e4c705355327bfca306",
+      "index": 0,
+      "xyxy": [
+        76,
+        84,
+        552,
+        640
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_image_22_jpg.rf.3df79cbba5e958139c003242420d61f7.jpg": {
+      "sha256": "7a7580dbaef15e3e2dbf586b028342fe35da4247217443dc43d6bab93816a5ad",
+      "label_sha256": "811459636f229ba4322f3f845851943f2f9e1796814633279de9d9b6e91ff66c",
+      "index": 0,
+      "xyxy": [
+        0,
+        0,
+        640,
+        571
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_image_57_jpg.rf.272829bba6dbfbc2173be759af0ae14d.jpg": {
+      "sha256": "d6c875ea31aecaef1db8d611baef346fdc7c9244f3e32519c9a152b20a6cce1c",
+      "label_sha256": "6c37923f583e71c24cc474e404776c7c00aca0f7c2f60cb9ccb66c1436658a1e",
+      "index": 0,
+      "xyxy": [
+        0,
+        0,
+        640,
+        618
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01597_png_jpg.rf.1f475c40785b50aae98f1eac6f7f2b0c.jpg": {
+      "sha256": "99442f80db93407c43b9a8d86139b097a5fba18c30710501c1d60c96f67259df",
+      "label_sha256": "3e5c31bc9bd694b9182ec98b87f2d2b4adad02748c8a3234d44e8ced68834b8e",
+      "index": 0,
+      "xyxy": [
+        88,
+        106,
+        640,
+        543
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01635_png_jpg.rf.7aed102b061095bba4979b7c16b36387.jpg": {
+      "sha256": "4d4bdc5dc20ab438294c0717ce9b6b84f6db2ffe619b79bfe9f47bf327fa266d",
+      "label_sha256": "4cbdf885e2e3f9da9886735a19ca9d86e41f6adee661a7abce9dc3050f0db87a",
+      "index": 0,
+      "xyxy": [
+        98,
+        90,
+        551,
+        640
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01331_png_jpg.rf.4dfbb744f87eba5e7cbc0dabfb1070ee.jpg": {
+      "sha256": "8f44b4d27ac9e3eff3d8014dc09270a27bede14e392ded90c940d120a8868803",
+      "label_sha256": "3bf5e979c53a713c3e697a4be771cae536d8acfb80ace4a0bfcdf7a19e2258ca",
+      "index": 0,
+      "xyxy": [
+        0,
+        84,
+        554,
+        570
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01445_png_jpg.rf.7616e37335859e7a47fff5d959bccb5f.jpg": {
+      "sha256": "bc81df93ba09d1fe1f1dd66fc7cbbc8fcd0c3eeb1adf110838fe196eb9e1e991",
+      "label_sha256": "d20a104b209cf7b92ab7f8b32e28de66f599639b33f1c92a07c3ccf563017ecb",
+      "index": 0,
+      "xyxy": [
+        0,
+        85,
+        550,
+        550
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01369_png_jpg.rf.5563f2f7b20decf51274faf30107c6ab.jpg": {
+      "sha256": "058e51d0f93dbee0c2750fd71d9fd518c01a29ea4354beaa9917c14e5360e04f",
+      "label_sha256": "a623e5811b294f59b2f2feb4555024fba6276133ae7b2569b15aa52ebef8d63b",
+      "index": 0,
+      "xyxy": [
+        96,
+        90,
+        546,
+        640
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_scene01521_png_jpg.rf.14eb7e77b1040b06818c92f90dfd56a8.jpg": {
+      "sha256": "2b65449473959ddaa4ec84de1968f38d7595b1d1d5a357beeb4d10ac014c21c5",
+      "label_sha256": "a8d763fa723efcc52afb9f4fe45b7a92324406677aac6aad46366e65f7b567ba",
+      "index": 0,
+      "xyxy": [
+        91,
+        94,
+        640,
+        550
+      ]
+    }
+  }
+}

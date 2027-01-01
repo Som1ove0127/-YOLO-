@@ -1,0 +1,56 @@
+{
+  "source": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "grid": 640,
+  "arm": "missing",
+  "files": {
+    "r20__u2__ex_kitchen_detection_burning-house_jpg.rf.79c8b34320a13b0ed8b234c76ea90655.jpg": {
+      "sha256": "4b80158bf8445604db4e100feb96c13f97b8231da7c69b24f761deaa8740b0c3",
+      "label_sha256": "c617e710c6e70c6eeebfbf7b2893f359ac4c31ad743d99008dc12de5606244bc",
+      "index": null,
+      "xyxy": [
+        365,
+        229,
+        446,
+        414
+      ]
+    },
+    "r20__u2__ex_kitchen_safety_20240902_211658_jpg.rf.a96429ea26d64832a88b49044a283320.jpg": {
+      "sha256": "0ae432f1cd905334ac9ab6ab8347e45b9c4ca9887dc078ced7553b3f2cd3fef3",
+      "label_sha256": "dcedb0e215331a548b7e9aca5e136744515f5918e0b7c2e73dcca367450c3c52",
+      "index": null,
+      "xyxy": [
+        335,
+        455,
+        453,
+        558
+      ]
+    },
+    "r20__u2__ex_kitchen_detection_ebc22de83a24c73fe9a363709c702e41_jpg.rf._75838ada.jpg": {
+      "sha256": "e6a863219640d485fd7580cd5fe81d5830aa1e680c035edbcb01b77c1af87b53",
+      "label_sha256": "43d020bae0975d3e63b564d457c3edce63348c71702f80533ca075384de7fc58",
+      "index": null,
+      "xyxy": [
+        187,
+        70,
+        408,
+        204
+      ]
+    },
+    "r20__u2__ex_kitchen_safety_20240902_211757_jpg.rf.618e3846ec64fe5d47046cb69bec49a0.jpg": {
+      "sha256": "00d51dadcdd9352e17d56c150018803ef8c757e8bfb818797fc8a1d706e2cdc6",
+      "label_sha256": "86fdea5b726d7ff73dd499da711b55aca1a96fccd35ca20b9fbc8e52d6d00a03",
+      "index": null,
+      "xyxy": [
+        249,
+        342,
+        317,
+        375
+      ]
+    }
+  }
+}
