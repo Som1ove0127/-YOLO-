@@ -110,7 +110,7 @@ def run(name):
     continue_p(name, RUN/name, data, check, review_hash() if name=="revised" else None)
 
 
-def continue_p(name, dest, data, verify, digest):
+def continue_p(name, dest, data, verify, digest, *, hooks=None, loss=None):
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
     import torch
     import ultralytics
@@ -119,11 +119,13 @@ def continue_p(name, dest, data, verify, digest):
     dest.mkdir(parents=True, exist_ok=False)
     ab.save(dest/"protocol.json", dict(train=PARAMS, val=ab.VAL, start_sha256=audit.P_HASH,
             splits={name: train, "dev": ab.SPLITS["dev"]}, torch=torch.__version__,
-            ultralytics=ultralytics.__version__, review_sha256=digest))
+            ultralytics=ultralytics.__version__, review_sha256=digest, **({"loss": loss} if loss else {})))
     model = ultralytics.YOLO(str(audit.START))
     if len(model.model.model) != 24:
         raise ValueError("Expected detection head at layer 23")
     model.add_callback("on_train_start", partial(ab.verify_training_inputs, train_split=tuple(train)))
+    for event, callback in (hooks or {}).items():
+        model.add_callback(event, callback)
     model.train(data=str(data/"train.yaml"), project=str(dest), name=name, **PARAMS)
     best = dest/name/"weights/best.pt"
     if model.trainer.best.resolve() != best or verify(name) != train or model.trainer.epoch+1 != PARAMS["epochs"]:

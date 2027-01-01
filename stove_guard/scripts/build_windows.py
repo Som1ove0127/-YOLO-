@@ -62,6 +62,10 @@ def payload():
                  "revised/protocol.json", "revised/revised_dev.json"):
         if (edges / name).is_file():
             copy(edges / name, evidence / "flame_trials" / edges.name / name)
+    narrow = trials / "flame_short_side_stage6"
+    for name in ("protocol.json", "focus.json", "narrow_dev.json"):
+        if (narrow / name).is_file():
+            copy(narrow / name, evidence / "flame_trials" / narrow.name / name)
     kitchen = trials / "flame_kitchen_stage6"
     for name in ("paired.json", "missing/protocol.json", "missing/missing_dev.json",
                  "boundary/protocol.json", "boundary/boundary_dev.json", "spurious/protocol.json",

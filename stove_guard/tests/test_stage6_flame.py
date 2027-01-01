@@ -99,3 +99,33 @@ def test_kitchen_panel_requires_matched_evidence(tmp_path):
     boot["models"]["missing"]["sha256"] = "0"*64
     path.write_text(json.dumps(boot), encoding="utf8")
     assert "data-flame-kitchen" not in panel.render(tmp_path)
+
+
+def test_short_side_loss_normalizes_positive_weights():
+    import torch
+    from scripts.train_flame_short_side import regression_weights
+    target = torch.tensor([[[0., 0., 4., 6.], [0., 0., 4., 6.], [0., 0., 1., 1.]]])
+    stride = torch.tensor([[8.], [16.], [8.]])
+    scores = torch.tensor([[[1.], [1.], [0.]]])
+    weighted, side = regression_weights(target, stride, scores)
+    assert side.flatten().tolist() == [32, 64, 8]
+    assert weighted.flatten().tolist() == pytest.approx([1.2, .8, 0])
+    assert scores.flatten().tolist() == [1., 1., 0.]
+    assert not regression_weights(target, stride, scores*0)[0].any()
+
+
+def test_short_side_trial_matches_control_and_has_active_loss():
+    from scripts import train_flame_short_side as narrow
+    path = trial.EVIDENCE.parent/narrow.RUN.name
+    spec = load(path/"protocol.json")
+    control = load(trial.base.REVIEW.parent/"original/protocol.json")
+    assert spec == dict(control, loss=narrow.LOSS, splits={"narrow": trial.s.SPLIT, "dev": panel.DEV})
+    with (path/"calls.csv").open(encoding="utf-8-sig") as f:
+        calls = list(csv.DictReader(f))
+    assert [int(row["epoch"]) for row in calls] == [1, 2, 3]
+    for row in calls:
+        assert int(row["batches"]) == 144
+        assert 0 < int(row["short_anchors"]) < int(row["positive_anchors"])
+    row = load(path/"narrow_dev.json")
+    assert row["sha256"] == load(path/"sources.json")["models"]["narrow"]["sha256"]
+    assert "data-flame-narrow" in panel.render(trial.ab.ROOT)

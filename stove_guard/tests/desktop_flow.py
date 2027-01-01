@@ -125,7 +125,7 @@ def run():
         capture("flame-edges")
         js("edges.open=false")
         js("var labels=document.querySelector('[data-flame-kitchen]');labels.open=true;labels.scrollIntoView()")
-        assert js("labels.querySelectorAll('tbody tr').length === 4 && labels.innerText.includes('43.29%')")
+        assert js("labels.querySelectorAll('tbody tr').length === 6 && labels.innerText.includes('短边加权')")
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-kitchen")
         js("labels.open=false")

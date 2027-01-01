@@ -365,6 +365,38 @@ def _edge_review(root: Path, accepted: dict) -> str:
         + '<p>开发集保持原标注，部分来源将锅和灶具一起框入。修订组的误检减少，漏检增加。以上实验未改变实时监测配置。</p></details>')
 
 
+def _short_side(folder, control, original):
+    path = folder.parent/"flame_short_side_stage6"
+    try:
+        report = json.loads((path/"focus.json").read_bytes())
+        protocol = json.loads((path/"protocol.json").read_bytes())
+        row = json.loads((path/"narrow_dev.json").read_bytes())
+        loss = "CIoU and DFL weights *= 1+clip(1-short_side_px/64,0,1), normalized per batch"
+        if (protocol != dict(control, loss=loss, splits={"narrow": FAMILY_SPLIT, "dev": DEV})
+                or row["model"] != "narrow" or row["split"] != "dev" or row["counts"] != DEV[:3]
+                or row["split_sha256"] != DEV[3] or report["split_sha256"] != DEV[3]
+                or report["group_sha256"] != GROUP_SHA or report["val"] != dict(control["val"], conf=.45)):
+            return ""
+        _validate_scores(row, .45)
+        results = []
+        for label, item in (("标准损失", original), ("短边加权", row)):
+            data = report["models"][item["model"]]
+            if data["sha256"] != item["sha256"] or data["counts"] != item["operating_point"]:
+                return ""
+            scores = []
+            for group, n in (("small", 33), ("weak", 54), ("pot", 127)):
+                g = data["groups"][group]
+                if g["images"] != n or type(g["hits"]) is not int or not 0 <= g["hits"] <= n:
+                    return ""
+                scores.append(f'{g["hits"]} / {n}')
+            results.append([label, f'{item["map50"]:.2%}', f'{item["map50_95"]:.2%}', *scores])
+    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return ""
+    return ('<p data-flame-narrow>另用原标注对照，仅提高短边不足 64 像素的框在定位损失中的相对权重。'
+            '后三列是置信度 0.45 时的命中图数，各组可重叠。</p>'
+            + H.table(["定位训练", "mAP50", "mAP50–95", "小目标", "弱蓝火", "锅底遮挡"], results))
+
+
 def _kitchen_review(root, accepted):
     if "overlap" not in accepted:
         return ""
@@ -390,6 +422,8 @@ def _kitchen_review(root, accepted):
             path = (folder.parent/"flame_edges_stage5" if key == "original" else folder)/key
             spec = json.loads((path/"protocol.json").read_bytes())
             data = json.loads((path/f"{key}_dev.json").read_bytes())
+            if key == "original":
+                original = data
             pair = paired["models"][key]
             lo, mid, hi = pair["delta_vs_original"]
             if (spec != dict(control, splits={"dev": DEV, key: expected}, review_sha256=spec["review_sha256"])
@@ -409,7 +443,8 @@ def _kitchen_review(root, accepted):
         '<p>各组从 P 续训 3 轮，使用同一批 1722 张图，每次只改一类标注。均在原有 754 张开发图上复测。</p>'
         + H.table(["训练标签", "mAP50", "AP75", "mAP50–95", "差值区间（百分点）", "误检 / 漏检"], rows)
         + '<p>差值为各组 mAP50–95 减去原标注续训结果。按图片配对重采样 1000 次，取中间 95% 的范围。'
-          '区间包含 0 时，尚不能确认改动有稳定收益。同一厨房的画面可能相关。</p></details>')
+          '区间包含 0 时，尚不能确认改动有稳定收益。同一厨房的画面可能相关。</p>'
+        + _short_side(folder, control, original) + '</details>')
 
 
 def _blue_pair(root, accepted):
