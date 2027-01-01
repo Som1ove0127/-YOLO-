@@ -1,0 +1,17 @@
+{
+  "type": "low_light",
+  "samples": 30,
+  "channel_order_rb_sign_flips": 0,
+  "brightness_src": 0.34,
+  "brightness_gen": 0.149,
+  "brightness_ratio_p50": 0.46,
+  "blue_retained_in_boxes_p10": 0.347,
+  "blue_retained_in_boxes_p50": 0.897,
+  "boxes_with_zero_blue": 0,
+  "boxes_measured": 21,
+  "fake_blue_outside_boxes_max_px": 3530,
+  "fake_blue_outside_boxes_max_frac": 0.251,
+  "fake_blue_guard_limit_frac": 0.4,
+  "image_area_p50": 409600,
+  "verdict": "pass"
+}

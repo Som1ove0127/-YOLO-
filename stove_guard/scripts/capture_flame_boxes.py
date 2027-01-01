@@ -11,7 +11,7 @@ else:
     import flame_focus as focus
 
 
-def collect(out, multi, extended=False, medium=False, train=False, warm=False, burner=False, oriented=False, overlap=False):
+def collect(out, multi, extended=False, medium=False, train=False, warm=False, burner=False, oriented=False, overlap=False, independent=False):
     from stove_guard.flame_views import augmented_outputs
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false")
     from ultralytics import YOLO
@@ -42,6 +42,8 @@ def collect(out, multi, extended=False, medium=False, train=False, warm=False, b
     out.mkdir(exist_ok=False, parents=True)
     jobs = [("dim", 640), ("recover", 640), ("stove", 640), ("recover", 960)]
     selected = [("medium", 640)] if medium else jobs[1:2] if extended else jobs[:2] if multi else jobs
+    if independent:
+        selected = [("independent", 640)]
     if overlap:
         selected = [("overlap", 640)]
     if oriented:
@@ -54,6 +56,8 @@ def collect(out, multi, extended=False, medium=False, train=False, warm=False, b
         selected = [("recover", 640), ("medium", 640)]
     for key, size in selected:
         base = ab.ROOT / "models/runs/flame_ab_0101" if key == "stove" else focus.RUN
+        if key == "independent":
+            base = ab.ROOT / "models/runs/flame_independent_stage3"
         if key == "overlap":
             base = ab.ROOT / "models/runs/flame_overlap_stage2"
         if key == "oriented":
@@ -66,7 +70,7 @@ def collect(out, multi, extended=False, medium=False, train=False, warm=False, b
             base = ab.ROOT / "models/runs/flame_warm_0101"
         ckpt = base / key / "weights/best.pt"
         records = ab.ROOT / "docs/evidence/flame_trials" / base.name
-        if key in ("warm", "burner", "oriented", "overlap"):
+        if key in ("warm", "burner", "oriented", "overlap", "independent"):
             records = base
         if size == 640:
             ref = json.loads((records / f"{key}_dev.json").read_bytes())
@@ -93,6 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--multi", action="store_true")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--independent", action="store_true", help="Four views of Q")
     modes.add_argument("--overlap", action="store_true", help="Four views of P")
     modes.add_argument("--oriented", action="store_true", help="Four views of M")
     modes.add_argument("--burner", action="store_true", help="Four views of K")
@@ -101,5 +106,5 @@ if __name__ == "__main__":
     modes.add_argument("--medium", action="store_true", help="Collect four views of YOLO11m")
     modes.add_argument("--extended", action="store_true", help="Collect eight views of E")
     args = parser.parse_args()
-    collect(args.out.resolve(), args.multi or args.extended or args.medium or args.train or args.warm or args.burner or args.oriented or args.overlap,
-            args.extended, args.medium, args.train, args.warm, args.burner, args.oriented, args.overlap)
+    collect(args.out.resolve(), args.multi or args.extended or args.medium or args.train or args.warm or args.burner or args.oriented or args.overlap or args.independent,
+            args.extended, args.medium, args.train, args.warm, args.burner, args.oriented, args.overlap, args.independent)

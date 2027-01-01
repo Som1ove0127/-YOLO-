@@ -1,0 +1,28 @@
+{
+  "input": [
+    3044,
+    1827,
+    2490,
+    "138c3218d42751b23c8b08171c26a35f383d034f369e31c166991db37a6668f1"
+  ],
+  "dev": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ],
+  "method": "top2 eight-way NCC >= .40; NCC >= .96 or ORB >=16 inliers and hull >= .055",
+  "checked": 5944,
+  "pairs": 1006,
+  "quarantined": 596,
+  "dev_matches": 172,
+  "retained": [
+    2448,
+    1544,
+    2153,
+    "af59af88217d8ae8fe37ab46c0d830cc6746c8067afb6891049a56959606dcd1"
+  ],
+  "held_types": {
+    "r20": 596
+  }
+}

@@ -17,7 +17,8 @@ else:
 
 FOLDERS = {"recover": "flame_focus_0101", "dim": "flame_focus_0101",
            "extended": "flame_expand_0101", "medium": "flame_medium_0101",
-           "burner": "flame_burner_0101", "overlap": "flame_overlap_stage2"}
+           "burner": "flame_burner_0101", "overlap": "flame_overlap_stage2",
+           "independent": "flame_independent_stage3", "screened": "flame_screened_stage3"}
 
 
 EXTERNAL = [35, 25, 31, "c762bb9fe7e53fd883d346b4e834b2324e5cc0fb713de755cc428cce55bf703d"]
@@ -86,18 +87,23 @@ def validate(out, keys, ring=False, external=False):
     params = dict(ab.VAL, device="cpu" if ring else 0)
     for requested in keys:
         secondary = third = fourth = None
-        equal = requested in {"equal_k", "quad", "quad_p"}
-        key = "recover" if requested in {"balanced", "triple", "equal_k", "quad", "quad_p"} else requested
-        if requested in {"quad", "quad_p"}:
-            oriented = ab.ROOT / "models/runs/flame_oriented_next/oriented/weights/best.pt"
-            fourth_record = json.loads((ab.ROOT / "docs/evidence/flame_trials/flame_oriented_next/oriented_dev.json").read_bytes())
-            if fourth_record["sha256"] != ab.sha(oriented) or fourth_record["split_sha256"] != ab.SPLITS["dev"][3]:
-                raise ValueError("Unexpected M checkpoint")
-            fourth = secondary_model(oriented, torch.device("cpu" if ring else "cuda:0"))
-        if requested in {"triple", "equal_k", "quad", "quad_p"}:
+        equal = requested in {"equal_k", "quad", "quad_p", "quad_q"}
+        key = "recover" if requested in {"balanced", "triple", "equal_k", "quad", "quad_p", "quad_q"} else requested
+        if requested in {"quad", "quad_p", "quad_q"}:
+            fourth_path = ab.ROOT / "models/runs/flame_oriented_next/oriented/weights/best.pt"
+            proof_path = ab.ROOT / "docs/evidence/flame_trials/flame_oriented_next/oriented_dev.json"
+            if requested == "quad_q":
+                folder_q = ab.ROOT / "models/runs" / FOLDERS["independent"]
+                fourth_path = folder_q / "independent/weights/best.pt"
+                proof_path = folder_q / "independent_dev.json"
+            fourth_record = json.loads(proof_path.read_bytes())
+            if fourth_record["sha256"] != ab.sha(fourth_path) or fourth_record["split_sha256"] != ab.SPLITS["dev"][3]:
+                raise ValueError("Unexpected fourth checkpoint")
+            fourth = secondary_model(fourth_path, torch.device("cpu" if ring else "cuda:0"))
+        if requested in {"triple", "equal_k", "quad", "quad_p", "quad_q"}:
             arm = "burner" if equal else "warm"
             directory = ab.ROOT / "models/runs" / f"flame_{arm}_0101"
-            if requested == "quad_p":
+            if requested in ("quad_p", "quad_q"):
                 arm = "overlap"
                 directory = ab.ROOT / "models/runs" / FOLDERS[arm]
             warm = directory / arm / "weights/best.pt"
@@ -105,7 +111,7 @@ def validate(out, keys, ring=False, external=False):
             if proof["sha256"] != ab.sha(warm) or proof["split_sha256"] != ab.SPLITS["dev"][3]:
                 raise ValueError("Unexpected third checkpoint")
             third = secondary_model(warm, torch.device("cpu" if ring else "cuda:0"))
-        if requested in {"balanced", "triple", "equal_k", "quad", "quad_p"}:
+        if requested in {"balanced", "triple", "equal_k", "quad", "quad_p", "quad_q"}:
             other_run = ab.ROOT / "models/runs" / FOLDERS["medium"]
             extra = other_run / "medium/weights/best.pt"
             reference = json.loads((other_run / "medium_dev.json").read_bytes())
@@ -150,7 +156,7 @@ def validate(out, keys, ring=False, external=False):
                 raise ValueError("Third checkpoint changed")
             summary.update(third_sha256=proof["sha256"], weights=[1 if equal else 2, 1, 1], passes=12)
         if fourth is not None:
-            if ab.sha(oriented) != fourth_record["sha256"]:
+            if ab.sha(fourth_path) != fourth_record["sha256"]:
                 raise ValueError("Fourth checkpoint changed")
             summary.update(fourth_sha256=fourth_record["sha256"], weights=[1, 1, 1, 1], passes=16)
         if external and focus.manifest(folder) != EXTERNAL:
@@ -165,7 +171,7 @@ def validate(out, keys, ring=False, external=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--models", nargs="+", choices=[*FOLDERS, "balanced", "triple", "equal_k", "quad", "quad_p"], required=True)
+    parser.add_argument("--models", nargs="+", choices=[*FOLDERS, "balanced", "triple", "equal_k", "quad", "quad_p", "quad_q"], required=True)
     subsets = parser.add_mutually_exclusive_group()
     subsets.add_argument("--external", action="store_true", help="Use historical 35-image external check")
     subsets.add_argument("--ring", action="store_true", help="Use separate 39-image CPU stress set")

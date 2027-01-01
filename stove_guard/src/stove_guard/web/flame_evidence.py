@@ -22,7 +22,10 @@ GROUP_SHA = "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
 EXTENDED = "f34971c1ba7edcc273055320bc10d1988d163b50b352c02642d606792e0d3a7b"
 I_CHECKPOINT = "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af"
 K_CHECKPOINT = "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec"
-PARENTS = {"overlap": EXTENDED, "transfer": I_CHECKPOINT, "oriented": K_CHECKPOINT,
+COCO_SMALL = "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5"
+Q_SPLIT = [1473, 1093, 1539, "a642b2d8cd548eea95df0873c76c9904ab4f0e377ddcea992fc7e121faddc225"]
+N_SPLIT = [2448, 1544, 2153, "af59af88217d8ae8fe37ab46c0d830cc6746c8067afb6891049a56959606dcd1"]
+PARENTS = {"independent": COCO_SMALL, "screened": COCO_SMALL, "overlap": EXTENDED, "transfer": I_CHECKPOINT, "oriented": K_CHECKPOINT,
            "burner": EXTENDED, "warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
@@ -37,6 +40,8 @@ RUNS = {
     "flame_burner_0101": {"burner": "K · 双灶漏标复核"},
     "flame_transfer_next": {"transfer": "L · 中型模型补标微调"},
     "flame_oriented_next": {"oriented": "M · 补样与旋转增强"},
+    "flame_screened_stage3": {"screened": "N · 同场景筛查后训练"},
+    "flame_independent_stage3": {"independent": "Q · COCO 初始化对照"},
     "flame_overlap_stage2": {"overlap": "P · 加强高重叠框定位"},
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
@@ -55,8 +60,10 @@ def read_record(path: Path, key: str) -> dict:
             or (key == "stove" and row["sha256"] != STOVE)
             or (key == "r18s" and row["sha256"] != R18S)):
         raise ValueError("Different validation inputs")
-    if key == "overlap" and (protocol["splits"]["overlap"] != [
-            1473, 1093, 1539, "a642b2d8cd548eea95df0873c76c9904ab4f0e377ddcea992fc7e121faddc225"]
+    if key in ("screened", "independent"):
+        if protocol["splits"][key] != (N_SPLIT if key == "screened" else Q_SPLIT):
+            raise ValueError("Unexpected COCO control training set")
+    if key == "overlap" and (protocol["splits"]["overlap"] != Q_SPLIT
             or protocol["loss"] != "1-CIoU+0.5*(IoU-IoU^3); unchanged DFL"):
         raise ValueError("Unexpected localization experiment")
     _validate_scores(row, .45)
@@ -93,7 +100,8 @@ def _curves(root: Path, accepted: dict) -> str:
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
                 epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
-                          "medium": 26, "warm": 8, "burner": 5, "transfer": 9, "oriented": 6, "overlap": 5}.get(key, 12)
+                          "medium": 26, "warm": 8, "burner": 5, "transfer": 9, "oriented": 6, "overlap": 5,
+                          "independent": 24, "screened": 24}.get(key, 12)
                 if not 2 <= epochs <= 26:
                     continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
@@ -135,9 +143,11 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
     ensembles = {"balanced": ("E + I", [2, 1], None), "triple": ("E + I + J", [2, 1, 1], "warm"),
                  "equal_k": ("E + I + K", [1, 1, 1], "burner"),
                  "quad": ("E + I + K + M", [1, 1, 1, 1], "burner"),
-                 "quad_p": ("E + I + P + M", [1, 1, 1, 1], "overlap")}
-    keys = (("burner", "overlap", "equal_k", "quad", "quad_p") if external else
-            ("recover", "extended", "medium", "burner", "overlap", *ensembles))
+                 "quad_p": ("E + I + P + M", [1, 1, 1, 1], "overlap"),
+                 "quad_q": ("E + I + P + Q", [1, 1, 1, 1], "overlap")}
+    singles = ("burner", "overlap", "independent", "screened")
+    keys = ((*singles, "equal_k", "quad", "quad_p", "quad_q") if external else
+            ("recover", "extended", "medium", *singles, *ensembles))
     for key in keys:
         primary = "recover" if key in ensembles else key
         if primary not in accepted:
@@ -156,7 +166,8 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
                         or item["weights"] != weights or item["passes"] != 4 * len(weights)
                         or (third and (third not in accepted or item["third_sha256"] != accepted[third][1]))):
                     continue
-                if len(weights) == 4 and ("oriented" not in accepted or item["fourth_sha256"] != accepted["oriented"][1]):
+                fourth = "independent" if key == "quad_q" else "oriented"
+                if len(weights) == 4 and (fourth not in accepted or item["fourth_sha256"] != accepted[fourth][1]):
                     continue
                 label = f"{title} · {4 * len(weights)} 次推理"
             else:
@@ -195,10 +206,10 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
         f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
         '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
         '对位置一致的框加权。每个模型推理 4 次。E + I 权重为 2∶1，E + I + J 为 2∶1∶1，其余组合均为等权。</p>'
-        '<p>已在 M 组训练图与开发图中发现同一厨房的不同画面。含 M 组的结果仅用于开发比较，不能据此判断新厨房的识别效果。</p>'
+        '<p>部分训练图与开发图含同一厨房的不同画面。N 组额外筛查相似场景。各组只供开发比较，不能据此判断新厨房的识别效果。</p>'
         + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
         + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
-          '在「本地图片检测」可按已安装权重选择单模型或多模型复查，模型越多耗时越长。实时监测保持原配置。</p></details>')
+          '含 N 或 Q 的方案仅供研究对照。图片检测可选项以已安装的模型为准。实时监测保持原配置。</p></details>')
 
 
 def _focus(root: Path, accepted: dict) -> str:

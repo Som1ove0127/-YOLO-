@@ -1,0 +1,1198 @@
+{
+  "summary": {
+    "train": [
+      1473,
+      1093,
+      1539,
+      "a642b2d8cd548eea95df0873c76c9904ab4f0e377ddcea992fc7e121faddc225"
+    ],
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ],
+    "train_scene_candidates": 93,
+    "conflicts": 57,
+    "boxes_added": 58,
+    "empty_original": 38,
+    "sources": {
+      "focus": 37,
+      "burner": 20
+    },
+    "scene_candidates": 4,
+    "automatic_recovery": 0,
+    "preview_only": 12,
+    "ring_exact_overlap": {
+      "N": 0,
+      "Q": 0
+    }
+  },
+  "rows": [
+    {
+      "index": 1,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155455828_jpg.rf.f59cf15a96_49708588.jpg",
+      "sha256": "00be12e05b44ba859d8b8012da7e206ca720f86923c6b54347abf7de82a38ce2",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "9a6c17b2d4244e96a471e3506e196431c7b24d77dc93d6027b272e8ef49cb5bb",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.555,
+          0.43863636363636366,
+          0.15666666666666668,
+          0.05909090909090909
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 2,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_160941354_jpg.rf.ad43c7f3a4_7ec8ab22.jpg",
+      "sha256": "018aedfcc716ba2593dba48153c1b31bb6c822cb4c438edd925ddeec76a2e45b",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "46d5e107db458b793eb317069e9f8614f9592b0670de2675d1ffe6e9ac4941da",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.8983333333333333,
+          0.6318181818181818,
+          0.18333333333333332,
+          0.07272727272727272
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 3,
+      "name": "u2__ex_kitchen_safety_20240902_212449_jpg.rf.f5e716754793846b53f113ccadb9681b.jpg",
+      "sha256": "01a83e067753bf5189a484f1b41a58a6de3171917537e79245754e9bf0fac4ce",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "3e9fd332d99e0d260ba8ff88bfb27ed4a676b57a8d2d42a9e5a6b05a7103d40e",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5766666666666667,
+          0.6045454545454545,
+          0.12,
+          0.08181818181818182
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 4,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122030219_jpg.rf.6e2ab7f11a_23ee2581.jpg",
+      "sha256": "0795ed9b9731cb3feb9912d0719bc443f15736102956f632481459eb9c3d52b0",
+      "old_label": "12df61357c513cbff4a81478997f84662275e3c7b11f3aee0513a4faf39b10cf",
+      "new_label": "9dd9485e8969d26ad034f9dd52861aece5975a2a0988f8897751d015e82d6908",
+      "source": "burner",
+      "old": [
+        [
+          0.593449,
+          0.984009,
+          0.216061,
+          0.031982
+        ]
+      ],
+      "added": [
+        [
+          0.39375,
+          0.86875,
+          0.0875,
+          0.096875
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 5,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_161321700_jpg.rf.35ae0ae857_9454cada.jpg",
+      "sha256": "0d6540c2664f08ef6baa8cfc051f880ff39e186c70132e57f5d2d41f92001581",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "c7cb48d0fc85bcb38c5c288bcec6be8a7dcda9d41faac61434019bc60a90ab39",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.8066666666666666,
+          0.5363636363636364,
+          0.12666666666666668,
+          0.08181818181818182
+        ]
+      ],
+      "scene": true
+    },
+    {
+      "index": 6,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122034867_jpg.rf.012cb9c78c_ed1520f3.jpg",
+      "sha256": "0df6acd0623e4b0fdbae7c996606c1655884277ea4d27bb11c258e8d6ea77870",
+      "old_label": "de92d95e204d8b3e373c7087ebdfff5ae02c7738f8253edc8e6beab61aba1fc4",
+      "new_label": "3b4c0ed030b2aeff5ac26aeb4bea3a65ee8fa013db021c3b93c8b9360aebfe81",
+      "source": "burner",
+      "old": [
+        [
+          0.463496,
+          0.604556,
+          0.21333,
+          0.138374
+        ]
+      ],
+      "added": [
+        [
+          0.3,
+          0.43828125,
+          0.0875,
+          0.0828125
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 7,
+      "name": "u2__ex_kitchen_safety_20240902_212508_jpg.rf.78678b26057956b07ca1e664804234be.jpg",
+      "sha256": "12db9673e275023b77bf373ce081245bbdc85dfbb2b253fc53d35b62b4984d6f",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "c0647bfe12bf1a738bddcd5ecffd98f8916471e068f46329023eb382e370018e",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.4216666666666667,
+          0.7568181818181818,
+          0.11666666666666667,
+          0.05909090909090909
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 8,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121934452_jpg.rf.6aa9ebb40e_186c8488.jpg",
+      "sha256": "14e825caf4e76a9566ef15265f56e5f3e12aab6875db744600f8195de9d3ad2f",
+      "old_label": "61efad674d8519d4cd21b571702f579062d1a4c6068f2bd5c8a94cd9616ac04d",
+      "new_label": "7338c2eee2b40a47d4813c03c93ec239bf973823e87c8d8e3aa4547e0560c5e3",
+      "source": "burner",
+      "old": [
+        [
+          0.534375,
+          0.617188,
+          0.132031,
+          0.125781
+        ]
+      ],
+      "added": [
+        [
+          0.40234375,
+          0.559375,
+          0.0578125,
+          0.053125
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 9,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155522502_jpg.rf.8af8e633af_c007a892.jpg",
+      "sha256": "154e8ce32906ac74cdd037ce37d2521b0a97882f0b39da96ab5532170acdcc65",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "fbb255f2142f685975786339afceb2e11954e1661ebf9797ed455b9bc50dc58a",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.605,
+          0.7431818181818182,
+          0.33666666666666667,
+          0.1318181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 10,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155449376_jpg.rf.d9c6b33d2c_63729448.jpg",
+      "sha256": "159add38f66fda0f6eaccf59a9befc106eb06477e5e2664f3771978c42338bea",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "1debebdf70c6a8802d06ab8abc5435e2ee526ec7d7fb976cae064e18f3c566f0",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5816666666666667,
+          0.49772727272727274,
+          0.33666666666666667,
+          0.1590909090909091
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 11,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122052634_jpg.rf.c7cda7c142_c6941d99.jpg",
+      "sha256": "167eb6d792bd211a6ab10d6144af617c135f9c04ce784ad215b38bc898f840a3",
+      "old_label": "e1da583d1c89dc5086186805be00528982eb0bb32e109e39292d66e058bbb0f5",
+      "new_label": "44c15d5dcadad7b2d6c77d0ab0e1c42e728f5bd9f5fa59c7612ebafce8914267",
+      "source": "burner",
+      "old": [
+        [
+          0.53125,
+          0.561166,
+          0.177344,
+          0.108789
+        ]
+      ],
+      "added": [
+        [
+          0.4078125,
+          0.46875,
+          0.0625,
+          0.05
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 12,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121939486_jpg.rf.4a2fc693ff_cc7a3103.jpg",
+      "sha256": "17597552b4e38df41bad7b23936573c5acb5b7502b79e0ab4962f2a9c5318948",
+      "old_label": "11e592cf392227fc11034f0e71ee0211fdb3e19fb17661e7a59b3a2d19a4edb9",
+      "new_label": "c5c67202a2d34ce0ea181d0cf3d07dc7ece1ebb6b272d72be88976fe5fd88427",
+      "source": "burner",
+      "old": [
+        [
+          0.442072,
+          0.591664,
+          0.141555,
+          0.114109
+        ]
+      ],
+      "added": [
+        [
+          0.35390625,
+          0.54765625,
+          0.0421875,
+          0.0359375
+        ]
+      ],
+      "scene": true
+    },
+    {
+      "index": 13,
+      "name": "u2__ex_kitchen_safety_20240902_211815_jpg.rf.fb39e96379b92a9b35023f5ec976271e.jpg",
+      "sha256": "19cdced5c856850eaa2286f932cdeafef4ab26737847b85dd82d7879cc5abfde",
+      "old_label": "d0bed00e41eafc622b2197e44c4bc4015daf031fcd523f17421cb28faa3389eb",
+      "new_label": "ec43b94c89659d24d832a7861acd5f3894c882a3fde6df335adc5d577f851198",
+      "source": "burner",
+      "old": [
+        [
+          0.541595,
+          0.54959,
+          0.308814,
+          0.117284
+        ]
+      ],
+      "added": [
+        [
+          0.20078125,
+          0.5203125,
+          0.0921875,
+          0.04375
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 14,
+      "name": "u2__ex_kitchen_safety_20240902_212445_jpg.rf.ca61a4e2909e7cc979844d41a1a828cc.jpg",
+      "sha256": "1d4d24a8ff91d6ed245d05d21f75ff82bdb7215f5a77c3bb096aedd5912bb240",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "017cd6bf46205f68641c945e95b3d46ca64db9c897cd9517cb1fabe716286eb8",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.4683333333333333,
+          0.5113636363636364,
+          0.14333333333333334,
+          0.2318181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 15,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155508017_jpg.rf.371a4e535d_228c9436.jpg",
+      "sha256": "1ee0c00e2be953f1486123a7481f264496f5db59ed67188a8b85cccd49715615",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "88ce64e08de44051c2b4b50e0c0fb717465d9ac5c721c6d0199411ab496039f2",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5916666666666667,
+          0.33181818181818185,
+          0.11,
+          0.06363636363636363
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 16,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122021939_jpg.rf.061a0a953d_59e98edd.jpg",
+      "sha256": "20dd7fa5e83972f8ba8cfa651805b5dcb7e23eb80e1f41f2f9535ee70289970d",
+      "old_label": "9c5e4417e2c8625e987fe0dd748c60ffd094729c9a75697bd5febb269a4c3602",
+      "new_label": "c6aece5100966dca412b533d5cc275ec058d6b536bda65ba134159b390998f47",
+      "source": "burner",
+      "old": [
+        [
+          0.683306,
+          0.671949,
+          0.136356,
+          0.107845
+        ]
+      ],
+      "added": [
+        [
+          0.5328125,
+          0.5578125,
+          0.065625,
+          0.059375
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 17,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121936644_jpg.rf.8140f38986_ad5c2a01.jpg",
+      "sha256": "2a06114b424a621f8eb5978f8603758c0e63887de21cad9d32b448ed89ca7e62",
+      "old_label": "f2faf408230e69175725808c1cda190008d5e4ba256b5c9fc41d318c5823e5b2",
+      "new_label": "cc2c83bb77564007b65a0e03ab6aa88637421626c35463332a944981016379ff",
+      "source": "burner",
+      "old": [
+        [
+          0.701448,
+          0.650441,
+          0.116717,
+          0.116717
+        ]
+      ],
+      "added": [
+        [
+          0.584375,
+          0.61484375,
+          0.04375,
+          0.0421875
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 18,
+      "name": "u2__ex_kitchen_safety_20240902_212446_jpg.rf.71115adab883aca0e47b3484c9a7517e.jpg",
+      "sha256": "314244d703fa3e24f1ed5b3db4e513f065cb00313a04aea5c697ea66d89ba85c",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "514194a8edde4a5b9eb009245f0b87b55a5242993cde13111f358e8e9433c73a",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.49833333333333335,
+          0.6840909090909091,
+          0.23666666666666666,
+          0.17727272727272728
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 19,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122027254_jpg.rf.6d753a4f24_6df1c04a.jpg",
+      "sha256": "33510bec1799fb7e21aa971686e89d20d756c7c18cd49d23fab8a2182e0145f6",
+      "old_label": "72072989c79a68ffd8b44df50c9c8dd2a4edbfd2876f239c2a575851baae420b",
+      "new_label": "1bbd735304339fa23676fa4179e07b611c0b75e791577b28b20e179ba6042885",
+      "source": "burner",
+      "old": [
+        [
+          0.522656,
+          0.687783,
+          0.076563,
+          0.090174
+        ]
+      ],
+      "added": [
+        [
+          0.6359375,
+          0.7625,
+          0.065625,
+          0.028125
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 20,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_161142014_jpg.rf.2e264df9e5_b7900fce.jpg",
+      "sha256": "395b8642a2dbef6842c0162ef668d54f04ab0f80f821f1dd8aa35bb16fbf70cd",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "8d16300e6ce500ae68c6bb9661065bea54a313a0ad59b806a986576947e7822d",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.775,
+          0.7795454545454545,
+          0.17,
+          0.06818181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 21,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155457138_jpg.rf.dd6bdbbf14_9a3f08f2.jpg",
+      "sha256": "39f1eb6a75dd2cc3f2a5b34afda4356b155c58172a193c75eb766b79ac3f1ce7",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "8f6e5b7a7c0dd8b7bbeb64816c3395f45e08501416a4a1ae1bf7bc463e8d0729",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.6633333333333333,
+          0.575,
+          0.11333333333333333,
+          0.06818181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 22,
+      "name": "u2__ex_kitchen_safety_20240902_212451_jpg.rf.1c3cac74059f072f6691aded404fb1ef.jpg",
+      "sha256": "3e61fdb3d511e238bdfd64f90d586e9319df7d7d933ceec8b8744fd7dcc52250",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "65dc55d68534706b44ca9cefa31a975ec78f96d49418956576f7408f5c17b726",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.62,
+          0.6454545454545455,
+          0.08,
+          0.06363636363636363
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 23,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155528636_jpg.rf.17d3509eb7_8113b170.jpg",
+      "sha256": "4dbec253ad43ac17f4623ca5e8f65f18627ca79d2ec7e5c3fa7afa13b287ee46",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "079b8ccfb97ab5055a37d28fa6b81a5b54a1ef52e794545797bfb59c6a785ee0",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.455,
+          0.6272727272727273,
+          0.10333333333333333,
+          0.05454545454545454
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 24,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155440746_jpg.rf.879253704e_4857fc56.jpg",
+      "sha256": "50fa4fee2f0bd1e25aaf3584759e7ffb388a1214775188c808e9c8693b3654ba",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "402bc1e484a751ceb65d15adc52deed99ad45856bbfc4c595688f1b747090c80",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.21666666666666667,
+          0.8045454545454546,
+          0.3,
+          0.15454545454545454
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 25,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122043733_jpg.rf.47e96d5c4a_aef0fbde.jpg",
+      "sha256": "60195a5d84bb29cd5ddf1b7b11eea2fc36df3afcca34265f2c7663882efdc78f",
+      "old_label": "889db86b3b72ea77f5c07b78faf65be07d2e280310723aa98b278ab77bfd81b0",
+      "new_label": "ff36679919036e7e4073c4d09ffc890b946256a0646988d7eb307dffb1724027",
+      "source": "burner",
+      "old": [
+        [
+          0.619531,
+          0.678125,
+          0.094531,
+          0.101562
+        ]
+      ],
+      "added": [
+        [
+          0.5203125,
+          0.62109375,
+          0.0375,
+          0.0328125
+        ]
+      ],
+      "scene": true
+    },
+    {
+      "index": 26,
+      "name": "u2__ex_kitchen_safety_20240902_211851_jpg.rf.ac61289153d1f2c95f3dd59fc44e2ac3.jpg",
+      "sha256": "63c8158492d862851ce454a5208782fca864443428b9fb3ef2920e7a4099a37d",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "e5dcc0766b6e2c27ae92b13add23bdd31e33fbf2af3715448e55943caaf85417",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.48333333333333334,
+          0.7090909090909091,
+          0.24666666666666667,
+          0.13636363636363635
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 27,
+      "name": "u2__ex_kitchen_safety_20240902_213935_jpg.rf.ff945eb7fedeb1fefb8b45087035b0c6.jpg",
+      "sha256": "6690a7b3ffb9a37c7508217e7f964799d517cd1d21a84a1e9f10cc62fb4ee6ee",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "a24d1e1b027bdbcbd50cd750b101b89eae33c900a33e77dd047740be5906bbce",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.4683333333333333,
+          0.5409090909090909,
+          0.08333333333333333,
+          0.045454545454545456
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 28,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155448375_jpg.rf.5311003eb3_fc1eecda.jpg",
+      "sha256": "6c1859c5b8e86cccbfd14508c41062e6cb4c03af8806aeca1bbfe46683625a5f",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "018a42336d33218cbc88778985587e10de25806424e29c864514c8a4ac714858",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.73,
+          0.5545454545454546,
+          0.2,
+          0.09090909090909091
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 29,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155527465_jpg.rf.b4c24e1109_01c684aa.jpg",
+      "sha256": "6c758afc0528819580530d99383a17ade8501437f8a05cc6ce314d101f93892e",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "bd905ceff63b4f8e6d678a4fda07604150aef200d44793a61594ea71da520b69",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.49,
+          0.6522727272727272,
+          0.10666666666666667,
+          0.05909090909090909
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 30,
+      "name": "u2__ex_kitchen_safety_20240902_212520_jpg.rf.beb5d1c9d707b999023a66600096b2cd.jpg",
+      "sha256": "6ed7c77f85137adde5f214a8af896711e2c6d8793780ec20c3cfb5bb8019c3f9",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "a64c72868494f36926ca61411ce33fee6e55ff9d60bd049b064aaf972af84c8e",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.7133333333333334,
+          0.4909090909090909,
+          0.08666666666666667,
+          0.1
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 31,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155442339_jpg.rf.3072e7c937_2badf4a3.jpg",
+      "sha256": "6f4803c76935cbb78dc4984c7e5d86e6c55d55b90eab79400d2a0d74a13ffac9",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "e18ce23422e5ec5ca179a1cb3b78344be17cd53fd0585e8e731cfacec538b84c",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5433333333333333,
+          0.8204545454545454,
+          0.21333333333333335,
+          0.10454545454545454
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 32,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155511768_jpg.rf.4ad6c8a4e9_e8548017.jpg",
+      "sha256": "7888fa0fb8b850d6c1308b886c75e00ff983bcd129aeaf3bff2ad63eff94c4b2",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "3de26c9e04f79f1057031955c8a9239dd3fd413e5f11da5b9c2c6cd20fc1d041",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.64,
+          0.4636363636363636,
+          0.11333333333333333,
+          0.06363636363636363
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 33,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_161143180_jpg.rf.9b947766fe_52a11d2b.jpg",
+      "sha256": "7c05871dc4269820848183ce8f56c5f0bedaa63349d1ce8448ff9c0489b5637f",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "ea26f522c57bc0defb15639f8693b200939f9ef93968655bf7cc0fa0c37842d4",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.7866666666666666,
+          0.675,
+          0.16666666666666666,
+          0.07727272727272727
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 34,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122005202_jpg.rf.960b71d0e2_8439199d.jpg",
+      "sha256": "7e37af386604b1b4a46de7630d9fd6ca1adb4cbca940466c1590f096fb989cba",
+      "old_label": "b4f3087942567b758e91c0227133fd8510f139055d80ff597508dc70d626265f",
+      "new_label": "e276702f1c5edd2916b8bf073349f95675893daae6c415c69a9de3316617ea4b",
+      "source": "burner",
+      "old": [
+        [
+          0.422656,
+          0.567187,
+          0.142187,
+          0.1125
+        ]
+      ],
+      "added": [
+        [
+          0.31953125,
+          0.4859375,
+          0.0546875,
+          0.046875
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 35,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122003680_jpg.rf.93843cbb40_1457d07c.jpg",
+      "sha256": "80d57f165096c6de53e2b124fa150e1717c99e0e110610a5b74ae933aeaa4afd",
+      "old_label": "a54c013f97d05a0a1dffdb6f7961106d6bf2fa877a72ee027a4421002a682e54",
+      "new_label": "5de46dfbacf7cfed24f1885e198d73c3b3d16d5b7f4b04562b1025af901649fb",
+      "source": "burner",
+      "old": [
+        [
+          0.581791,
+          0.634073,
+          0.179734,
+          0.143464
+        ]
+      ],
+      "added": [
+        [
+          0.43046875,
+          0.55625,
+          0.0671875,
+          0.05625
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 36,
+      "name": "u2__ex_kitchen_safety_20240902_212458_jpg.rf.de91233c7c2871be3fb285a8501f79ed.jpg",
+      "sha256": "8c94e3ebd4f9d04f0e437a506be00dc645e717dd6f821212990d422491e8b736",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "7600513049537a907c0b57b9b33128620b9e26e89bc2bfef4719894be716b5f5",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.6616666666666666,
+          0.6090909090909091,
+          0.11666666666666667,
+          0.07272727272727272
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 37,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122115024_jpg.rf.8b75e4c854_c3a2a2e2.jpg",
+      "sha256": "9896b9701eeac784b029886b5c69059f6f23f71fca8d4dcabbdd8a92c7ec0930",
+      "old_label": "afb95477704fed35e78cf92bf1844ca007776feca87fde996eb9ed8799ae8cdb",
+      "new_label": "ae96ac0ecf188fd50b037ad9f753c0b972929464d4d4cec62983a69254985afb",
+      "source": "burner",
+      "old": [
+        [
+          0.570312,
+          0.728125,
+          0.239063,
+          0.189844
+        ]
+      ],
+      "added": [
+        [
+          0.20703125,
+          0.62734375,
+          0.1203125,
+          0.1171875
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 38,
+      "name": "u2__ex_kitchen_safety_20240902_212526_jpg.rf.10a11b9150395626f4fa4065e14ed125.jpg",
+      "sha256": "9ca4c968711ee1e887be9277212b77736c1a32e1548b5dbf01a441ead9c15d5f",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "253ade0b4c9625c7847fb8e2c73a28b2ada1d8f3ab3fd3460bd39f7e3eddfb34",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5166666666666667,
+          0.6613636363636364,
+          0.07333333333333333,
+          0.05909090909090909
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 39,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122102489_jpg.rf.4581399061_bad22c0f.jpg",
+      "sha256": "a138b86ace9fd7475850494645630f199f3ffee63c40714c5f2598fd1ebf7396",
+      "old_label": "485b19939837c9471299b76240c92cafcb6c182ab396520525eb4f63f6f29708",
+      "new_label": "98876abc15e1724dcb3ce4401141a856c43e996c73cb662cdb0d4451d4d85ba0",
+      "source": "burner",
+      "old": [
+        [
+          0.327736,
+          0.661069,
+          0.164835,
+          0.228785
+        ]
+      ],
+      "added": [
+        [
+          0.1875,
+          0.56796875,
+          0.075,
+          0.0671875
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 40,
+      "name": "u2__ex_kitchen_safety_20240902_212459_jpg.rf.f6036cb3ba14de241f0df6c6bda29af8.jpg",
+      "sha256": "a67613e11db3d3cb833ef9ddf97b6eaa14a9f94a5a6c9d3c4e3ab0494c93da91",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "dc01da9c14142ce6d8f116e9d965a341f3f9c927ebe8148db850d0b36956fa35",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5566666666666666,
+          0.634090909090909,
+          0.11333333333333333,
+          0.06818181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 41,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155515284_jpg.rf.dbd5229da6_5dcbf98d.jpg",
+      "sha256": "a7ee06ab8195d1b4e587ec025c8cd704c1a0f9daa3f2812405c4631a1b3ad2b8",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "1ccd9b4b10fe870c3eb932a5c4220aca567e7b04c5bb71bfecb8d36a300a549b",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.21333333333333335,
+          0.4636363636363636,
+          0.14,
+          0.07272727272727272
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 42,
+      "name": "u2__ex_kitchen_safety_20240902_212452_jpg.rf.63234e9604d45d823dacd95fe6d0c670.jpg",
+      "sha256": "aa1826ee9d1aedcfded8280e055d231ff2de16ab3ae94486eeeb1235e8266777",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "c5cf4ffe4dbfa65d5a93f23b41b0270800425429ae6059c672ad907ebb7a40f6",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.6416666666666667,
+          0.5636363636363636,
+          0.07666666666666666,
+          0.06363636363636363
+        ]
+      ],
+      "scene": true
+    },
+    {
+      "index": 43,
+      "name": "u2__ex_kitchen_safety_20240902_212505_jpg.rf.d5b384bbdf45ee091d5828791c95b5c2.jpg",
+      "sha256": "ab77b228ef966c4d75e2cf0724be8f09633d6406bdd6b07f78ccb1ca406faf48",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "c5b0f9c6879360c9289a8e8409107c069627c89ed655248376249e152cdfeb1e",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.44166666666666665,
+          0.7136363636363636,
+          0.10333333333333333,
+          0.06363636363636363
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 44,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_161319009_jpg.rf.043736c820_0c0a72aa.jpg",
+      "sha256": "abed636904500ec34f8fc5956f8f7600edf0d880a068b3b65c7b65f546cb0930",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "9ad992467312247192b80e9da53b7aab9a0805dbe07f8fe9bd093977c7f91c2d",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.62,
+          0.5181818181818182,
+          0.14666666666666667,
+          0.09090909090909091
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 45,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121933402_jpg.rf.00fe6b600d_a9e817e5.jpg",
+      "sha256": "b077af71574171e348829dfac90d1220a1dd89569f2a5c9c35514520454e34fd",
+      "old_label": "4500dabb2c58ee7dd7c777fd490f885cee03b474e8bccfd79d1df4e2050262d6",
+      "new_label": "c544a43c956777a895086e8f872667eba45de8f970d17e216b681d01c892a6db",
+      "source": "burner",
+      "old": [
+        [
+          0.457392,
+          0.593937,
+          0.135906,
+          0.130479
+        ]
+      ],
+      "added": [
+        [
+          0.32421875,
+          0.52265625,
+          0.0640625,
+          0.0578125
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 46,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121747191_jpg.rf.01f505d132_b9c0b2fb.jpg",
+      "sha256": "c1602ae32e9daa366cbb20290e187cd6db75d3d2578cc66142a4bcd0a4cf3689",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "478bb1c2a92f5f6050dcbca19b0b8a7ea44a7cdd1fb0c4aed06c527cc0aa8356",
+      "source": "burner",
+      "old": [],
+      "added": [
+        [
+          0.615625,
+          0.2640625,
+          0.1,
+          0.05
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 47,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155523828_jpg.rf.6782f0b266_b744c2f1.jpg",
+      "sha256": "c5dcd52e0fa9465e729fe7bac47cc50810ce73a35450b585e3a8bb3663bca956",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "cd0a0a371162149dc53776388ce287b8925d3ccb8211ddd7aa58dfd5cc17797c",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5333333333333333,
+          0.32272727272727275,
+          0.31333333333333335,
+          0.17272727272727273
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 48,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155410996_jpg.rf.00764f67cf_e11e3658.jpg",
+      "sha256": "d3104a0405149400804ff8abb6d8a33320368800cbbbbba81876f9fd9fef51ab",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "1effa87b6ba8c6296df6cbba5296c44a0f9be84f0cb269e2e5b4f3ca6f2351db",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.5783333333333334,
+          0.8545454545454545,
+          0.15666666666666668,
+          0.09090909090909091
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 49,
+      "name": "u2__ex_kitchen_safety_snapshot-00165_jpg.rf.da4fb32baf790ac9dd94ca0297ab07ec.jpg",
+      "sha256": "d3e5cef3e36a4b17debb58cde6cc6bc72aba359bd0e6b94e0ed0cc9182ab0fce",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "82aa828163d38cc4ae76ee0591f290ea5ae70e4a55b9564a67eb92ef85b91ad5",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.26666666666666666,
+          0.4340909090909091,
+          0.08,
+          0.07727272727272727
+        ],
+        [
+          0.42333333333333334,
+          0.4954545454545455,
+          0.08666666666666667,
+          0.06363636363636363
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 50,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121952363_jpg.rf.bdcfe9b12e_e42b1e7a.jpg",
+      "sha256": "db1ba4d8df05a443e82243f6091a7326167f8fc2ee33cc24f7ca8612ebc7446c",
+      "old_label": "30f69b242c0dd28d0c9894c7fbffa093440dc6870fad2a659122baa499da112c",
+      "new_label": "49bdf8b8f76f0b6c9ef9ae2bf3f0a340fe5eab161cfabb5a94fdbbb8df51bc76",
+      "source": "burner",
+      "old": [
+        [
+          0.513281,
+          0.617188,
+          0.064062,
+          0.125781
+        ]
+      ],
+      "added": [
+        [
+          0.4265625,
+          0.584375,
+          0.040625,
+          0.0375
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 51,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155503677_jpg.rf.4f0b9fee7e_cd4de183.jpg",
+      "sha256": "e796ec2b2fdf0d14af4e9d86591d2772bcc0e446a3a37a79a39c9c31c9ef5557",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "d1f06a414596989144de9bb06c29ef9e2bd94ee6f387b4704af19284ab08463c",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.7083333333333334,
+          0.7818181818181819,
+          0.27,
+          0.11818181818181818
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 52,
+      "name": "u2__ex_kitchen_safety_20240902_213944_jpg.rf.e1c52448083f06f1af4234b4fd670bf5.jpg",
+      "sha256": "eb91f43cfcd2285bd58dfc43562d2cf48609c4952a884b2dcad35e04d408c70d",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "1b1460cb64b86b18590c9310839897e6f1c9babb89613db5783cec7862ccae69",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.41833333333333333,
+          0.5272727272727272,
+          0.07,
+          0.045454545454545456
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 53,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122100041_jpg.rf.b2b211bf80_d9667458.jpg",
+      "sha256": "ede1de95a843461821e0eb6698f713117da06750792844c37f8c5e026b39fa2d",
+      "old_label": "8852c50f0195ff89a37895a46c26c1c8a75b6cc690bd529acb54ddd765a184bb",
+      "new_label": "f00bb7f54ed68962e8ad64bd993aa4cff4bde7b98eb0739de3aba1ede1e73d60",
+      "source": "burner",
+      "old": [
+        [
+          0.417069,
+          0.852989,
+          0.122887,
+          0.144951
+        ]
+      ],
+      "added": [
+        [
+          0.28828125,
+          0.7609375,
+          0.0609375,
+          0.040625
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 54,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_121932189_jpg.rf.bdaa009fa5_1f1eff2b.jpg",
+      "sha256": "edf70177b034a6cdbaeafb8ae937dbf1c041844f1e4656414d24f59a46b93c27",
+      "old_label": "c524b2bd342c55b894ae43d413ab8d693bc20bacd5c7b23b6e6079f5ad009804",
+      "new_label": "94183a1022e15cdc8fce27c9c0871d0e4f51da55e0d939ea5a3b5412cc83ae7f",
+      "source": "burner",
+      "old": [
+        [
+          0.45469,
+          0.791966,
+          0.224184,
+          0.204893
+        ]
+      ],
+      "added": [
+        [
+          0.296875,
+          0.640625,
+          0.078125,
+          0.090625
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 55,
+      "name": "u2__ex_kitchen_safety_PXL_20240902_155514289_jpg.rf.7ed42ed04a_2eea0507.jpg",
+      "sha256": "eed1b9330ee0f27bf95c8d85d5a565094340f2410a83604395e974f39a24066d",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "3359cf70b3a5e02b4a32c7b7632cdc36cf5e6e3830f4cbd0d72f35db10db45a9",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.6483333333333333,
+          0.6181818181818182,
+          0.11666666666666667,
+          0.07272727272727272
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 56,
+      "name": "u2__ex_kitchen_safety_20240902_213938_jpg.rf.d12e435ae82daad7301cd379376c1d51.jpg",
+      "sha256": "f8e8859497103c6d908a2c4513fd5b9c187038132b6ab3bcd099bff55362ef66",
+      "old_label": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_label": "4909088be1371de2892e777f7f1eeffedb1b5418b85189aefc7e430e5ed34844",
+      "source": "focus",
+      "old": [],
+      "added": [
+        [
+          0.485,
+          0.4409090909090909,
+          0.11,
+          0.05454545454545454
+        ]
+      ],
+      "scene": false
+    },
+    {
+      "index": 57,
+      "name": "u2__ex_kitchen_safety_PXL_20240906_122129434_jpg.rf.f9b65d213c_d4f06189.jpg",
+      "sha256": "ff1526d0b1c43a3a0d107f2814c01f70c9e1be13dc02dfe1018ffc3632cbd6cb",
+      "old_label": "2db7261829e560aac1acf0d4ee9c35489c6e7827027160b8d2387592738880dd",
+      "new_label": "25814d28219b22877e1f1bf6bed6a893ebf68771be99a0e4f4a3b5c4bd7a47e3",
+      "source": "burner",
+      "old": [
+        [
+          0.629449,
+          0.71845,
+          0.29692,
+          0.240149
+        ]
+      ],
+      "added": [
+        [
+          0.4296875,
+          0.5578125,
+          0.08125,
+          0.08125
+        ]
+      ],
+      "scene": false
+    }
+  ]
+}

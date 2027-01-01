@@ -20,6 +20,7 @@ def run():
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication, QMessageBox
     from stove_guard.auth import AuthService
+    from stove_guard.profiles import FLAME
     from stove_guard.storage import Storage
 
     app = QApplication([sys.argv[0]])
@@ -114,23 +115,26 @@ def run():
         capture("flame-groups")
         js("groups.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
-        assert js("views.querySelectorAll('tbody tr').length") == 10
+        assert js("views.querySelectorAll('tbody tr').length") == 13
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-views")
         js("views.open=false")
         js("var rings=document.querySelector('[data-ring-views]');rings.open=true;rings.scrollIntoView()")
-        assert js("rings.querySelectorAll('tbody tr').length") == 9
+        assert js("rings.querySelectorAll('tbody tr').length") == 12
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("ring-views")
         js("rings.open=false")
         js("var ext=document.querySelector('[data-external-views]');ext.open=true;ext.scrollIntoView()")
-        assert js("ext.querySelectorAll('tbody tr').length") == 5
+        assert js("ext.querySelectorAll('tbody tr').length") == 8
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("external-views")
         js("ext.open=false")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 14
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 16
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
+        assert js("chart.innerText.includes('Q · COCO 初始化对照 · 24 轮') && chart.innerText.includes('N · 同场景筛查后训练 · 24 轮')")
+        js("chart.querySelector('tbody tr:last-child').scrollIntoView({block:'end'})")
+        capture("flame-stage3")
         js("chart.open=false;window.scrollTo(0,0)")
         assert js("document.body.innerText.includes('R18S + R13 暖色复查 · 组合复测')")
         js("var runs=document.querySelector('[data-mv-run]');runs.value='r13';runs.dispatchEvent(new Event('change'))")
@@ -151,13 +155,17 @@ def run():
             for choice in ("r19-u2-stove", "r19-u2-recover", "r19-u2-dim", "auto"):
                 js(f"""(() => {{
                     const input = document.querySelector('select[name=weights_path]');
+                    document.documentElement.dataset.previousModelPage = '1';
                     input.value = '{choice}';
                     input.form.requestSubmit();
                 }})()""")
                 desired = choice.upper() if choice != "auto" else "R18S"
-                wait(lambda: js(f"document.querySelector('.hero')?.innerText.includes('{desired}')"),
-                     f"flame selection {choice}")
-                assert bool(owner.service.settings["weights_path"]) == (choice != "auto")
+                expected = "" if choice == "auto" else FLAME[choice]
+                wait(lambda: owner.service.settings["weights_path"] == expected and js(
+                    "document.readyState === 'complete' && !document.documentElement.dataset.previousModelPage && "
+                    f"document.querySelector('.hero')?.innerText.includes('{desired}')"),
+                    f"flame selection {choice}")
+                assert owner.service.settings["weights_path"] == expected
         win.web.setUrl(ui["QUrl"](owner.url + "images"))
         wait(lambda: js("!!document.querySelector('[name=image_model] option[value=review]')"), "image review")
         assert js("document.querySelector('[name=image_model]').value") == "current"

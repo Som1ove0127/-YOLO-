@@ -1,0 +1,75 @@
+{
+  "conflict_families": {
+    "keys": 55,
+    "files": 104,
+    "fewer_boxes": 104
+  },
+  "dev": {
+    "files": 754,
+    "keys": 750,
+    "sizes": {
+      "1": 746,
+      "2": 4
+    },
+    "shared_keys": 0,
+    "known_days": {
+      "20240902": 97,
+      "20240906": 16,
+      "20240915": 56
+    },
+    "different_counts": 1
+  },
+  "hold_files": 214,
+  "hold_keys": 138,
+  "hold_reasons": {
+    "scene": 97,
+    "conflict": 98,
+    "conflict|scene": 3,
+    "conflict|review": 3,
+    "box_count": 9,
+    "review": 1,
+    "scene|box_count": 3
+  },
+  "Q": {
+    "files": 1473,
+    "keys": 1473,
+    "sizes": {
+      "1": 1473
+    },
+    "shared_keys": 0,
+    "known_days": {
+      "20240902": 238,
+      "20240906": 55,
+      "20240915": 24
+    },
+    "different_counts": 0
+  },
+  "N": {
+    "files": 2448,
+    "keys": 1898,
+    "sizes": {
+      "1": 1576,
+      "2": 94,
+      "3": 228
+    },
+    "shared_keys": 0,
+    "known_days": {
+      "20240902": 235,
+      "20240906": 54,
+      "20240915": 56
+    },
+    "different_counts": 4
+  },
+  "screened": [
+    2448,
+    1544,
+    2153,
+    "af59af88217d8ae8fe37ab46c0d830cc6746c8067afb6891049a56959606dcd1"
+  ],
+  "development": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ]
+}
