@@ -14,12 +14,19 @@ START = "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
 STOVE = "4a4eb0122460e4975b04648db379b2bcf59bf5c96a1d57d48a83fc6fc3922b30"
 FOCUS = {"recover": "E · 补标锅底火焰", "dim": "F · 弱光与小目标增强"}
 R18S = "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed"
+DIM = "eee3d00289bc78d7f2ede07153076b67529573d8bd58ba89bf785a4d36354954"
+MEDIUM = "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95"
+GROUP_SHA = "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
+PARENTS = {**dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
     "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
                       "control": "A · 清洗训练集", "stove": "B · 增加灶火样本"},
     "flame_localize_0101": {"relabel": "C · 修订训练框", "box_dfl": "D · 加强定位损失"},
     "flame_focus_0101": FOCUS,
+    "flame_precision_0101": {"rectangle": "G · 矩形批次微调"},
+    "flame_expand_0101": {"extended": "H · 明火和灯光补样"},
+    "flame_medium_0101": {"medium": "I · YOLO11m 迁移训练"},
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
 
@@ -27,7 +34,7 @@ VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=
 def read_record(path: Path, key: str) -> dict:
     protocol = json.loads((path.parent / "protocol.json").read_bytes())
     row = json.loads(path.read_bytes())
-    if (protocol["splits"]["dev"] != DEV or protocol["start_sha256"] != (STOVE if key in FOCUS else START)
+    if (protocol["splits"]["dev"] != DEV or protocol["start_sha256"] != PARENTS.get(key, START)
             or any(protocol["val"][k] != v for k, v in VAL.items())
             or protocol["ultralytics"] != "8.4.262" or protocol["torch"] != "2.14.1+cu130"):
         raise ValueError("Different validation protocol")
@@ -37,6 +44,11 @@ def read_record(path: Path, key: str) -> dict:
             or (key == "stove" and row["sha256"] != STOVE)
             or (key == "r18s" and row["sha256"] != R18S)):
         raise ValueError("Different validation inputs")
+    _validate_scores(row, .45)
+    return row
+
+
+def _validate_scores(row, conf):
     aps = row["ap_by_iou"]
     if not isinstance(aps, list) or len(aps) != 10 or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in aps):
         raise ValueError("Invalid AP curve")
@@ -45,11 +57,10 @@ def read_record(path: Path, key: str) -> dict:
             raise ValueError("AP summary mismatch")
     op = row["operating_point"]
     counts = [op[k] for k in ("tp", "fp", "fn", "negative_images", "false_positive_images")]
-    if (op["conf"] != .45 or op["match_iou"] != .5 or any(type(n) is not int or n < 0 for n in counts)
+    if (op["conf"] != conf or op["match_iou"] != .5 or any(type(n) is not int or n < 0 for n in counts)
             or op["tp"] + op["fn"] != DEV[2] or op["negative_images"] != DEV[0] - DEV[1]
             or op["false_positive_images"] > min(op["negative_images"], op["fp"])):
         raise ValueError("Fixed operating point mismatch")
-    return row
 
 
 def _curves(root: Path, accepted: dict) -> str:
@@ -66,7 +77,10 @@ def _curves(root: Path, accepted: dict) -> str:
                     continue
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
-                epochs = 5 if key in FOCUS else 12
+                epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
+                          "medium": 26}.get(key, 12)
+                if not 2 <= epochs <= 26:
+                    continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
                     continue
                 values = [float(r["metrics/mAP50-95(B)"]) for r in rows]
@@ -95,6 +109,52 @@ def _curves(root: Path, accepted: dict) -> str:
         + H.table(["组别", "逐轮 mAP50–95", "起始", "峰值", "末轮"], lines) + '</details>')
 
 
+def _views(root: Path, accepted: dict) -> str:
+    """Separate four-pass scores and their calibrated display threshold from the single-pass table."""
+    rows = []
+    best = 0.0
+    for key in ("recover", "extended", "medium", "balanced"):
+        primary = "recover" if key == "balanced" else key
+        if primary not in accepted:
+            continue
+        path = root / "docs/evidence/flame_trials/views" / f"{key}_dev.json"
+        try:
+            item = json.loads(path.read_bytes())
+            if (item["model"] != key or item["split"] != "dev" or item["counts"] != DEV[:3]
+                    or item["split_sha256"] != DEV[3] or item["sha256"] != accepted[primary][1]
+                    or item["group_sha256"] != GROUP_SHA
+                    or any(item["val"][k] != v for k, v in VAL.items())):
+                continue
+            if key == "balanced" and (
+                    "medium" not in accepted or item["secondary_sha256"] != accepted["medium"][1]
+                    or item["weights"] != [2, 1] or item["passes"] != 8):
+                continue
+            _validate_scores(item, .30)
+            point = item["operating_point"]
+            hits = []
+            for name, n in (("pot", 127), ("weak", 54), ("small", 33)):
+                group = item["groups"][name]
+                if group["images"] != n or type(group["hits"]) is not int or not 0 <= group["hits"] <= n:
+                    raise ValueError("Different group")
+                hits.append(f'{group["hits"]}/{n}')
+            best = max(best, item["map50_95"])
+            label = "E + I · 8 次推理" if key == "balanced" else accepted[key][0] + " · 4 次"
+            rows.append([label, f'{item["map50"]:.2%}', f'{item["map75"]:.2%}',
+                         f'<strong>{item["map50_95"]:.2%}</strong>', *hits,
+                         f'{point["fp"]} / {point["fn"]}'])
+        except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+            continue
+    if not rows:
+        return ""
+    return (
+        f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
+        '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
+        '对位置一致的框加权。单模型推理 4 次，双模型分别推理 4 次，E 和 I 的权重比为 2∶1。</p>'
+        + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
+        + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
+          '在「本地图片检测」可选择已安装的 E 组或 E + I 组复查。实时监测保持原配置。</p></details>')
+
+
 def _focus(root: Path, accepted: dict) -> str:
     """Keep subset hit counts distinct from full-set AP and include only paired checkpoints."""
     keys = ("stove", "recover", "dim")
@@ -105,8 +165,7 @@ def _focus(root: Path, accepted: dict) -> str:
         path = root / "docs/evidence/flame_trials/flame_focus_0101" / f"groups_{size}.json"
         try:
             data = json.loads(path.read_bytes())
-            if (data["split_sha256"] != DEV[3] or data["group_sha256"] !=
-                    "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
+            if (data["split_sha256"] != DEV[3] or data["group_sha256"] != GROUP_SHA
                     or any(data["val"][k] != v for k, v in dict(VAL, imgsz=size, conf=.45).items())):
                 continue
             block = []
@@ -220,8 +279,8 @@ def render(root: Path) -> str:
                       f'{point["false_positive_images"]} / {point["negative_images"]}', data["sha256"][:10]])
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
-        f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。仅列出已复测的单模型。</p>'
-        + table + note + _focus(root, accepted) + _curves(root, accepted) + _supplement(root, accepted) +
+        f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
+        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
         '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'

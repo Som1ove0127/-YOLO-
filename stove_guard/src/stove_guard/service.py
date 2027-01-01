@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key, r18s_input_size
+from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -868,16 +868,30 @@ class MonitorService:
         return HealthConfig()
 
     # --------------------------------------------------------------------- APIs
-    def detect_image(self, frame: np.ndarray, *, trial: bool = False) -> dict[str, Any]:
+    def detect_image(self, frame: np.ndarray, *, trial: bool = False, review: bool = False,
+                     joint: bool = False) -> dict[str, Any]:
         """Stateless whole-image inference, isolated from camera/event state."""
         import cv2
 
         if not self._image_lock.acquire(blocking=False):
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
+            if sum((trial, review, joint)) > 1:
+                raise ValueError("一次只能选择一种图片检测方案")
+            review = review or joint
+            secondary = Path(__file__).resolve().parents[2] / IMAGE_SECONDARY
+            if joint and not secondary.is_file():
+                raise RuntimeError("缺少 I 组火焰权重，请切换到单模型复查")
+            if review and not (Path(__file__).resolve().parents[2] / FLAME[U2_RECOVER]).is_file():
+                raise RuntimeError("缺少 E 组火焰权重，请切换到当前监测配置")
             if trial and not (Path(__file__).resolve().parents[2] / IMAGE_TRIAL).is_file():
                 raise RuntimeError("本机未安装 V11 图片实验权重，请切回当前配置")
-            config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
+            if review:
+                config = self._detector_config({"weights": FLAME[U2_RECOVER]}).copy(
+                    flame_views=True, flame_imgsz=640, flame_conf=.30, use_flame_heuristic=False,
+                    stove_zoom=False, flame_secondary=str(secondary) if joint else None)
+            else:
+                config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
             if self._image_detector is None or self._image_config != config:
                 self._image_detector = StoveDetector(config)
                 self._image_config = config
@@ -885,6 +899,9 @@ class MonitorService:
             result = self._image_detector.detect(frame, self.clock())
             elapsed = (time.perf_counter() - started) * 1000
             status = self._image_detector.status()
+            if review and (status["mode"] != "custom" or "flame" not in status["class_names"]
+                           or result.error.startswith("inference_failed")):
+                raise RuntimeError("火焰多尺度复查失败，请检查模型与运行环境")
             if trial and (status["mode"] != "custom" or "flame" not in status["class_names"]):
                 raise RuntimeError("V11 加载失败，未使用其他模型代替")
             from .visualization import draw_boxes
@@ -897,7 +914,11 @@ class MonitorService:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
             flame_model = model_key(config.weights, FLAME).upper()
-            if trial:
+            if joint:
+                flame_model = "E + I · 双模型复查 · 8 次推理 · 阈值 0.30"
+            elif review:
+                flame_model = "E 组 · 多尺度复查 · 4 次推理 · 阈值 0.30"
+            elif trial:
                 flame_model = "V11 · 图片实验"
             elif status["mode"] != "custom":
                 flame_model = "未加载火焰权重"

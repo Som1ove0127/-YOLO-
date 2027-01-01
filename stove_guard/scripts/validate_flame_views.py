@@ -1,0 +1,120 @@
+"""Run a four-view detector through the unmodified Ultralytics matching and AP calculation."""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from stove_guard.flame_views import consensus, augmented_outputs, paired_views, secondary_model, weighted_consensus
+
+if __package__:
+    from . import flame_ab as ab, flame_focus as focus, check_stove_trials as rings, check_flame_focus as groups
+else:
+    import flame_ab as ab
+    import flame_focus as focus
+    import check_stove_trials as rings
+    import check_flame_focus as groups
+
+
+FOLDERS = {"recover": "flame_focus_0101", "dim": "flame_focus_0101",
+           "extended": "flame_expand_0101", "medium": "flame_medium_0101"}
+
+
+def validate(out, keys, ring=False):
+    os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
+    import torch
+    from ultralytics import YOLO
+    from ultralytics.models.yolo.detect.val import DetectionValidator
+
+    secondary = None
+
+    class Views(DetectionValidator):
+        def init_metrics(self, model):
+            super().init_metrics(model)
+            self.detector = model
+
+        def update_metrics(self, preds, batch):
+            def array(d):
+                return torch.cat((d["bboxes"], d["conf"][:, None]), dim=1).cpu().numpy()
+
+            other = augmented_outputs(batch["img"], self.detector, self.postprocess, multiscale=True)
+            if secondary is not None:
+                other.extend(paired_views(batch["img"], secondary, self.postprocess))
+            results = []
+            for view in zip(preds, *other, strict=True):
+                merge = weighted_consensus if secondary is not None else consensus
+                combined = merge(*(array(item) for item in view))
+                rows = torch.as_tensor(combined[combined[:, 4] >= .001], device=batch["img"].device)
+                results.append(dict(bboxes=rows[:, :4], conf=rows[:, 4], cls=torch.zeros_like(rows[:, 4]),
+                                    extra=rows[:, 5:]))
+            super().update_metrics(results, batch)
+
+    out.mkdir(exist_ok=False, parents=True)
+    torch.set_num_threads(2)
+    split = "ring39" if ring else "dev"
+    if ring:
+        config = rings.prepare(out / split)
+        digest = ab.sha(rings.MANIFEST)
+        dimensions = (39, 15, 33)
+    else:
+        ab.check(focus.BASE)
+        config = focus.BASE / "dev.yaml"
+        digest = ab.SPLITS["dev"][3]
+        dimensions = ab.SPLITS["dev"][:3]
+    params = dict(ab.VAL, device="cpu" if ring else 0)
+    for requested in keys:
+        secondary = None
+        key = "recover" if requested == "balanced" else requested
+        if requested == "balanced":
+            other_run = ab.ROOT / "models/runs" / FOLDERS["medium"]
+            extra = other_run / "medium/weights/best.pt"
+            reference = json.loads((other_run / "medium_dev.json").read_bytes())
+            if reference["sha256"] != ab.sha(extra) or reference["split_sha256"] != ab.SPLITS["dev"][3]:
+                raise ValueError("Unexpected secondary detector")
+            secondary = secondary_model(extra, torch.device("cpu" if ring else "cuda:0"))
+        run = ab.ROOT / "models/runs" / FOLDERS[key]
+        weights = run / key / "weights/best.pt"
+        record = json.loads((run / f"{key}_dev.json").read_bytes())
+        if record["sha256"] != ab.sha(weights) or record["split_sha256"] != ab.SPLITS["dev"][3]:
+            raise ValueError("Unexpected model")
+        key = requested
+        model = YOLO(str(weights))
+        box = model.val(validator=Views, data=str(config), project=str(out), name=key, **params).box
+        if len(box.image_metrics) != dimensions[0]:
+            raise ValueError("Image count mismatch")
+        # Apply the display cutoff after fusion, keeping the same 0.001 per-view threshold.
+        class Display(Views):
+            def _prepare_pred(self, pred):
+                mask = pred["conf"] >= .30
+                return {k: v[mask] for k, v in pred.items()}
+
+        measured = model.val(validator=Display, data=str(config), project=str(out), name=key+"_fixed", **params)
+        items = measured.box.image_metrics
+        if (len(items), int(measured.nt_per_image.sum()), int(measured.nt_per_class.sum())) != dimensions:
+            raise ValueError("Image or target count mismatch")
+        totals = {k: sum(int(row[k]) for row in items.values()) for k in ("tp", "fp", "fn")}
+        negatives = [r for r in items.values() if r["tp"] + r["fn"] == 0]
+        point = dict(conf=.30, match_iou=.50, **totals, negative_images=len(negatives),
+                     false_positive_images=sum(int(r["fp"] > 0) for r in negatives))
+        if ab.sha(weights) != record["sha256"] or totals["tp"] + totals["fn"] != dimensions[2]:
+            raise ValueError("Model or target count changed")
+        summary = dict(model=key, split=split, split_sha256=digest, sha256=record["sha256"], val=params,
+                       counts=dimensions, map50=float(box.map50), map75=float(box.map75),
+                       map50_95=float(box.map), ap_by_iou=box.all_ap[0].tolist(), operating_point=point)
+        if secondary is not None:
+            if ab.sha(extra) != reference["sha256"]:
+                raise ValueError("Secondary checkpoint changed")
+            summary.update(secondary_sha256=reference["sha256"], weights=[2, 1], passes=8)
+        if not ring:
+            summary["groups"] = groups.inspect(items, json.loads(groups.GROUPS.read_bytes()))
+            summary["group_sha256"] = ab.sha(groups.GROUPS)
+        ab.save(out / f"{key}_{split}.json", summary)
+        print(summary, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("--models", nargs="+", choices=[*FOLDERS, "balanced"], required=True)
+    parser.add_argument("--ring", action="store_true", help="Use separate 39-image CPU stress set")
+    args = parser.parse_args()
+    validate(args.out.resolve(), args.models, args.ring)

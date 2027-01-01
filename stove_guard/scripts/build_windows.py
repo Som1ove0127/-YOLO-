@@ -57,12 +57,19 @@ def payload():
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     # Aggregate evaluation summaries only. Never bundle source images or video.
     trials = ROOT / "docs/evidence/flame_trials"
+    for key in ("recover", "extended", "medium", "balanced"):
+        view = trials / "views" / f"{key}_dev.json"
+        if view.is_file():
+            copy(view, evidence / "flame_trials/views" / view.name)
     for name in ("groups_640.json", "groups_960.json"):
         if (trials / "flame_focus_0101" / name).is_file():
             copy(trials / "flame_focus_0101" / name, evidence / "flame_trials/flame_focus_0101" / name)
     for folder, keys in (("reference", ("r18s",)),
                          ("flame_ab_0101", ("u2_640", "u2_960", "control", "stove")),
                          ("flame_focus_0101", ("recover", "dim")),
+                         ("flame_precision_0101", ("rectangle",)),
+                         ("flame_expand_0101", ("extended",)),
+                         ("flame_medium_0101", ("medium",)),
                          ("flame_localize_0101", ("relabel", "box_dfl"))):
         for name in ["protocol.json", *(key + "_dev.json" for key in keys), *(key + ".csv" for key in keys)]:
             if (trials / folder / name).is_file():
@@ -72,8 +79,8 @@ def payload():
             if record.is_file():
                 copy(record, evidence / "flame_trials/checks" / record.name)
     sys.path.insert(0, str(ROOT / "src"))
-    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL
-    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL,
+    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL, IMAGE_SECONDARY
+    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL, IMAGE_SECONDARY,
                   "models/pretrained/yolo11n.pt", "models/runs/flame_v9_composite/weights/best.pt"]:
         if (ROOT / model).exists():
             copy(ROOT / model, APP / model)

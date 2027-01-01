@@ -1073,17 +1073,34 @@ def test_image_trial_is_per_request(site, monkeypatch):
     client = site["client"]
     client.login("viewer","Viewer12345")
     called = []
-    def fake(frame, *, trial=False):
-        called.append(trial)
+    def fake(frame, *, trial=False, review=False, joint=False):
+        called.append((trial, review, joint))
         return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
     monkeypatch.setattr(site["service"], "detect_image", fake)
     data = io.BytesIO()
     Image.new("RGB", (90, 90)).save(data, format="PNG")
     payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
-    for choice, status in [("v11",200),("current",200),("invalid",400)]:
+    for choice, status in [("v11",200),("review",200),("joint",200),("current",200),("invalid",400)]:
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
-    assert called == [True,False]
+    assert called == [(True, False, False), (False, True, False), (False, False, True), (False, False, False)]
     assert site["storage"].count_events() == 0
+
+
+def test_review_missing_model_does_not_fall_back(site, tmp_path, monkeypatch):
+    from PIL import Image
+    from stove_guard.profiles import FLAME, U2_RECOVER
+
+    client, service = site["client"], site["service"]
+    client.login("viewer", "Viewer12345")
+    settings = dict(service.settings)
+    monkeypatch.setitem(FLAME, U2_RECOVER, str(tmp_path / "absent.pt"))
+    assert 'value="review"' not in client.get("/images").text
+    data = io.BytesIO()
+    Image.new("RGB", (90, 90)).save(data, format="PNG")
+    result = client.post("/api/detect-image", payload=dict(
+        csrf=client.csrf, image_model="review", image_base64=base64.b64encode(data.getvalue()).decode()))
+    assert result.status == 409 and "缺少 E 组" in result.json()["error"]
+    assert service.settings == settings and site["storage"].count_events() == 0
 
 
 def test_featured_video_shortcut_and_fallback(site, tmp_path, monkeypatch):

@@ -1,0 +1,102 @@
+"""Checks for frozen evidence, view matching, and request isolation."""
+import json
+from pathlib import Path
+import shutil
+
+import numpy as np
+import pytest
+
+from scripts import expand_flame_train as extra
+from stove_guard.flame_views import consensus, combine, matrix, weighted_consensus
+from stove_guard.web import flame_evidence as dashboard
+
+
+def test_single_view_cannot_create_an_agreed_detection():
+    one = np.array([[10, 10, 20, 20, .92]], dtype=np.float32)
+    blank = np.empty((0, 5), dtype=np.float32)
+    result = consensus(one, blank, blank, blank)
+    assert result[0, 4] == pytest.approx(.23)
+    assert consensus(blank, blank, blank, blank).shape == (0, 5)
+    assert np.allclose(consensus(one, one, one, one), one)
+    assert combine(one, blank)[0, 4] == pytest.approx(.46)
+    assert one[0, 4] == pytest.approx(.92)
+    with pytest.raises(ValueError):
+        consensus(one)
+
+
+def test_paired_views_use_two_to_one_ranking_and_coordinates():
+    primary = np.array([[0, 0, 10, 10, .9]], dtype=np.float32)
+    secondary = np.array([[1, 0, 11, 10, .6]], dtype=np.float32)
+    blank = np.empty((0, 5), dtype=np.float32)
+    result = weighted_consensus(*([primary]*4 + [secondary]*4))
+    assert len(result) == 1
+    assert result[0, 0] == pytest.approx(.25)
+    assert result[0, 4] == pytest.approx(.8 * (2 + 9/11) / 3)
+    missing = weighted_consensus(*([blank]*4 + [secondary]*4))
+    assert missing[0, 4] == pytest.approx(.2)
+    with pytest.raises(ValueError):
+        weighted_consensus(primary, secondary)
+
+
+def test_only_one_box_per_view_can_vote():
+    original = np.array([[0, 0, 10, 10, .9], [1, 0, 11, 10, .6]], dtype=np.float32)
+    other = np.array([[2, 0, 12, 10, .8]], dtype=np.float32)
+    result = consensus(original, other)
+    assert matrix(original, other)[0, 0] == pytest.approx(2 / 3)
+    assert len(result) == 2
+    assert result[0, 0] == pytest.approx(1.6/1.7)
+    assert result[0, 4] == pytest.approx(.85 * (1 + 2/3) / 2)
+    assert result[1, 4] == pytest.approx(.3)
+
+
+def test_view_boxes_return_to_input_pixels():
+    torch = pytest.importorskip("torch")
+    from stove_guard.flame_views import augmented_outputs
+    def boxes(tensor):
+        h, w = tensor.shape[-2:]
+        return [{"bboxes": torch.tensor([[.125*w, .25*h, .5*w, .75*h]])}]
+    outputs = augmented_outputs(torch.zeros((1, 3, 320, 640)), lambda x: x, boxes, multiscale=True)
+    assert len(outputs) == 3
+    assert outputs[0][0]["bboxes"].tolist()[0] == pytest.approx([320, 80, 560, 240])
+    extra_views = augmented_outputs(torch.zeros((1, 3, 320, 640)), lambda x: x, boxes,
+                                    multiscale=True, extended=True)
+    assert len(extra_views) == 7
+    for output in extra_views[::2]:
+        assert output[0]["bboxes"].tolist()[0] == pytest.approx([320, 80, 560, 240])
+    for output in outputs[1:]:
+        assert output[0]["bboxes"].tolist()[0] == pytest.approx([80, 80, 320, 240])
+
+
+def test_train_file_families_and_labels(tmp_path):
+    assert extra.family(Path("upstream_valid__kitchen_safety_valid_01_jpg.rf.a.jpg")) == extra.family(
+        Path("u2__ex_kitchen_safety_01_jpg.rf.b.jpg"))
+    assert extra.family(Path("example_name_1234abcd.jpg")) == "example_name"
+    label = tmp_path / "labels/test.txt"
+    label.parent.mkdir()
+    path = tmp_path / "images/test.jpg"
+    label.write_text("0 .5 .5 .25 .25\n1 .7 .7 .1 .1\n")
+    assert extra.labels(path, 0) == ["0 .5 .5 .25 .25"]
+    label.write_text("0 .9 .5 .8 .1\n")
+    assert extra.labels(path, 0) is None
+
+
+def test_reports_skip_changed_or_missing_views(tmp_path):
+    source = Path(__file__).resolve().parents[1] / "docs/evidence/flame_trials"
+    target = tmp_path / "docs/evidence/flame_trials"
+    shutil.copytree(source, target)
+    ready = dashboard.render(tmp_path)
+    assert "data-flame-views" in ready and "44.79%" in ready
+    assert "46.00%" in ready
+    pair = target / "views/balanced_dev.json"
+    item = json.loads(pair.read_bytes())
+    item["secondary_sha256"] = "0" * 64
+    pair.write_text(json.dumps(item))
+    assert "46.00%" not in dashboard.render(tmp_path)
+    path = target / "views/recover_dev.json"
+    item = json.loads(path.read_bytes())
+    item["operating_point"]["conf"] = .45
+    path.write_text(json.dumps(item))
+    assert "44.79%" not in dashboard.render(tmp_path)
+    shutil.rmtree(target / "views")
+    assert "data-flame-views" not in dashboard.render(tmp_path)
+    assert "42.66%" in dashboard.render(tmp_path)

@@ -258,10 +258,18 @@ def build_router(site: Site) -> Router:
     # ----------------------------------------------------------------- overview
     def image_page(req: Request) -> Response:
         trial = ""
+        choices = [("current", "当前监测配置")]
+        hint = "切换后可用同一张图复测，不影响视频监测。"
+        if (PROJECT_ROOT / FLAME[U2_RECOVER]).is_file():
+            choices.append(("review", "E 组 · 多尺度复查"))
+            hint = "多尺度复查对火焰推理 4 次，阈值 0.30，耗时更长。仅用于本次图片，不改变实时监测。"
+            if (PROJECT_ROOT / IMAGE_SECONDARY).is_file():
+                choices.append(("joint", "E + I · 双模型复查"))
+                hint = "火焰复查阈值为 0.30。多尺度推理 4 次，双模型推理 8 次，耗时更长。仅影响本次图片。"
         if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
-            trial = H.field("本次火焰模型", "image_model", "current", kind="select",
-                            options=[("current", "当前监测配置"), ("v11", "V11 · 图片实验")],
-                            hint="切换后可用同一张图复测，不影响视频监测。")
+            choices.append(("v11", "V11 · 图片实验"))
+        if len(choices) > 1:
+            trial = H.field("本次火焰模型", "image_model", "current", kind="select", options=choices, hint=hint)
         body = f'''
 <section class="hero"><div><h1>本地图片检测</h1><p class="muted">识别火焰、人体和锅具。图片仅在本机处理，无需启动摄像头。</p></div></section>
 <form id="image-detection-form" class="image-workspace" action="/api/detect-image" method="post">
@@ -329,9 +337,10 @@ def build_router(site: Site) -> Router:
             return Response.json({"error": "图片无效、格式不支持或尺寸过大，请重新选择 JPG、PNG 或 WebP"}, 400)
         try:
             choice = req.param("image_model", default="current")
-            if choice not in {"current", "v11"}:
+            modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True}, "joint": {"joint": True}}
+            if choice not in modes:
                 return Response.json({"error": "图片模型选项无效"}, 400)
-            result = site.service.detect_image(frame, trial=True) if choice == "v11" else site.service.detect_image(frame)
+            result = site.service.detect_image(frame, **modes[choice])
         except RuntimeError as exc:
             return Response.json({"error": str(exc)}, 409)
         except Exception:
@@ -499,7 +508,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import resources
     from .models_page import models_body
-    from ..profiles import FLAME, IMAGE_TRIAL, POT
+    from ..profiles import FLAME, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
 
     def select_models(req: Request) -> Response:
         try:

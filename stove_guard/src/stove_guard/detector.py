@@ -206,6 +206,8 @@ class DetectorConfig:
     cookware_imgsz: int | None = None
     flame_imgsz: int | None = None
     warm_weights: str | None = None
+    flame_views: bool = False
+    flame_secondary: str | None = None
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -227,6 +229,8 @@ class DetectorConfig:
             "cookware_imgsz": self.cookware_imgsz,
             "flame_imgsz": self.flame_imgsz,
             "warm_weights": self.warm_weights,
+            "flame_views": self.flame_views,
+            "flame_secondary": self.flame_secondary,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -275,6 +279,8 @@ class _YoloBackend:
         self._device = device
         self._half = half
         self._iou = iou
+        self.flame_views = False
+        self.flame_secondary = None
         names = self._model.names
         self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
         # The R19 single-class exports use different names. Normalize at the
@@ -292,8 +298,13 @@ class _YoloBackend:
 
     def predict(self, frame: np.ndarray, conf: float) -> list[tuple[int, float, tuple[float, float, float, float]]]:
         self.last_size = flame_input_size(frame, self._imgsz, self.low_light)
+        extra = {}
+        if self.flame_views:
+            from .flame_views import image_predictor
+            extra["predictor"] = image_predictor(self.flame_secondary)
         result = self._model.predict(
             source=frame,
+            **extra,
             imgsz=self.last_size,
             conf=conf,
             device=self._device,
@@ -378,6 +389,9 @@ class StoveDetector:
                     self._backend = _YoloBackend(weights, self.config.flame_imgsz or self.config.imgsz,
                                                  self.config.device, **opts)
                     self._backend.low_light = self.config.low_light
+                    if self.config.flame_views:
+                        self._backend.flame_views = True
+                        self._backend.flame_secondary = self.config.flame_secondary
                     self._mode = "custom"
                     names = self._class_names(self._backend)
                     labels = {name.casefold() for name in names.values()}
