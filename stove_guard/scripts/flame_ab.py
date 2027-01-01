@@ -119,15 +119,15 @@ def save(path, row):
         json.dump(row, f, indent=2, allow_nan=False)
 
 
-def operating_point(rows, split):
-    """At confidence 0.45, count IoU-0.50 matches separately from the AP sweep."""
+def operating_point(rows, split, *, conf=.45):
+    """Count IoU-0.50 matches separately from the AP sweep."""
     images_n, positives, boxes, _ = SPLITS[split]
     totals = {k: sum(int(m[k]) for m in rows) for k in ("tp", "fp", "fn")}
     negatives = [m for m in rows if m["tp"] + m["fn"] == 0]
     if (len(rows) != images_n or len(negatives) != images_n - positives
             or totals["tp"] + totals["fn"] != boxes):
         raise ValueError("Unexpected image or target counts at fixed confidence")
-    return dict(conf=.45, match_iou=.50, **totals, negative_images=len(negatives),
+    return dict(conf=conf, match_iou=.50, **totals, negative_images=len(negatives),
                 false_positive_images=sum(int(m["fp"] > 0) for m in negatives))
 
 

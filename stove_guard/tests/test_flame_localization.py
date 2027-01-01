@@ -4,13 +4,61 @@ from pathlib import Path
 import shutil
 
 import pytest
+from PIL import Image
 
 from scripts import flame_localize as trials
 from scripts import audit_flame_inputs as audit
+from scripts import flame_focus as focus
+from scripts import check_flame_focus as groups
 from stove_guard.web import flame_evidence as evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = "flame_ab_0101"
+
+
+def test_dim_targets_move_with_the_image():
+    image = Image.new("RGB", (100, 50), "white")
+    dim, boxes = focus.dim_variant(image, [(0.25, .5, .4, .7)])
+    assert dim.size == image.size
+    assert boxes[0] == pytest.approx((.68, .5, .288, .504))
+    assert dim.getpixel((0, 0)) == (114, 114, 114)
+    assert dim.getpixel((50, 25))[0] < 255
+    assert focus.normalized([[0, 0, 300, 220]]) == [(.5, .5, 1., 1.)]
+    for coords in ([], [[2, 0, 1, 15]], [[1, 2, 301, 45]], [[2, 2, 4, 4]] * 2):
+        with pytest.raises(ValueError):
+            focus.normalized(coords)
+
+
+def test_recovered_targets_and_slices_have_matching_digests():
+    directory = ROOT / "docs/evidence/flame_trials/flame_focus_0101"
+    protocol = json.loads((directory / "protocol.json").read_bytes())
+    assert protocol["review_sha256"] == trials.ab.sha(focus.REVIEW)
+    assert protocol["start_sha256"] == focus.START == evidence.STOVE
+    review = json.loads(focus.REVIEW.read_bytes())
+    assert len(review["add"]) == 38 and sum(map(len, review["add"].values())) == 39
+    assert not set(review["exclude"]).intersection(review["add"])
+    assert len(set(review["exclude"])) == 99
+    assert protocol["variants"] == 414
+    group = json.loads(groups.GROUPS.read_bytes())
+    rows = {n: {"tp": 1, "fp": 0, "fn": 0} for names in group.values() for n in names}
+    assert groups.inspect(rows, group)["weak"]["hits"] == 54
+    rows[group["small"][0]]["fn"] = 1
+    with pytest.raises(ValueError):
+        groups.inspect(rows, group)
+    for size, conf, suffix in [(640, .45, ""), (960, .45, ""), (640, .5, "_conf50"), (640, .55, "_conf55")]:
+        record = json.loads((directory / f"groups_{size}{suffix}.json").read_bytes())
+        assert record["val"]["conf"] == conf
+        assert record["group_sha256"] == trials.ab.sha(groups.GROUPS)
+        assert record["val"]["imgsz"] == size
+        for key, model in record["models"].items():
+            source = directory.parent / RUN if key == "stove" else directory
+            original = evidence.read_record(source / f"{key}_dev.json", key)
+            assert model["sha256"] == original["sha256"]
+            assert model["counts"]["conf"] == conf
+            assert model["counts"]["tp"] + model["counts"]["fn"] == 374
+            if size == 640 and conf == .45:
+                assert model["counts"] == original["operating_point"]
+    assert "难例分析" in evidence.render(ROOT)
 
 
 def test_training_box_review_only_has_declared_training_images():
@@ -67,7 +115,7 @@ def test_frozen_profiles_and_curves_match_retested_models():
     for run, models in evidence.RUNS.items():
         for name in models:
             evidence.read_record(folder / run / f"{name}_dev.json", name)
-    assert evidence.render(ROOT).count("<polyline") == 4
+    assert evidence.render(ROOT).count("<polyline") == 6
 
 
 def test_checkout_preserves_original_annotation_digests():

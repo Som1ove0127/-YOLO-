@@ -11,12 +11,15 @@ from . import html as H
 
 DEV = [754, 273, 374, "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"]
 START = "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
+STOVE = "4a4eb0122460e4975b04648db379b2bcf59bf5c96a1d57d48a83fc6fc3922b30"
+FOCUS = {"recover": "E · 补标锅底火焰", "dim": "F · 弱光与小目标增强"}
 R18S = "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed"
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
     "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
                       "control": "A · 清洗训练集", "stove": "B · 增加灶火样本"},
     "flame_localize_0101": {"relabel": "C · 修订训练框", "box_dfl": "D · 加强定位损失"},
+    "flame_focus_0101": FOCUS,
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
 
@@ -24,13 +27,14 @@ VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=
 def read_record(path: Path, key: str) -> dict:
     protocol = json.loads((path.parent / "protocol.json").read_bytes())
     row = json.loads(path.read_bytes())
-    if (protocol["splits"]["dev"] != DEV or protocol["start_sha256"] != START
+    if (protocol["splits"]["dev"] != DEV or protocol["start_sha256"] != (STOVE if key in FOCUS else START)
             or any(protocol["val"][k] != v for k, v in VAL.items())
             or protocol["ultralytics"] != "8.4.262" or protocol["torch"] != "2.14.1+cu130"):
         raise ValueError("Different validation protocol")
     if (row["model"] != key or row["split"] != "dev" or row["counts"] != DEV[:3]
             or row["split_sha256"] != DEV[3] or not re.fullmatch("[a-f0-9]{64}", row["sha256"])
             or (key == "u2_640" and row["sha256"] != START)
+            or (key == "stove" and row["sha256"] != STOVE)
             or (key == "r18s" and row["sha256"] != R18S)):
         raise ValueError("Different validation inputs")
     aps = row["ap_by_iou"]
@@ -62,7 +66,8 @@ def _curves(root: Path, accepted: dict) -> str:
                     continue
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
-                if [int(r["epoch"]) for r in rows] != list(range(1, 13)):
+                epochs = 5 if key in FOCUS else 12
+                if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
                     continue
                 values = [float(r["metrics/mAP50-95(B)"]) for r in rows]
                 if all(0 <= v <= 1 for v in values):
@@ -75,19 +80,62 @@ def _curves(root: Path, accepted: dict) -> str:
     high = min(100, max(math.ceil(max(v) * 100) for _, v in series) + 1)
     lines = []
     for label, values in series:
-        points = [(4 + i * 20, 60 - (v * 100 - low) * 56 / (high - low)) for i, v in enumerate(values)]
+        points = [(4 + i * 220 / (len(values)-1), 60 - (v * 100 - low) * 56 / (high - low)) for i, v in enumerate(values)]
         best = values.index(max(values))
         coords = " ".join(f"{x},{y:.2f}" for x, y in points)
         numbers = "、".join(f"{v:.2%}" for v in values)
         chart = (
-            f'<svg width="228" height="64" viewBox="0 0 228 64" role="img" aria-label="第 1 至 12 轮 {numbers}">'
+            f'<svg width="228" height="64" viewBox="0 0 228 64" role="img" aria-label="第 1 至 {len(values)} 轮 {numbers}">'
             f'<title>{numbers}</title><polyline fill="none" stroke="currentColor" stroke-width="2" points="{coords}"/>'
             f'<circle cx="{points[best][0]}" cy="{points[best][1]:.2f}" r="4" fill="currentColor"/></svg>')
-        lines.append([label, chart, f"{values[0]:.2%}", f"第 {best + 1} 轮 · {values[best]:.2%}", f"{values[-1]:.2%}"])
+        lines.append([f"{label} · {len(values)} 轮", chart, f"{values[0]:.2%}", f"第 {best + 1} 轮 · {values[best]:.2%}", f"{values[-1]:.2%}"])
     return (
-        '<details class="model-notes" data-flame-curves><summary>微调曲线 · 每组 12 轮</summary>'
+        '<details class="model-notes" data-flame-curves><summary>微调曲线 · 各组逐轮表现</summary>'
         f'<p>纵轴统一为 {low}% 至 {high}%，圆点标出最高值。曲线取自训练日志，每轮验证的批量与上表独立复测不同。</p>'
         + H.table(["组别", "逐轮 mAP50–95", "起始", "峰值", "末轮"], lines) + '</details>')
+
+
+def _focus(root: Path, accepted: dict) -> str:
+    """Keep subset hit counts distinct from full-set AP and include only paired checkpoints."""
+    keys = ("stove", "recover", "dim")
+    if not all(k in accepted for k in keys):
+        return ""
+    lines = []
+    for size in (640, 960):
+        path = root / "docs/evidence/flame_trials/flame_focus_0101" / f"groups_{size}.json"
+        try:
+            data = json.loads(path.read_bytes())
+            if (data["split_sha256"] != DEV[3] or data["group_sha256"] !=
+                    "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
+                    or any(data["val"][k] != v for k, v in dict(VAL, imgsz=size, conf=.45).items())):
+                continue
+            block = []
+            for key in keys:
+                item = data["models"][key]
+                op = item["counts"]
+                if (item["sha256"] != accepted[key][1] or op["tp"] + op["fn"] != DEV[2]
+                        or op["conf"] != .45 or op["match_iou"] != .5 or op["negative_images"] != 481
+                        or any(type(op[k]) is not int or op[k] < 0 for k in ("tp", "fp", "fn"))):
+                    raise ValueError("Unexpected model or operating point")
+                line = [accepted[key][0], str(size)]
+                for name, n in (("pot", 127), ("weak", 54), ("small", 33)):
+                    sample = item["groups"][name]
+                    hits = sample["hits"]
+                    if sample["images"] != n or type(hits) is not int or not 0 <= hits <= n:
+                        raise ValueError("Unexpected group counts")
+                    line.append(f"{hits} / {n}")
+                block.append([*line, str(op["fp"]), str(op["fn"])])
+            lines.extend(block)
+        except (OSError, ValueError, TypeError, KeyError, OverflowError):
+            continue
+    if not lines:
+        return ""
+    return (
+        '<details class="model-notes" data-focus-groups><summary>难例分析 · 锅底遮挡、弱蓝火与小目标</summary>'
+        '<p>下表按单目标图片统计命中数，置信度 0.45，匹配 IoU 0.50。最后两列覆盖全部 754 张图。</p>'
+        + H.table(["版本", "输入", "锅底遮挡", "弱蓝火", "小目标", "全组误检框", "全组漏检框"], lines)
+        + '<p>锅底遮挡和弱蓝火由视觉模型复核，小目标指按长边缩放至 640 后框短边不足 32 像素。'
+          '各组有重叠，不能相加。960 输入用于分辨率对照，未计入上方 640 的排名。</p></details>')
 
 
 def _supplement(root: Path, accepted: dict) -> str:
@@ -173,7 +221,7 @@ def render(root: Path) -> str:
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。仅列出已复测的单模型。</p>'
-        + table + note + _curves(root, accepted) + _supplement(root, accepted) +
+        + table + note + _focus(root, accepted) + _curves(root, accepted) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
         '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'

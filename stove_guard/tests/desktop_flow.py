@@ -108,7 +108,12 @@ def run():
         assert js("document.body.innerText.includes('专项复核')")
         assert js("document.documentElement.scrollWidth <= window.innerWidth")
         capture("flame-evidence")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 4
+        js("var groups=document.querySelector('[data-focus-groups]');groups.open=true;groups.scrollIntoView()")
+        assert js("groups.querySelectorAll('tbody tr').length") == 6
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        capture("flame-groups")
+        js("groups.open=false")
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 6
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
         js("chart.open=false;window.scrollTo(0,0)")
@@ -128,15 +133,16 @@ def run():
             assert js("document.body.innerText.includes('23.4%–59.3%')")
         assert js("document.documentElement.scrollWidth <= innerWidth")
         if js("!!document.querySelector('[name=weights_path] option[value=r19-u2-stove]')"):
-            for choice, active in [("r19-u2-stove", True), ("auto", False)]:
+            for choice in ("r19-u2-stove", "r19-u2-recover", "r19-u2-dim", "auto"):
                 js(f"""(() => {{
                     const input = document.querySelector('select[name=weights_path]');
                     input.value = '{choice}';
                     input.form.requestSubmit();
                 }})()""")
-                wait(lambda: js("document.querySelector('.hero')?.innerText.includes('R19-U2-STOVE')") is active,
+                desired = choice.upper() if choice != "auto" else "R18S"
+                wait(lambda: js(f"document.querySelector('.hero')?.innerText.includes('{desired}')"),
                      f"flame selection {choice}")
-                assert bool(owner.service.settings["weights_path"]) == active
+                assert bool(owner.service.settings["weights_path"]) == (choice != "auto")
         win.web.setUrl(ui["QUrl"](owner.url))
         wait(lambda: js("!!document.querySelector('#recent-events')"), "overview")
         dialog = ui["SettingsDialog"](win)

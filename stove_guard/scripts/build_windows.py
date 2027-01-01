@@ -57,8 +57,12 @@ def payload():
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     # Aggregate evaluation summaries only. Never bundle source images or video.
     trials = ROOT / "docs/evidence/flame_trials"
+    for name in ("groups_640.json", "groups_960.json"):
+        if (trials / "flame_focus_0101" / name).is_file():
+            copy(trials / "flame_focus_0101" / name, evidence / "flame_trials/flame_focus_0101" / name)
     for folder, keys in (("reference", ("r18s",)),
                          ("flame_ab_0101", ("u2_640", "u2_960", "control", "stove")),
+                         ("flame_focus_0101", ("recover", "dim")),
                          ("flame_localize_0101", ("relabel", "box_dfl"))):
         for name in ["protocol.json", *(key + "_dev.json" for key in keys), *(key + ".csv" for key in keys)]:
             if (trials / folder / name).is_file():

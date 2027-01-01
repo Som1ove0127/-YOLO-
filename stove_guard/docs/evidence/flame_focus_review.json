@@ -1,0 +1,419 @@
+{
+  "grid": [
+    300,
+    220
+  ],
+  "add": {
+    "u2__ex_kitchen_safety_20240902_211851_jpg.rf.ac61289153d1f2c95f3dd59fc44e2ac3.jpg": [
+      [
+        108,
+        141,
+        182,
+        171
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212445_jpg.rf.ca61a4e2909e7cc979844d41a1a828cc.jpg": [
+      [
+        119,
+        87,
+        162,
+        138
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212446_jpg.rf.71115adab883aca0e47b3484c9a7517e.jpg": [
+      [
+        114,
+        131,
+        185,
+        170
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212449_jpg.rf.f5e716754793846b53f113ccadb9681b.jpg": [
+      [
+        155,
+        124,
+        191,
+        142
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212451_jpg.rf.1c3cac74059f072f6691aded404fb1ef.jpg": [
+      [
+        174,
+        135,
+        198,
+        149
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212452_jpg.rf.63234e9604d45d823dacd95fe6d0c670.jpg": [
+      [
+        181,
+        117,
+        204,
+        131
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212458_jpg.rf.de91233c7c2871be3fb285a8501f79ed.jpg": [
+      [
+        181,
+        126,
+        216,
+        142
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212459_jpg.rf.f6036cb3ba14de241f0df6c6bda29af8.jpg": [
+      [
+        150,
+        132,
+        184,
+        147
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212505_jpg.rf.d5b384bbdf45ee091d5828791c95b5c2.jpg": [
+      [
+        117,
+        150,
+        148,
+        164
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212508_jpg.rf.78678b26057956b07ca1e664804234be.jpg": [
+      [
+        109,
+        160,
+        144,
+        173
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212520_jpg.rf.beb5d1c9d707b999023a66600096b2cd.jpg": [
+      [
+        201,
+        97,
+        227,
+        119
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_212526_jpg.rf.10a11b9150395626f4fa4065e14ed125.jpg": [
+      [
+        144,
+        139,
+        166,
+        152
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_213935_jpg.rf.ff945eb7fedeb1fefb8b45087035b0c6.jpg": [
+      [
+        128,
+        114,
+        153,
+        124
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_213938_jpg.rf.d12e435ae82daad7301cd379376c1d51.jpg": [
+      [
+        129,
+        91,
+        162,
+        103
+      ]
+    ],
+    "u2__ex_kitchen_safety_20240902_213944_jpg.rf.e1c52448083f06f1af4234b4fd670bf5.jpg": [
+      [
+        115,
+        111,
+        136,
+        121
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155410996_jpg.rf.00764f67cf_e11e3658.jpg": [
+      [
+        150,
+        178,
+        197,
+        198
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155434389_jpg.rf.df304725e8_b53883b6.jpg": [
+      [
+        131,
+        139,
+        206,
+        169
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155440746_jpg.rf.879253704e_4857fc56.jpg": [
+      [
+        20,
+        160,
+        110,
+        194
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155442339_jpg.rf.3072e7c937_2badf4a3.jpg": [
+      [
+        131,
+        169,
+        195,
+        192
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155448375_jpg.rf.5311003eb3_fc1eecda.jpg": [
+      [
+        189,
+        112,
+        249,
+        132
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155449376_jpg.rf.d9c6b33d2c_63729448.jpg": [
+      [
+        124,
+        92,
+        225,
+        127
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155455828_jpg.rf.f59cf15a96_49708588.jpg": [
+      [
+        143,
+        90,
+        190,
+        103
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155457138_jpg.rf.dd6bdbbf14_9a3f08f2.jpg": [
+      [
+        182,
+        119,
+        216,
+        134
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155503677_jpg.rf.4f0b9fee7e_cd4de183.jpg": [
+      [
+        172,
+        159,
+        253,
+        185
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155508017_jpg.rf.371a4e535d_228c9436.jpg": [
+      [
+        161,
+        66,
+        194,
+        80
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155511768_jpg.rf.4ad6c8a4e9_e8548017.jpg": [
+      [
+        175,
+        95,
+        209,
+        109
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155514289_jpg.rf.7ed42ed04a_2eea0507.jpg": [
+      [
+        177,
+        128,
+        212,
+        144
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155515284_jpg.rf.dbd5229da6_5dcbf98d.jpg": [
+      [
+        43,
+        94,
+        85,
+        110
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155522502_jpg.rf.8af8e633af_c007a892.jpg": [
+      [
+        131,
+        149,
+        232,
+        178
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155523828_jpg.rf.6782f0b266_b744c2f1.jpg": [
+      [
+        113,
+        52,
+        207,
+        90
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155527465_jpg.rf.b4c24e1109_01c684aa.jpg": [
+      [
+        131,
+        137,
+        163,
+        150
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_155528636_jpg.rf.17d3509eb7_8113b170.jpg": [
+      [
+        121,
+        132,
+        152,
+        144
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_160941354_jpg.rf.ad43c7f3a4_7ec8ab22.jpg": [
+      [
+        242,
+        131,
+        297,
+        147
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_161142014_jpg.rf.2e264df9e5_b7900fce.jpg": [
+      [
+        207,
+        164,
+        258,
+        179
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_161143180_jpg.rf.9b947766fe_52a11d2b.jpg": [
+      [
+        211,
+        140,
+        261,
+        157
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_161319009_jpg.rf.043736c820_0c0a72aa.jpg": [
+      [
+        164,
+        104,
+        208,
+        124
+      ]
+    ],
+    "u2__ex_kitchen_safety_PXL_20240902_161321700_jpg.rf.35ae0ae857_9454cada.jpg": [
+      [
+        223,
+        109,
+        261,
+        127
+      ]
+    ],
+    "u2__ex_kitchen_safety_snapshot-00165_jpg.rf.da4fb32baf790ac9dd94ca0297ab07ec.jpg": [
+      [
+        68,
+        87,
+        92,
+        104
+      ],
+      [
+        114,
+        102,
+        140,
+        116
+      ]
+    ]
+  },
+  "exclude": [
+    "u2__ex_kitchen_safety_20240902_214040_jpg.rf.2d511fe529a332b779f2a8766265ffee.jpg",
+    "u2__ex_kitchen_safety_20240902_214102_jpg.rf.eb8050fd8b86759a20d4e4fd2a9b2ee4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240902_160933413_jpg.rf.33d9fd1290_a393b4e1.jpg",
+    "u2__ex_kitchen_safety_PXL_20240902_160939643_jpg.rf.2522d00a47_90075fa9.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0002_png.rf.78e78_9c77afa1.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0003_png.rf.d93c9_9b2f95af.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0004_png.rf.b48d7_6a14859e.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0008_png.rf.9afea_56e28b44.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0010_png.rf.8fcec_f96dcde4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0012_png.rf.f7d0e_c7aa298b.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0013_png.rf.42d97_3bd3ee37.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0014_png.rf.ea45a_d59aa2cf.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0015_png.rf.d1f9c_63126da5.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0017_png.rf.2522d_c9c22a2f.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0019_png.rf.3556d_4f367e24.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0023_png.rf.78ae0_1df0c9c5.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0025_png.rf.f353a_afd197af.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0029_png.rf.6a9c7_bdff67f2.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0030_png.rf.f02b7_82a5125f.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0035_png.rf.23bf0_4160a280.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0041_png.rf.a1154_692ee2fa.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0042_png.rf.9ef3b_99c262a4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0046_png.rf.82d9a_ca5d7aaa.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0047_png.rf.be150_99322eef.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0049_png.rf.684dc_9e819ace.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0050_png.rf.6da09_d0440132.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0051_png.rf.8c74b_b91ba314.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0055_png.rf.8698b_b503187c.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0060_png.rf.7a1cc_3b22b2da.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0064_png.rf.a83fa_6b6bd99e.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0066_png.rf.1e285_1705c3f6.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0068_png.rf.17ca1_9fb6a469.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0071_png.rf.547a1_aec0d2fc.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0072_png.rf.efe92_576c98cd.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0080_png.rf.11b7a_2c6e5bf4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0082_png.rf.54055_b1417d8d.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0085_png.rf.71202_fe1b81ae.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0088_png.rf.54f0c_38ec5eaf.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0093_png.rf.b3c05_621add2d.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0094_png.rf.494f9_4c96fc59.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0095_png.rf.4b84d_2350ebd7.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0099_png.rf.5df41_30c1dde4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0107_png.rf.7eebe_39b8f132.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0112_png.rf.15b03_09661235.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0113_png.rf.810b3_5cf90e63.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0115_png.rf.e4c42_bcfb2a19.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0117_png.rf.6ad1f_901112b9.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0119_png.rf.d0a24_c7a50a6a.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0123_png.rf.48d6d_05953147.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0125_png.rf.872ff_a4d0fed6.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0130_png.rf.99485_c1846846.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0131_png.rf.1b61d_18c84e72.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0132_png.rf.1a5dd_c0b706e0.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0133_png.rf.69702_7c051264.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0135_png.rf.b2e23_1c6dd832.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0137_png.rf.e6aee_46fbc0e4.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0139_png.rf.049ee_b73c9719.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0141_png.rf.daea4_87dd0a5a.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_091533721_0143_png.rf.93edd_2beb5514.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0010_png.rf.54eab_2e2ecdd7.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0130_png.rf.9cbe5_aab5f814.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0145_png.rf.b6557_2aa920fe.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0161_png.rf.0796a_bab2c713.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0169_png.rf.f737f_dafaa3b2.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0170_png.rf.bb00b_58ff2f20.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0211_png.rf.a0420_0732b961.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0321_png.rf.ac479_78ea590d.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_093628710_0328_png.rf.cc86e_c643971f.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0006_png.rf.f26cd_9caa73e0.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0010_png.rf.e64f5_8dbc2ecd.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0012_png.rf.d2bdd_413530b3.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0014_png.rf.755f5_0ba51b31.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0015_png.rf.d3fb6_f2265c50.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0018_png.rf.8c1e9_b2c9b5c0.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0027_png.rf.f0190_181d9489.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0029_png.rf.d0555_56f8248f.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0033_png.rf.fd58a_5d82c3b0.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0036_png.rf.3b3fe_17ece3d9.jpg",
+    "u2__ex_kitchen_safety_PXL_20240915_094806332_0039_png.rf.4eca9_535ac052.jpg",
+    "u2__ex_kitchen_safety_snapshot-00007_jpg.rf.92c3b4a5a8ccb719551162fdf28e2c00.jpg",
+    "u2__ex_kitchen_safety_snapshot-00010_jpg.rf.ed0230253499c11adce04845c2d791d0.jpg",
+    "u2__ex_kitchen_safety_snapshot-00013_jpg.rf.3eb94ad9792306d63e33ade8b409ac71.jpg",
+    "u2__ex_kitchen_safety_snapshot-00017_jpg.rf.c54f402d569926362fb6dd3480869063.jpg",
+    "u2__ex_kitchen_safety_snapshot-00020_jpg.rf.f413662667c876029e0f9723bb283b25.jpg",
+    "u2__ex_kitchen_safety_snapshot-00021_jpg.rf.74c166288c0e75e066a1db354566c2ea.jpg",
+    "u2__ex_kitchen_safety_snapshot-00033_jpg.rf.23f2edd27ce2461997b93ca8f26792d6.jpg",
+    "u2__ex_kitchen_safety_snapshot-00043_jpg.rf.fdd51a2d963e13777c0b78cc5066b0d6.jpg",
+    "u2__ex_kitchen_safety_snapshot-00060_jpg.rf.e9d772cff7b990a51dc5f545d633d75f.jpg",
+    "u2__ex_kitchen_safety_snapshot-00065_jpg.rf.8d72d4367b84591a0d67193195472d4a.jpg",
+    "u2__ex_kitchen_safety_snapshot-00066_jpg.rf.cb95bda19acf70b8967341e20e4b73c8.jpg",
+    "u2__ex_kitchen_safety_snapshot-00069_jpg.rf.cc4a9a7802e554cfdf4ed9762319efb2.jpg",
+    "u2__ex_kitchen_safety_snapshot-00083_jpg.rf.dd7add0ebe436266064f214c4e89c2f7.jpg",
+    "u2__ex_kitchen_safety_snapshot-00087_jpg.rf.fc009d9e7a8dcc8668573958471a9c33.jpg",
+    "u2__ex_kitchen_safety_snapshot-00088_jpg.rf.1279fa21624849f81e1b73afde2aaac1.jpg",
+    "u2__ex_kitchen_safety_snapshot-00089_jpg.rf.9987d378387a661c014e8357eafed3a6.jpg",
+    "u2__ex_kitchen_safety_snapshot-00091_jpg.rf.402dc734d0e83edd3d5f1e007b47b815.jpg",
+    "u2__ex_kitchen_safety_snapshot-00093_jpg.rf.d4bf6715c848dc85c0060d5a27d21ef0.jpg",
+    "u2__ex_kitchen_safety_snapshot-00095_jpg.rf.377126319ec2e388402ac76f4fae2f63.jpg",
+    "u2__ex_kitchen_safety_snapshot-00096_jpg.rf.b8ada0c42f76891effd6314ec582d280.jpg"
+  ]
+}

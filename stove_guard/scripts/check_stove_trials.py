@@ -20,6 +20,8 @@ CHOICES = {
     "stove": FLAME[U2_STOVE],
     "relabel": "models/runs/flame_localize_0101/relabel/weights/best.pt",
     "box_dfl": "models/runs/flame_localize_0101/box_dfl/weights/best.pt",
+    "recover": "models/runs/flame_focus_0101/recover/weights/best.pt",
+    "dim": "models/runs/flame_focus_0101/dim/weights/best.pt",
 }
 
 
@@ -62,7 +64,7 @@ def measure(key, data, out, video):
     weights = ROOT / CHOICES[key]
     digest = sha256(weights)
     if key != "r18s":
-        run = "flame_localize_0101" if key in ("relabel", "box_dfl") else "flame_ab_0101"
+        run = Path(CHOICES[key]).parts[2] if key != "u2_640" else "flame_ab_0101"
         record = json.loads((ROOT / "models/runs" / run / (key + "_dev.json")).read_bytes())
         if record["sha256"] != digest:
             raise ValueError("Incomplete or mismatched trial")

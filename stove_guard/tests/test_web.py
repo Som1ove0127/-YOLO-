@@ -1393,7 +1393,7 @@ def test_training_dashboard_separates_config_baselines_and_experiments(site):
     assert service.settings["weights_path"] == FLAME["v7"]
 
 
-@pytest.mark.parametrize("profile", ["r19-u2-640", "r19-u2-stove"])
+@pytest.mark.parametrize("profile", ["r19-u2-640", "r19-u2-stove", "r19-u2-recover", "r19-u2-dim"])
 def test_u2_640_hd_replay_size_is_scoped_and_traceable(site, monkeypatch, profile):
     from stove_guard.profiles import FLAME
     from stove_guard.state_machine import Thresholds

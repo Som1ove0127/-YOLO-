@@ -3,9 +3,13 @@
 from pathlib import Path
 
 U2_STOVE = "r19-u2-stove"
-HD_REPLAY_MODELS = frozenset({"r19-u2-640", U2_STOVE})
+U2_RECOVER = "r19-u2-recover"
+U2_DIM = "r19-u2-dim"
+HD_REPLAY_MODELS = frozenset({"r19-u2-640", U2_STOVE, U2_RECOVER, U2_DIM})
 
 FLAME = {
+    U2_DIM: "models/runs/flame_focus_0101/dim/weights/best.pt",
+    U2_RECOVER: "models/runs/flame_focus_0101/recover/weights/best.pt",
     U2_STOVE: "models/runs/flame_ab_0101/stove/weights/best.pt",
     "r19-u2-640": "models/runs/r19_u2_640/weights/best.pt",
     "r19-u2-960": "models/runs/r19_u2_960/weights/best.pt",

@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 
-from ..profiles import FLAME, POT, U2_STOVE, model_key
+from ..profiles import FLAME, POT, HD_REPLAY_MODELS, U2_DIM, U2_RECOVER, U2_STOVE, model_key
 from . import html as H
 
 _lock = threading.Lock()
@@ -363,6 +363,8 @@ def panel(req, root, config, requested=False):
     if req.is_admin:
         controls = []
         candidates = {
+            ("火焰", U2_DIM): "U2-DIM · F 组弱光增强（候选）",
+            ("火焰", U2_RECOVER): "U2-RECOVER · E 组锅底补标（候选）",
             ("火焰", U2_STOVE): "U2-STOVE · B 组灶火补样（候选）",
             ("火焰", "r19-u2-640"): "U2-640 · 定位基线",
             ("火焰", "r19-u2-960"): "U2-960 · 高分辨率候选",
@@ -429,6 +431,8 @@ def panel(req, root, config, requested=False):
         else "仅局部放大，V9 辅助未配置。"
     )
     overview = summary + '<p class="hint">已标定灶台的监测和视频分析中，锅具在区内连续 3 帧位置吻合才显示。单图直接检测。锅具状态不控制离人计时。</p>'
+    if model_key(config.weights, FLAME) in HD_REPLAY_MODELS:
+        overview += '<p class="hint">基础输入为 640 且视频宽度达到 960 像素时，火焰检测输入提高到 960。请结合难例分析中的漏检和误检数选择模型。</p>'
     if config.warm_weights:
         overview += '<p class="hint">R18S 未检出区域内火焰时，R13 复查暖色明火。基础输入为 640 时，宽度达到 960 的图像或设备使用 960 火焰输入。该复查与下方局部放大独立。</p>'
     summary = f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
