@@ -1,2 +1,2 @@
-flame_ring_review.json text eol=lf
-flame_training_boxes.json text eol=lf
+flame_ring_review.json text eol=crlf
+flame_training_boxes.json text eol=crlf

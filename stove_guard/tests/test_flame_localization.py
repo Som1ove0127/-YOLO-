@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -67,6 +68,16 @@ def test_frozen_profiles_and_curves_match_retested_models():
         for name in models:
             evidence.read_record(folder / run / f"{name}_dev.json", name)
     assert evidence.render(ROOT).count("<polyline") == 4
+
+
+def test_checkout_preserves_original_annotation_digests():
+    base = ROOT / "docs/evidence"
+    folder = base / "flame_trials"
+    protocol = json.loads((folder / "flame_localize_0101/protocol.json").read_bytes())
+    assert hashlib.sha256((base / "flame_training_boxes.json").read_bytes()).hexdigest() == protocol["review_sha256"]
+    digest = hashlib.sha256((base / "flame_ring_review.json").read_bytes()).hexdigest()
+    for f in (folder / "checks").glob("*.json"):
+        assert json.loads(f.read_bytes())["manifest_sha256"] == digest
 
 
 def test_replay_must_use_same_checkpoint_and_video(tmp_path):
