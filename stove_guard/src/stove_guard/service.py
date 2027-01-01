@@ -410,7 +410,7 @@ class MonitorService:
         source_type = source_kind(row.get("source"))
         limits = self._replay_thresholds if replay else self.monitor_limits(row.get("source"))
         machine = RiskStateMachine(limits, confirm_clear=0.6)
-        rule = str(self._settings["rule_version"])
+        rule = f"{self._settings['rule_version']}-frame-v1"
         if replay:
             rule += f"-replay-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
         elif source_type == "demo":
@@ -418,6 +418,8 @@ class MonitorService:
         flame_version = model_key(detector.config.weights, FLAME)
         if detector.config.warm_weights:
             flame_version += f"-{detector.config.flame_imgsz}+warm-r13"
+        elif flame_version.startswith("r19-u2-"):
+            flame_version += f"-input{detector.config.flame_imgsz or detector.config.imgsz}"
         policy = EpisodePolicy(
             repeat_seconds=float(self._settings["repeat_seconds"]),
             snapshot_dir=self.snapshot_root,
@@ -451,6 +453,7 @@ class MonitorService:
             "level": "none",
             "elapsed_seconds": 0.0,
             "reason": "等待首帧",
+            "frame_flame": None, "frame_person": None, "clearance_pending": False,
             "updated_at": _now_iso(),
             "running": False,
             "threshold_mode": "replay" if replay else "simulation" if source_type == "demo" else "configured",
@@ -627,16 +630,7 @@ class MonitorService:
                 float((packet.meta or {}).get("position_seconds" if source.kind == "file" else "virtual_t") or 0.0)
                 if replay_clock else 0.0
             )
-            tick = Tick(
-                ts=risk_ts,
-                flame=observation.flame,
-                person=observation.person,
-                pot=observation.pot,
-                healthy=observation.valid,
-                fault_kind=observation.fault_kind,
-                fault_detail=observation.fault_detail,
-                flame_confidence=observation.flame_confidence,
-            )
+            tick = observation.to_tick(risk_ts)
             try:
                 result = runtime.machine.update(tick)  # type: ignore[union-attr]
             except Exception as exc:  # noqa: BLE001 - never let the loop die
@@ -706,7 +700,7 @@ class MonitorService:
             self.storage.close_event(event_id, ended_at=_now_iso(), end_reason="video_ended")
             runtime.recorder.event_id = None
         runtime.latest.update({"playback_ended": True, "running": False, "alert_active": False,
-                               "event_id": None, "playback_paused": False,
+                               "event_id": None, "playback_paused": False, "clearance_pending": False,
                                "reason": "视频播放结束，停止检测；不代表风险解除，可重新开始",
                                "source_meta": {**(runtime.latest.get("source_meta") or {}), "source": source.kind,
                                                **source.status(), "ended": True}})
@@ -744,6 +738,9 @@ class MonitorService:
                 "fault_detail": result.fault_detail,
                 "flame": observation.flame,
                 "person": observation.person,
+                "frame_flame": observation.frame_flame,
+                "frame_person": observation.frame_person,
+                "clearance_pending": result.clearance_pending,
                 "pot": observation.pot,
                 "pot_pending": observation.pot_pending,
                 "flame_confidence": round(observation.flame_confidence, 3),
@@ -805,6 +802,7 @@ class MonitorService:
             "state": RiskState.FAULT.value,
             "state_label": "监测不可用",
             "flame": None, "person": None, "pot": None, "boxes": [],
+            "frame_flame": None, "frame_person": None, "clearance_pending": False,
             "flame_confidence": None, "person_confidence": None, "pot_confidence": None,
             "reason": detail,
             "fault_kind": kind,
@@ -835,14 +833,20 @@ class MonitorService:
         blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
         hd_replay = (self._replay_camera_id is not None and str(row.get("id")) == self._replay_camera_id
                      and source_kind(row.get("source")) == "video" and int(row.get("width") or 0) >= 960)
-        r18s = model_key(weights, FLAME) == "r18s"
+        key = model_key(weights, FLAME)
+        r18s = key == "r18s"
         helper = project_root / FLAME["r13"]
         size = int(s["imgsz"])
+        flame_size = r18s_input_size(int(row.get("width") or 0), size) if r18s else None
+        # Small burners disappear at 640 on the HD regression clip. Only
+        # override the base size for this validated checkpoint and source.
+        if hd_replay and key == "r19-u2-640" and size == 640:
+            flame_size = 960
         return DetectorConfig(
-            flame_imgsz=r18s_input_size(int(row.get("width") or 0), size) if r18s else None,
+            flame_imgsz=flame_size,
             warm_weights=str(helper) if r18s and helper.is_file() else None,
             cookware_imgsz=max(960, int(s["imgsz"])) if hd_replay else None,
-            blue_weights=str(blue) if blue.is_file() and model_key(weights, FLAME) in {"r13", "v7"} else None,
+            blue_weights=str(blue) if blue.is_file() and key in {"r13", "v7"} else None,
             weights=weights or None,
             coco_model=resolved_model_path(s["coco_model"]),
             conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
@@ -853,7 +857,7 @@ class MonitorService:
             imgsz=int(s["imgsz"]),
             device=str(s["device"]),
             stove_zoom=bool(s["stove_zoom"]),
-            low_light=bool(s["low_light"]) and model_key(weights, FLAME) == "v7" and int(s["imgsz"]) == 640,
+            low_light=bool(s["low_light"]) and key == "v7" and size == 640,
             use_flame_heuristic=bool(s["flame_heuristic"]),
         )
 

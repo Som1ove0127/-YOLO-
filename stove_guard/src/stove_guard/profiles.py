@@ -3,6 +3,8 @@
 from pathlib import Path
 
 FLAME = {
+    "r19-u2-640": "models/runs/r19_u2_640/weights/best.pt",
+    "r19-u2-960": "models/runs/r19_u2_960/weights/best.pt",
     "r18s": "models/runs/r18_flame_s_42/weights/best.pt",
     "v7": "models/runs/flame_v7/weights/best.pt",
     "r13": "models/runs/r13v21_flame_balance/blend50.pt",
@@ -13,6 +15,8 @@ FLAME = {
 }
 IMAGE_TRIAL = "models/runs/flame_v11_context/weights/best.pt"
 POT = {
+    "r19-pot-ft": "models/runs/r19_pot_ft/weights/best.pt",
+    "r19-pot-640-2": "models/runs/r19_pot_640-2/weights/best.pt",
     "v2": "models/runs/kitchen_safety_pot_v2_grouped_30ep_noamp/weights/best.pt",
     "v3": "models/runs/pot_v3/weights/last.pt",
     "r14": "models/runs/r14_mix_cookware/weights/best.pt",

@@ -16,6 +16,7 @@ from .detector import Box, FrameDetection, StoveDetector
 from .filters import VoteWindow
 from .health import FrameHealthMonitor, HealthConfig
 from .sources import FramePacket
+from .state_machine import Tick
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,17 @@ class Observation:
     boxes: tuple[Box, ...] = ()
     simulated: bool = False
     pot_pending: bool = False
+    # Zone-filtered evidence before window voting, including confirmed zoom.
+    frame_flame: bool | None = None
+    frame_person: bool | None = None
+
+    def to_tick(self, ts: float) -> Tick:
+        return Tick(
+            ts=ts, flame=self.flame, person=self.person, pot=self.pot,
+            healthy=self.valid, fault_kind=self.fault_kind, fault_detail=self.fault_detail,
+            flame_confidence=self.flame_confidence,
+            frame_flame=self.frame_flame, frame_person=self.frame_person,
+        )
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -69,6 +81,8 @@ class Observation:
             "valid": self.valid,
             "flame": self.flame,
             "person": self.person,
+            "frame_flame": self.frame_flame,
+            "frame_person": self.frame_person,
             "pot": self.pot,
             "pot_pending": self.pot_pending,
             "flame_confidence": round(self.flame_confidence, 3),
@@ -318,6 +332,8 @@ class TemporalFilter:
             valid=True,
             flame=flame,
             person=person,
+            frame_flame=raw.flame_present,
+            frame_person=raw.person_present,
             pot=raw.pot_present,
             pot_pending=raw.pot_present is None and bool(self._pot_tracks),
             flame_confidence=raw.flame_confidence if flame else 0.0,

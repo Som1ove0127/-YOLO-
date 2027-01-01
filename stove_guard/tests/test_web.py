@@ -1392,6 +1392,25 @@ def test_training_dashboard_separates_config_baselines_and_experiments(site):
     assert service.settings["weights_path"] == FLAME["v7"]
 
 
+def test_u2_640_hd_replay_size_is_scoped_and_traceable(site, monkeypatch):
+    from stove_guard.profiles import FLAME
+    from stove_guard.state_machine import Thresholds
+
+    service = site["service"]
+    monkeypatch.setattr(service, "_replay_camera_id", "9")
+    monkeypatch.setattr(service, "_replay_thresholds", Thresholds(2, 5, 8))
+    row = dict(id=9, source="file:local.mp4", width=1280, weights=FLAME["r19-u2-640"], name="clip")
+    config = service._detector_config(row)
+    assert config.flame_imgsz == 960 and config.imgsz == 640 and not config.warm_weights
+    policy = service._create_runtime(row).recorder.policy
+    assert "r19-u2-640-input960" in policy.model_version and "frame-v1" in policy.rule_version
+    for change in (dict(source="0"), dict(id=8), dict(width=720), dict(weights=FLAME["r19-u2-960"])):
+        assert service._detector_config({**row, **change}).flame_imgsz is None
+    service.update_settings({"imgsz": 832})
+    custom = service._detector_config(row)
+    assert custom.imgsz == 832 and custom.flame_imgsz is None
+
+
 def test_r18s_automatic_pair_and_manual_override(site, tmp_path, monkeypatch):
     from stove_guard.profiles import FLAME, default_flame
     service = site["service"]

@@ -1,6 +1,8 @@
 import numpy as np
+from types import SimpleNamespace
 
 from stove_guard.detector import DetectorConfig, StoveDetector
+from stove_guard.profiles import FLAME, POT, model_key
 
 
 class _Backend:
@@ -169,3 +171,33 @@ def test_wrong_model_classes_make_monitoring_unavailable(tmp_path, monkeypatch):
     monkeypatch.setattr("stove_guard.detector._YoloBackend", lambda *args: _NamedBackend({0: "cookware"}))
     detector = StoveDetector(DetectorConfig(weights="wrong.pt"))
     assert "没有火焰类别" in detector.detect(frame, 1.0).error
+
+
+def test_r19_exports_load_and_emit_standard_labels(tmp_path, monkeypatch):
+    import ultralytics
+
+    person = tmp_path / "person.pt"
+    person.touch()
+    flame, pot = FLAME["r19-u2-640"], POT["r19-pot-ft"]
+    assert model_key(flame, FLAME) == "r19-u2-640"
+    assert model_key(pot, POT) == "r19-pot-ft"
+    names = {flame: ["fire"], pot: {0: "pot"}, str(person): {0: "person", 58: "potted plant"}}
+    box = SimpleNamespace(cls=[0], conf=[.8], xyxy=np.array([[5, 5, 60, 60]]))
+    monkeypatch.setattr(ultralytics, "YOLO", lambda path: SimpleNamespace(
+        names=names[path], predict=lambda **kwargs: [SimpleNamespace(boxes=[box])]))
+    detector = StoveDetector(DetectorConfig(weights=flame, cookware_weights=pot, coco_model=str(person)))
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+    assert result.valid and result.flame_present and result.person_present and result.pot_present
+    assert {b.label for b in result.boxes} == {"person", "flame", "cookware"}
+    assert detector.status()["cookware_error"] == ""
+
+
+def test_aliases_do_not_reinterpret_other_models(monkeypatch):
+    import ultralytics
+
+    monkeypatch.setattr(ultralytics, "YOLO", lambda *args, **kwargs: SimpleNamespace(
+        names={0: "fire", 1: "pot", 2: "potted plant"}, predict=lambda **kwargs: []))
+    detector = StoveDetector(DetectorConfig(weights="other.pt", cookware_weights="other.pt"))
+    result = detector.detect(np.full((80, 80, 3), 100, dtype=np.uint8), 1.0)
+    assert not result.valid and result.pot_present is None
+    assert detector.status()["cookware_error"] == "cookware_model_missing_class"

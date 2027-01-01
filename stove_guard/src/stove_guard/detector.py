@@ -277,6 +277,11 @@ class _YoloBackend:
         self._iou = iou
         names = self._model.names
         self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
+        # The R19 single-class exports use different names. Normalize at the
+        # adapter boundary so loading, secondary passes and overlays agree.
+        if len(self._names) == 1 and 0 in self._names:
+            label = self._names[0]
+            self._names[0] = {"fire": "flame", "pot": "cookware"}.get(label.casefold(), label)
 
     def class_name(self, index: int) -> str:
         return self._names.get(int(index), str(index))
@@ -626,7 +631,7 @@ class StoveDetector:
                 label = str(class_name(class_id)).strip().casefold()
             except Exception:  # noqa: BLE001 - unknown label means unknown capability
                 continue
-            if any(alias in label for alias in aliases):
+            if label in aliases:
                 return True
         return False
 

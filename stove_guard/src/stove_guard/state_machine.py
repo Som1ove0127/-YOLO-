@@ -91,6 +91,8 @@ class Tick:
     fault_detail: str = ""
     flame_confidence: float | None = None
     pot: bool | None = None
+    frame_flame: bool | None = None
+    frame_person: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -277,23 +279,27 @@ class RiskStateMachine:
             self._healthy_since = None
             self._fault_kind = ""
 
-        if self._away_since is not None and self.confirm_clear:
-            if not tick.flame or tick.person:
-                if self._clear_since is None:
-                    self._clear_since = ts
-                if ts - self._clear_since < self.confirm_clear:
-                    self._enter(RiskState.RISK_ALERT if self._alert_latched else RiskState.AWAY_TIMER, ts)
-                    return RiskResult(
-                        state=self.state, elapsed_seconds=round(self._elapsed, 2),
-                        level=self._level, alert_active=self._alert_latched,
-                        clearance_pending=True, state_since=self._state_since,
-                        away_since=self._away_since, flame_present=tick.flame,
-                        person_present=tick.person, flame_confidence=tick.flame_confidence,
-                        reason="人员返回确认中，计时暂停" if tick.person else "火焰暂未检出，计时暂停并复核",
-                    )
-            elif self._clear_since is not None:
+        if tick.flame and not tick.person:
+            if self._clear_since is not None:
                 self._away_since = ts - self._elapsed
                 self._clear_since = None
+            # A stale majority cannot open, escalate or repeat an alert.
+            # Keep the anchor: scattered misses must not starve the timer.
+            if tick.frame_person or tick.frame_flame is False:
+                reason = "当前帧检测到人员，复核中" if tick.frame_person else "当前帧未检出火焰，复核中"
+                return self._pending(tick, reason)
+        elif self._away_since is not None and self.confirm_clear:
+            if self._clear_since is None:
+                self._clear_since = ts
+            # Allow at most one extra confirmation interval when the frame
+            # recovers ahead of the vote. Never hold a negative vote forever.
+            recovering = tick.frame_flame is True and tick.frame_person is False
+            wait = self.confirm_clear * (2 if recovering else 1)
+            if ts - self._clear_since < wait:
+                reason = "人员返回确认中，计时暂停" if tick.person else "火焰暂未检出，计时暂停并复核"
+                if recovering:
+                    reason = "当前帧有火且无人，等待连续画面确认"
+                return self._pending(tick, reason)
 
         if not tick.flame:
             cleared = self._break_episode(ts)
@@ -360,6 +366,20 @@ class RiskStateMachine:
             state_since=self._state_since,
             away_since=self._away_since,
             flame_confidence=tick.flame_confidence,
+        )
+
+    def _pending(self, tick: Tick, reason: str) -> RiskResult:
+        if self._away_since is None:
+            self._enter(RiskState.MONITORING, tick.ts)
+        else:
+            self._enter(RiskState.RISK_ALERT if self._alert_latched else RiskState.AWAY_TIMER, tick.ts)
+        return RiskResult(
+            state=self.state, elapsed_seconds=round(self._elapsed, 2),
+            level=self._level, alert_active=self._alert_latched,
+            clearance_pending=True, state_since=self._state_since,
+            away_since=self._away_since, flame_present=tick.flame,
+            person_present=tick.person, flame_confidence=tick.flame_confidence,
+            reason=reason,
         )
 
     def _update_fault(self, tick: Tick) -> RiskResult:
