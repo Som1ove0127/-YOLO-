@@ -4,3 +4,5 @@ flame_trials/flame_warm_0101/sources.json text eol=crlf
 flame_training_boxes.json text eol=crlf
 flame_focus_review.json text eol=crlf
 flame_focus_groups.json text eol=crlf
+flame_trials/flame_oriented_next/fusion.json text eol=crlf
+flame_trials/flame_oriented_next/added.json text eol=crlf

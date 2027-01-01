@@ -274,7 +274,10 @@ def build_router(site: Site) -> Router:
                     choices.append(("triple", "E + I + J · 三模型复查"))
                 if has_burner:
                     choices.append(("equal_k", "E + I + K · 等权三模型复查"))
-                if has_burner or (PROJECT_ROOT / IMAGE_WARM).is_file():
+                if has_burner and (PROJECT_ROOT / IMAGE_ORIENTED).is_file():
+                    choices.append(("quad", "E + I + K + M · 等权四模型复查"))
+                    hint = "每个模型推理 4 次，复查阈值为 0.30。四模型共推理 16 次，耗时较长，仅影响本次图片。"
+                elif has_burner or (PROJECT_ROOT / IMAGE_WARM).is_file():
                     hint = "火焰复查阈值为 0.30。单、双、三模型分别推理 4、8、12 次。三模型耗时最长，仅影响本次图片。"
         if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
             choices.append(("v11", "V11 · 图片实验"))
@@ -349,7 +352,8 @@ def build_router(site: Site) -> Router:
             choice = req.param("image_model", default="current")
             modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True},
                      "joint": {"joint": True}, "triple": {"triple": True},
-                     "burner": {"burner": True}, "equal_k": {"equal_k": True}}
+                     "burner": {"burner": True}, "equal_k": {"equal_k": True},
+                     "quad": {"quad": True}}
             if choice not in modes:
                 return Response.json({"error": "图片模型选项无效"}, 400)
             result = site.service.detect_image(frame, **modes[choice])
@@ -520,7 +524,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import resources
     from .models_page import models_body
-    from ..profiles import FLAME, IMAGE_BURNER, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
+    from ..profiles import FLAME, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
 
     def select_models(req: Request) -> Response:
         try:

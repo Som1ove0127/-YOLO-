@@ -93,7 +93,7 @@ def test_reports_skip_changed_or_missing_views(tmp_path):
     item = json.loads(equal.read_bytes())
     item["weights"] = [2, 1, 1]
     equal.write_text(json.dumps(item))
-    assert dashboard.render(tmp_path).count("E + I + K · 12 次推理") == 1
+    assert dashboard.render(tmp_path).count("E + I + K · 12 次推理") == 2
     special = target / "views/triple_ring39.json"
     item = json.loads(special.read_bytes())
     item["split_sha256"] = dashboard.DEV[3]

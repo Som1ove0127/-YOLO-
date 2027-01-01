@@ -47,24 +47,58 @@ def evaluate(rows, indices):
     return float(ap.mean())
 
 
-def run():
-    base, items = cache()
+def quad_cache():
+    if __package__:
+        from . import compare_flame_precision as compare
+    else:
+        import compare_flame_precision as compare
+    from stove_guard.flame_views import consensus
+
+    inputs = {k: pair.read(*compare.INPUTS[k]) for k in "EIKM"}
+    reports = [json.loads((compare.OUT/f"{f}.json").read_bytes()) for f in ("fusion", "added")]
+    items = {}
+    levels = torch.linspace(.50, .95, 10).numpy()
+    for keys, report in zip(("EIK", "EIKM"), reports, strict=True):
+        if any(inputs[k][0] != report["inputs"][k] for k in keys):
+            raise ValueError("Different cached predictions")
+        rows = []
+        for sample in zip(*(inputs[k][1] for k in keys), strict=True):
+            first = sample[0]
+            if any(x["gt"] != first["gt"] or x["name"] != first["name"] for x in sample):
+                raise ValueError("Mismatched samples")
+            gt = np.asarray(first["gt"], dtype=np.float32).reshape(-1, 4)
+            pred = consensus(*(v for x in sample for v in pair.views(x)))
+            pred = pred[pred[:, 4] >= .001]
+            rows.append((len(gt), _match_iou(matrix(gt, pred), levels), pred[:, 4]))
+        if abs(evaluate(rows, range(len(rows))) - report["results"][keys]["map50_95"]) > 1e-8:
+            raise ValueError("Mismatched AP")
+        items[keys] = rows
+    return compare.OUT, items
+
+
+def run(quad=False):
+    base, items = quad_cache() if quad else cache()
+    first, second = items
     seed, draws = 42, 1000
     rng = np.random.default_rng(seed)
     n = ab.SPLITS["dev"][0]
     sample = np.empty((draws, 2))
     for b in range(draws):
         indices = rng.integers(0, n, size=n)
-        sample[b] = [evaluate(items[key], indices) for key in ("EI", "EEIJ")]
+        sample[b] = [evaluate(items[key], indices) for key in (first, second)]
     delta = sample[:, 1] - sample[:, 0]
-    result = dict(split=ab.SPLITS["dev"], source_sha256=ab.sha(base/"sources.json"),
+    result = dict(split=ab.SPLITS["dev"], source_sha256=({k: ab.sha(base/k) for k in ("fusion.json", "added.json")}
+                  if quad else ab.sha(base/"sources.json")),
                   seed=seed, draws=draws, unit="image", metric="cached mAP50-95",
                   percentiles=[2.5, 50, 97.5],
                   quantiles={key: np.percentile(v, [2.5, 50, 97.5]).tolist()
-                             for key, v in (("EI", sample[:, 0]), ("EEIJ", sample[:, 1]), ("delta", delta))})
+                             for key, v in ((first, sample[:, 0]), (second, sample[:, 1]), ("delta", delta))})
     ab.save(base/"bootstrap.json", result)
     print(result, flush=True)
 
 
 if __name__ == "__main__":
-    run()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quad", action="store_true", help="Compare matched EIK and EIKM predictions")
+    run(parser.parse_args().quad)

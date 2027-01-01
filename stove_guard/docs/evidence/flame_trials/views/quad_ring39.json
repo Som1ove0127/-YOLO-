@@ -1,0 +1,58 @@
+{
+  "model": "quad",
+  "split": "ring39",
+  "split_sha256": "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d",
+  "sha256": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": "cpu",
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "counts": [
+    39,
+    15,
+    33
+  ],
+  "map50": 0.9203519599402396,
+  "map75": 0.6616021985988497,
+  "map50_95": 0.592634004750178,
+  "ap_by_iou": [
+    0.9203519599402396,
+    0.9035405571613063,
+    0.9035405571613063,
+    0.9035405571613063,
+    0.7778505599365482,
+    0.6616021985988497,
+    0.4230598427489807,
+    0.2944826247330615,
+    0.1383711900601825,
+    0.0
+  ],
+  "operating_point": {
+    "conf": 0.3,
+    "match_iou": 0.5,
+    "tp": 27,
+    "fp": 0,
+    "fn": 6,
+    "negative_images": 24,
+    "false_positive_images": 0
+  },
+  "secondary_sha256": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+  "weights": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "passes": 16,
+  "third_sha256": "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec",
+  "fourth_sha256": "2e9fbd1cda137ca9f4ca831d9db60d32e36eacaf0b486c9fa536f7c805827d6e"
+}

@@ -122,7 +122,7 @@ def secondary_model(path, device):
 
 def image_predictor(helpers=(), *, equal=False):
     """Lazy import. This path is reserved for single-image, single-class PyTorch models."""
-    if len(helpers) > 2 or (equal and len(helpers) != 2):
+    if len(helpers) not in ((2, 3) if equal else (0, 1, 2)):
         raise ValueError("Unsupported image ensemble")
     import torch
     from ultralytics.models.yolo.detect.predict import DetectionPredictor

@@ -57,8 +57,8 @@ def payload():
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     # Aggregate evaluation summaries only. Never bundle source images or video.
     trials = ROOT / "docs/evidence/flame_trials"
-    for key in ("recover", "extended", "medium", "burner", "balanced", "triple", "equal_k"):
-        for split in ("dev", "ring39"):
+    for key in ("recover", "extended", "medium", "burner", "balanced", "triple", "equal_k", "quad"):
+        for split in ("dev", "ring39", "external35"):
             view = trials / "views" / f"{key}_{split}.json"
             if view.is_file():
                 copy(view, evidence / "flame_trials/views" / view.name)
@@ -72,6 +72,8 @@ def payload():
                          ("flame_expand_0101", ("extended",)),
                          ("flame_warm_0101", ("warm",)),
                          ("flame_burner_0101", ("burner",)),
+                         ("flame_transfer_next", ("transfer",)),
+                         ("flame_oriented_next", ("oriented",)),
                          ("flame_medium_0101", ("medium",)),
                          ("flame_localize_0101", ("relabel", "box_dfl"))):
         for name in ["protocol.json", *(key + "_dev.json" for key in keys), *(key + ".csv" for key in keys)]:
@@ -82,8 +84,8 @@ def payload():
             if record.is_file():
                 copy(record, evidence / "flame_trials/checks" / record.name)
     sys.path.insert(0, str(ROOT / "src"))
-    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_BURNER
-    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_BURNER,
+    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_BURNER
+    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_BURNER,
                   "models/pretrained/yolo11n.pt", "models/runs/flame_v9_composite/weights/best.pt"]:
         if (ROOT / model).exists():
             copy(ROOT / model, APP / model)

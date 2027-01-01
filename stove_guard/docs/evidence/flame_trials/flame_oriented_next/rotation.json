@@ -1,0 +1,205 @@
+{
+  "inputs": {
+    "K": {
+      "sha256": "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec",
+      "size": 640,
+      "model": "burner",
+      "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+      "map50_95": 0.4318347370952781,
+      "boxes_sha256": "0c791add3dbd189324b0db2b6c8d0e9caf0f6c6c937e29684d6dcf0b0cb56d12",
+      "rotated_sha256": "b3262d6cafeb456bc5526c6820e70d556794ca0ea51347863dc01f67a11305e0"
+    },
+    "E": {
+      "sha256": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+      "size": 640,
+      "model": "recover",
+      "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+      "map50_95": 0.42470523045629377,
+      "boxes_sha256": "fae1b918b7849b1078e3ac9f670eedf3e1cbe093dc4bb25a7410a6d5c45b95ca",
+      "rotated_sha256": "f68f7265f122a4d75d393373f24e3731e20ebb6051c4ab5066a54f3312b06c61"
+    },
+    "I": {
+      "sha256": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+      "size": 640,
+      "model": "medium",
+      "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+      "map50_95": 0.4005293338845329,
+      "boxes_sha256": "e639570d0e7413caa092995dc6a671b9dd2432beac4d53daa3ceb280d0ebdf92",
+      "rotated_sha256": "0ee5ebd6297a3cb1f969e6aa860bd5f1369f8336fe4d2652c43593f5fea1419c"
+    }
+  },
+  "results": {
+    "baseline": {
+      "ap": [
+        0.8029766626057502,
+        0.777907343476255,
+        0.7238501000053934,
+        0.6685331919347316,
+        0.591531946192941,
+        0.49507958024245974,
+        0.34776800017711673,
+        0.18839548283111987,
+        0.04337257884286125,
+        0.0020637516240311817
+      ],
+      "map50_95": 0.464147863793266,
+      "diagnostic_point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 265,
+          "fp": 55,
+          "fn": 109,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 96,
+            "fp": 22
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 10
+          },
+          "small": {
+            "images": 33,
+            "hits": 21,
+            "fp": 7
+          }
+        }
+      }
+    },
+    "full": {
+      "ap": [
+        0.7936454009460352,
+        0.7747574430548683,
+        0.7102647301558327,
+        0.6458134620626726,
+        0.5606150015451221,
+        0.45400107247845845,
+        0.30423024615154887,
+        0.14908575670856125,
+        0.027797556083957106,
+        0.0012453434527731825
+      ],
+      "map50_95": 0.44214560126398295,
+      "diagnostic_point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 213,
+          "fp": 24,
+          "fn": 161,
+          "negative_images": 481,
+          "false_positive_images": 9
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 53,
+            "fp": 3
+          },
+          "weak": {
+            "images": 54,
+            "hits": 13,
+            "fp": 1
+          },
+          "small": {
+            "images": 33,
+            "hits": 4,
+            "fp": 0
+          }
+        }
+      }
+    },
+    "assist": {
+      "ap": [
+        0.8049163861402521,
+        0.7842848636451254,
+        0.7270320203966053,
+        0.6632276536272137,
+        0.585075692688898,
+        0.4827839100091693,
+        0.33987037201082637,
+        0.1796012381233128,
+        0.04319241558012361,
+        0.0018792210346862503
+      ],
+      "map50_95": 0.46118637732562123,
+      "diagnostic_point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 252,
+          "fp": 37,
+          "fn": 122,
+          "negative_images": 481,
+          "false_positive_images": 10
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 83,
+            "fp": 9
+          },
+          "weak": {
+            "images": 54,
+            "hits": 26,
+            "fp": 3
+          },
+          "small": {
+            "images": 33,
+            "hits": 13,
+            "fp": 2
+          }
+        }
+      }
+    },
+    "K_full": {
+      "ap": [
+        0.7872748552508978,
+        0.7632684938190702,
+        0.7086349461430634,
+        0.6354221421439319,
+        0.5562318600853391,
+        0.417984289789952,
+        0.28371906088859644,
+        0.1259133253717932,
+        0.02999609295036765,
+        0.002482168067692137
+      ],
+      "map50_95": 0.43109272345107036,
+      "diagnostic_point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 242,
+          "fp": 32,
+          "fn": 132,
+          "negative_images": 481,
+          "false_positive_images": 10
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 74,
+            "fp": 7
+          },
+          "weak": {
+            "images": 54,
+            "hits": 22,
+            "fp": 1
+          },
+          "small": {
+            "images": 33,
+            "hits": 9,
+            "fp": 0
+          }
+        }
+      }
+    }
+  }
+}

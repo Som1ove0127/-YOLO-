@@ -10,6 +10,7 @@ import re
 from . import html as H
 
 DEV = [754, 273, 374, "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"]
+EXTERNAL = [35, 25, 31, "c762bb9fe7e53fd883d346b4e834b2324e5cc0fb713de755cc428cce55bf703d"]
 RING = [39, 15, 33, "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d"]
 START = "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
 STOVE = "4a4eb0122460e4975b04648db379b2bcf59bf5c96a1d57d48a83fc6fc3922b30"
@@ -19,7 +20,10 @@ DIM = "eee3d00289bc78d7f2ede07153076b67529573d8bd58ba89bf785a4d36354954"
 MEDIUM = "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95"
 GROUP_SHA = "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
 EXTENDED = "f34971c1ba7edcc273055320bc10d1988d163b50b352c02642d606792e0d3a7b"
-PARENTS = {"burner": EXTENDED, "warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
+I_CHECKPOINT = "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af"
+K_CHECKPOINT = "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec"
+PARENTS = {"transfer": I_CHECKPOINT, "oriented": K_CHECKPOINT,
+           "burner": EXTENDED, "warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
     "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
@@ -31,6 +35,8 @@ RUNS = {
     "flame_medium_0101": {"medium": "I · YOLO11m 迁移训练"},
     "flame_warm_0101": {"warm": "J · 明火扩充与去重"},
     "flame_burner_0101": {"burner": "K · 双灶漏标复核"},
+    "flame_transfer_next": {"transfer": "L · 中型模型补标微调"},
+    "flame_oriented_next": {"oriented": "M · 补样与旋转增强"},
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
 
@@ -82,7 +88,7 @@ def _curves(root: Path, accepted: dict) -> str:
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
                 epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
-                          "medium": 26, "warm": 8, "burner": 5}.get(key, 12)
+                          "medium": 26, "warm": 8, "burner": 5, "transfer": 9, "oriented": 6}.get(key, 12)
                 if not 2 <= epochs <= 26:
                     continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
@@ -113,15 +119,19 @@ def _curves(root: Path, accepted: dict) -> str:
         + H.table(["组别", "逐轮 mAP50–95", "起始", "峰值", "末轮"], lines) + '</details>')
 
 
-def _views(root: Path, accepted: dict, *, ring=False) -> str:
+def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
     """Separate multi-pass scores and their calibrated display threshold from the single-pass table."""
     rows = []
     best = 0.0
     split, counts, protocol = ("ring39", RING, dict(VAL, device="cpu")) if ring else ("dev", DEV, VAL)
-    groups = () if ring else (("pot", 127), ("weak", 54), ("small", 33))
+    if external:
+        split, counts = "external35", EXTERNAL
+    groups = () if ring or external else (("pot", 127), ("weak", 54), ("small", 33))
     ensembles = {"balanced": ("E + I", [2, 1], None), "triple": ("E + I + J", [2, 1, 1], "warm"),
-                 "equal_k": ("E + I + K", [1, 1, 1], "burner")}
-    for key in ("recover", "extended", "medium", "burner", *ensembles):
+                 "equal_k": ("E + I + K", [1, 1, 1], "burner"),
+                 "quad": ("E + I + K + M", [1, 1, 1, 1], "burner")}
+    keys = ("burner", "equal_k", "quad") if external else ("recover", "extended", "medium", "burner", *ensembles)
+    for key in keys:
         primary = "recover" if key in ensembles else key
         if primary not in accepted:
             continue
@@ -130,7 +140,7 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
             item = json.loads(path.read_bytes())
             if (item["model"] != key or item["split"] != split or item["counts"] != counts[:3]
                     or item["split_sha256"] != counts[3] or item["sha256"] != accepted[primary][1]
-                    or (not ring and item["group_sha256"] != GROUP_SHA)
+                    or (groups and item["group_sha256"] != GROUP_SHA)
                     or any(item["val"][k] != v for k, v in protocol.items())):
                 continue
             if key in ensembles:
@@ -139,12 +149,14 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
                         or item["weights"] != weights or item["passes"] != 4 * len(weights)
                         or (third and (third not in accepted or item["third_sha256"] != accepted[third][1]))):
                     continue
+                if key == "quad" and ("oriented" not in accepted or item["fourth_sha256"] != accepted["oriented"][1]):
+                    continue
                 label = f"{title} · {4 * len(weights)} 次推理"
             else:
                 label = accepted[key][0] + " · 4 次"
             _validate_scores(item, .30, counts)
             point = item["operating_point"]
-            hits = [str(point["tp"])] if ring else []
+            hits = [str(point["tp"])] if ring or external else []
             for name, n in groups:
                 group = item["groups"][name]
                 if group["images"] != n or type(group["hits"]) is not int or not 0 <= group["hits"] <= n:
@@ -158,6 +170,13 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
             continue
     if not rows:
         return ""
+    if external:
+        return (
+            '<details class="model-notes" data-external-views><summary>外部图片复核 · 35 张历史样本</summary>'
+            '<p>共 25 张有火图、10 张空标注图、31 个框。该批图片已用于历史对比，样本量小，'
+            '不能代替独立现场验证。请将下表与开发集分开解读。</p>'
+            + H.table(["版本", "mAP50", "AP75", "mAP50–95", "命中框", "误检 / 漏检"], rows)
+            + '<p>同一批原图，GPU 输入 640，批量 4。误检与漏检按融合分数 0.30、IoU 0.50 统计。</p></details>')
     if ring:
         return (
             '<details class="model-notes" data-ring-views><summary>灶具图片专项复查 · 39 张小样本</summary>'
@@ -168,10 +187,10 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
     return (
         f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
         '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
-        '对位置一致的框加权。每个模型推理 4 次。E + I 权重为 2∶1，E + I + J 为 2∶1∶1，E + I + K 等权。</p>'
+        '对位置一致的框加权。每个模型推理 4 次。E + I 权重为 2∶1，E + I + J 为 2∶1∶1，E + I + K 和 E + I + K + M 均为等权。</p>'
         + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
         + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
-          '在「本地图片检测」可按已安装权重选择单、双或三模型复查，模型越多耗时越长。实时监测保持原配置。</p></details>')
+          '在「本地图片检测」可按已安装权重选择单模型或多模型复查，模型越多耗时越长。实时监测保持原配置。</p></details>')
 
 
 def _focus(root: Path, accepted: dict) -> str:
@@ -299,7 +318,7 @@ def render(root: Path) -> str:
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
-        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _views(root, accepted, ring=True) + _supplement(root, accepted) +
+        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
         '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'

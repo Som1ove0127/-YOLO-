@@ -114,16 +114,21 @@ def run():
         capture("flame-groups")
         js("groups.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
-        assert js("views.querySelectorAll('tbody tr').length") == 7
+        assert js("views.querySelectorAll('tbody tr').length") == 8
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-views")
         js("views.open=false")
         js("var rings=document.querySelector('[data-ring-views]');rings.open=true;rings.scrollIntoView()")
-        assert js("rings.querySelectorAll('tbody tr').length") == 6
+        assert js("rings.querySelectorAll('tbody tr').length") == 7
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("ring-views")
         js("rings.open=false")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 11
+        js("var ext=document.querySelector('[data-external-views]');ext.open=true;ext.scrollIntoView()")
+        assert js("ext.querySelectorAll('tbody tr').length") == 3
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        capture("external-views")
+        js("ext.open=false")
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 13
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
         js("chart.open=false;window.scrollTo(0,0)")
@@ -160,7 +165,8 @@ def run():
         assert js("!!document.querySelector('[name=image_model] option[value=triple]')")
         assert js("!!document.querySelector('[name=image_model] option[value=burner]')")
         assert js("!!document.querySelector('[name=image_model] option[value=equal_k]')")
-        js("document.querySelector('[name=image_model]').value='equal_k'")
+        assert js("!!document.querySelector('[name=image_model] option[value=quad]')")
+        js("document.querySelector('[name=image_model]').value='quad'")
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("image-review")
         win.web.setUrl(ui["QUrl"](owner.url))
