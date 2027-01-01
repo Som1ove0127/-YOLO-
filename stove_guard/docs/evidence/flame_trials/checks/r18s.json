@@ -1,0 +1,72 @@
+{
+  "model": "r18s",
+  "weight_sha256": "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed",
+  "manifest_sha256": "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d",
+  "map50": 0.7049664643883743,
+  "map75": 0.3708370837083708,
+  "map50_95": 0.3667606526713934,
+  "fixed": {
+    "tp": 17,
+    "fp": 0,
+    "fn": 16,
+    "false_positive_images": 0
+  },
+  "video_sha256": "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d",
+  "replay": {
+    "flame": "r18s",
+    "warm": true,
+    "cookware": "r15",
+    "flame_size": 960,
+    "zoom": true,
+    "sha256": {
+      "weights": "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed",
+      "cookware_weights": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+      "coco_model": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+      "warm_weights": "3dfab90d85b8c181de249ff4fb73f96a436f4685c0252bf1615a8bd63b616592"
+    },
+    "counts": {
+      "frames": 125,
+      "frame_flame": 123,
+      "frame_person": 58,
+      "flame": 123,
+      "person": 61,
+      "pot": 123
+    },
+    "votes_only": {
+      "changes": [
+        [
+          14.583,
+          "notice"
+        ],
+        [
+          17.792,
+          "warning"
+        ],
+        [
+          20.792,
+          "emergency"
+        ]
+      ],
+      "max_away": 12.21,
+      "pending": 0
+    },
+    "frame_guard": {
+      "changes": [
+        [
+          14.583,
+          "notice"
+        ],
+        [
+          17.792,
+          "warning"
+        ],
+        [
+          20.792,
+          "emergency"
+        ]
+      ],
+      "max_away": 12.21,
+      "pending": 0
+    }
+  }
+}

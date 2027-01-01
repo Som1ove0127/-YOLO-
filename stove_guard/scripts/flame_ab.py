@@ -21,7 +21,7 @@ SPLITS = {
     "dev": (754, 273, 374, "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"),
     "legacy": (50, 33, 48, "ddd4482ce7558b8153c9d356c3d64f036a6b5049afdb9f260560d4daf2bbca49"),
 }
-TRAIN = dict(imgsz=640, epochs=12, patience=12, batch=8, workers=2, device=0,
+TRAIN = dict(imgsz=640, epochs=12, patience=12, batch=8, workers=0, device=0,
              amp=False, cache=False, seed=42, deterministic=True, optimizer="AdamW",
              lr0=.0001, warmup_epochs=1, warmup_bias_lr=.001, cos_lr=True,
              mosaic=0., close_mosaic=0, degrees=2, scale=.15, translate=.05,
@@ -131,11 +131,11 @@ def operating_point(rows, split):
                 false_positive_images=sum(int(m["fp"] > 0) for m in negatives))
 
 
-def evaluate(folder, run, name, weight):
+def evaluate(folder, run, name, weight, *, splits=("dev",)):
     from ultralytics import YOLO
 
     digest = sha(weight)
-    for key in ("dev", "legacy"):
+    for key in splits:
         tag = f"{name}_{key}"
         metrics = YOLO(str(weight)).val(
             data=str(folder / f"{key}.yaml"), project=str(run), name=tag, **VAL)
@@ -155,11 +155,13 @@ def evaluate(folder, run, name, weight):
         print(tag, row, flush=True)
 
 
-def verify_training_inputs(trainer):
-    for key, loader in [(trainer.args.name, trainer.train_loader), ("dev", trainer.test_loader)]:
+def verify_training_inputs(trainer, *, train_split=None):
+    expected = train_split if train_split is not None else SPLITS[trainer.args.name]
+    for key, loader, fingerprint in [(trainer.args.name, trainer.train_loader, expected),
+                                     ("dev", trainer.test_loader, SPLITS["dev"])]:
         ds = loader.dataset
         boxes = [len(r["cls"]) for r in ds.labels]
-        if (len(ds), sum(bool(n) for n in boxes), sum(boxes)) != SPLITS[key][:3]:
+        if (len(ds), sum(bool(n) for n in boxes), sum(boxes)) != fingerprint[:3]:
             raise ValueError(f"Loader changed {key} counts")
 
 

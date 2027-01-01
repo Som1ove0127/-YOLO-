@@ -1,0 +1,26 @@
+{
+  "ultralytics": "8.4.262",
+  "torch": "2.14.1+cu130",
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "splits": {
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ]
+  },
+  "start_sha256": "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
+}

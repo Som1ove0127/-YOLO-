@@ -104,6 +104,14 @@ def run():
         win.web.setUrl(ui["QUrl"](owner.url + "models"))
         wait(lambda: js("!!document.querySelector('[data-host-resources]')"), "models")
         wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r18_flame_s_42", "R18S primary")
+        assert js("document.body.innerText.includes('火焰定位复测')")
+        assert js("document.body.innerText.includes('专项复核')")
+        assert js("document.documentElement.scrollWidth <= window.innerWidth")
+        capture("flame-evidence")
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 4
+        js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
+        capture("flame-curves")
+        js("chart.open=false;window.scrollTo(0,0)")
         assert js("document.body.innerText.includes('R18S + R13 暖色复查 · 组合复测')")
         js("var runs=document.querySelector('[data-mv-run]');runs.value='r13';runs.dispatchEvent(new Event('change'))")
         assert js("document.querySelector('[data-mv-origin]').textContent.includes('插值')")
@@ -119,6 +127,16 @@ def run():
             js("Array.from(document.querySelectorAll('summary')).find(n=>n.innerText.includes('降低阈值')).click()")
             assert js("document.body.innerText.includes('23.4%–59.3%')")
         assert js("document.documentElement.scrollWidth <= innerWidth")
+        if js("!!document.querySelector('[name=weights_path] option[value=r19-u2-stove]')"):
+            for choice, active in [("r19-u2-stove", True), ("auto", False)]:
+                js(f"""(() => {{
+                    const input = document.querySelector('select[name=weights_path]');
+                    input.value = '{choice}';
+                    input.form.requestSubmit();
+                }})()""")
+                wait(lambda: js("document.querySelector('.hero')?.innerText.includes('R19-U2-STOVE')") is active,
+                     f"flame selection {choice}")
+                assert bool(owner.service.settings["weights_path"]) == active
         win.web.setUrl(ui["QUrl"](owner.url))
         wait(lambda: js("!!document.querySelector('#recent-events')"), "overview")
         dialog = ui["SettingsDialog"](win)

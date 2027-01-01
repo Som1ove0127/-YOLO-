@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key, r18s_input_size
+from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_TRIAL, POT, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -839,8 +839,8 @@ class MonitorService:
         size = int(s["imgsz"])
         flame_size = r18s_input_size(int(row.get("width") or 0), size) if r18s else None
         # Small burners disappear at 640 on the HD regression clip. Only
-        # override the base size for this validated checkpoint and source.
-        if hd_replay and key == "r19-u2-640" and size == 640:
+        # override the base size for validated checkpoints and this source.
+        if hd_replay and key in HD_REPLAY_MODELS and size == 640:
             flame_size = 960
         return DetectorConfig(
             flame_imgsz=flame_size,

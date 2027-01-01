@@ -1,0 +1,84 @@
+{
+  "u2_640": {
+    "sha256": "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371",
+    "sources": {
+      "fyp_pot_fire": {
+        "images": 153,
+        "positives": 92,
+        "targets": 110,
+        "tp": 70,
+        "fp": 16,
+        "fn": 40,
+        "negative_hits": 1
+      },
+      "kitchen_detection": {
+        "images": 385,
+        "positives": 54,
+        "targets": 85,
+        "tp": 44,
+        "fp": 21,
+        "fn": 41,
+        "negative_hits": 1
+      },
+      "kitchen_safety": {
+        "images": 181,
+        "positives": 92,
+        "targets": 112,
+        "tp": 75,
+        "fp": 25,
+        "fn": 37,
+        "negative_hits": 7
+      },
+      "stove_with_fire": {
+        "images": 35,
+        "positives": 35,
+        "targets": 67,
+        "tp": 67,
+        "fp": 2,
+        "fn": 0,
+        "negative_hits": 0
+      }
+    }
+  },
+  "stove": {
+    "sha256": "4a4eb0122460e4975b04648db379b2bcf59bf5c96a1d57d48a83fc6fc3922b30",
+    "sources": {
+      "fyp_pot_fire": {
+        "images": 153,
+        "positives": 92,
+        "targets": 110,
+        "tp": 64,
+        "fp": 11,
+        "fn": 46,
+        "negative_hits": 1
+      },
+      "kitchen_detection": {
+        "images": 385,
+        "positives": 54,
+        "targets": 85,
+        "tp": 44,
+        "fp": 15,
+        "fn": 41,
+        "negative_hits": 1
+      },
+      "kitchen_safety": {
+        "images": 181,
+        "positives": 92,
+        "targets": 112,
+        "tp": 80,
+        "fp": 23,
+        "fn": 32,
+        "negative_hits": 8
+      },
+      "stove_with_fire": {
+        "images": 35,
+        "positives": 35,
+        "targets": 67,
+        "tp": 67,
+        "fp": 2,
+        "fn": 0,
+        "negative_hits": 0
+      }
+    }
+  }
+}

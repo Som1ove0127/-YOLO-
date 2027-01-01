@@ -2,7 +2,11 @@
 
 from pathlib import Path
 
+U2_STOVE = "r19-u2-stove"
+HD_REPLAY_MODELS = frozenset({"r19-u2-640", U2_STOVE})
+
 FLAME = {
+    U2_STOVE: "models/runs/flame_ab_0101/stove/weights/best.pt",
     "r19-u2-640": "models/runs/r19_u2_640/weights/best.pt",
     "r19-u2-960": "models/runs/r19_u2_960/weights/best.pt",
     "r18s": "models/runs/r18_flame_s_42/weights/best.pt",

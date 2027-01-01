@@ -55,6 +55,18 @@ def payload():
                      "round14/profiles.json", "round14/ap.json", "round15/comparison.json", "round18/warm.json",
                      "round16/comparison.json", "round17/thresholds.json", "round18/comparison.json", "round18/pot_comparison.json", "round18/nist.json", "round18/r18_flame_n_42.csv", "round18/r18_flame_s_42.csv", "round18/r18_flame_r13_42.csv", "round18/r18_flame_n_73.csv", "round18/r18_cookware_42.csv"):
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
+    # Aggregate evaluation summaries only. Never bundle source images or video.
+    trials = ROOT / "docs/evidence/flame_trials"
+    for folder, keys in (("reference", ("r18s",)),
+                         ("flame_ab_0101", ("u2_640", "u2_960", "control", "stove")),
+                         ("flame_localize_0101", ("relabel", "box_dfl"))):
+        for name in ["protocol.json", *(key + "_dev.json" for key in keys), *(key + ".csv" for key in keys)]:
+            if (trials / folder / name).is_file():
+                copy(trials / folder / name, evidence / "flame_trials" / folder / name)
+        for key in keys:
+            record = trials / "checks" / (key + ".json")
+            if record.is_file():
+                copy(record, evidence / "flame_trials/checks" / record.name)
     sys.path.insert(0, str(ROOT / "src"))
     from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL
     for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL,

@@ -1,0 +1,183 @@
+"""Render only like-for-like development evaluations, independent of deployment settings."""
+from __future__ import annotations
+
+import csv
+import json
+import math
+from pathlib import Path
+import re
+
+from . import html as H
+
+DEV = [754, 273, 374, "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"]
+START = "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
+R18S = "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed"
+RUNS = {
+    "reference": {"r18s": "R18S · 单模型"},
+    "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
+                      "control": "A · 清洗训练集", "stove": "B · 增加灶火样本"},
+    "flame_localize_0101": {"relabel": "C · 修订训练框", "box_dfl": "D · 加强定位损失"},
+}
+VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
+
+
+def read_record(path: Path, key: str) -> dict:
+    protocol = json.loads((path.parent / "protocol.json").read_bytes())
+    row = json.loads(path.read_bytes())
+    if (protocol["splits"]["dev"] != DEV or protocol["start_sha256"] != START
+            or any(protocol["val"][k] != v for k, v in VAL.items())
+            or protocol["ultralytics"] != "8.4.262" or protocol["torch"] != "2.14.1+cu130"):
+        raise ValueError("Different validation protocol")
+    if (row["model"] != key or row["split"] != "dev" or row["counts"] != DEV[:3]
+            or row["split_sha256"] != DEV[3] or not re.fullmatch("[a-f0-9]{64}", row["sha256"])
+            or (key == "u2_640" and row["sha256"] != START)
+            or (key == "r18s" and row["sha256"] != R18S)):
+        raise ValueError("Different validation inputs")
+    aps = row["ap_by_iou"]
+    if not isinstance(aps, list) or len(aps) != 10 or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in aps):
+        raise ValueError("Invalid AP curve")
+    for metric, value in (("map50", aps[0]), ("map75", aps[5]), ("map50_95", sum(aps) / 10)):
+        if not math.isclose(row[metric], value, abs_tol=1e-8):
+            raise ValueError("AP summary mismatch")
+    op = row["operating_point"]
+    counts = [op[k] for k in ("tp", "fp", "fn", "negative_images", "false_positive_images")]
+    if (op["conf"] != .45 or op["match_iou"] != .5 or any(type(n) is not int or n < 0 for n in counts)
+            or op["tp"] + op["fn"] != DEV[2] or op["negative_images"] != DEV[0] - DEV[1]
+            or op["false_positive_images"] > min(op["negative_images"], op["fp"])):
+        raise ValueError("Fixed operating point mismatch")
+    return row
+
+
+def _curves(root: Path, accepted: dict) -> str:
+    """Show complete epoch logs only for the matching frozen checkpoints."""
+    base = root / "docs/evidence/flame_trials"
+    series = []
+    for folder, models in RUNS.items():
+        for key, label in models.items():
+            if key not in accepted or key in ("r18s", "u2_640", "u2_960"):
+                continue
+            try:
+                saved = read_record(base / folder / f"{key}_dev.json", key)
+                if saved["sha256"] != accepted[key][1]:
+                    continue
+                with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
+                    rows = list(csv.DictReader(f))
+                if [int(r["epoch"]) for r in rows] != list(range(1, 13)):
+                    continue
+                values = [float(r["metrics/mAP50-95(B)"]) for r in rows]
+                if all(0 <= v <= 1 for v in values):
+                    series.append((label, values))
+            except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError, csv.Error):
+                continue
+    if not series:
+        return ""
+    low = max(0, min(math.floor(min(v) * 100) for _, v in series) - 1)
+    high = min(100, max(math.ceil(max(v) * 100) for _, v in series) + 1)
+    lines = []
+    for label, values in series:
+        points = [(4 + i * 20, 60 - (v * 100 - low) * 56 / (high - low)) for i, v in enumerate(values)]
+        best = values.index(max(values))
+        coords = " ".join(f"{x},{y:.2f}" for x, y in points)
+        numbers = "、".join(f"{v:.2%}" for v in values)
+        chart = (
+            f'<svg width="228" height="64" viewBox="0 0 228 64" role="img" aria-label="第 1 至 12 轮 {numbers}">'
+            f'<title>{numbers}</title><polyline fill="none" stroke="currentColor" stroke-width="2" points="{coords}"/>'
+            f'<circle cx="{points[best][0]}" cy="{points[best][1]:.2f}" r="4" fill="currentColor"/></svg>')
+        lines.append([label, chart, f"{values[0]:.2%}", f"第 {best + 1} 轮 · {values[best]:.2%}", f"{values[-1]:.2%}"])
+    return (
+        '<details class="model-notes" data-flame-curves><summary>微调曲线 · 每组 12 轮</summary>'
+        f'<p>纵轴统一为 {low}% 至 {high}%，圆点标出最高值。曲线取自训练日志，每轮验证的批量与上表独立复测不同。</p>'
+        + H.table(["组别", "逐轮 mAP50–95", "起始", "峰值", "末轮"], lines) + '</details>')
+
+
+def _supplement(root: Path, accepted: dict) -> str:
+    """Only show frozen stress and clip results for the matching checkpoint."""
+    checks = root / "docs/evidence/flame_trials/checks"
+    expected = dict(accepted)
+    expected["r18s"] = ("R18S", R18S)
+    rows = []
+    for key, (label, weight) in expected.items():
+        try:
+            row = json.loads((checks / f"{key}.json").read_bytes())
+            replay = row["replay"]
+            hashes = replay["sha256"]
+            if (row["model"] != key or row["weight_sha256"] != weight or hashes["weights"] != weight
+                    or row["manifest_sha256"] != "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d"
+                    or row["video_sha256"] != "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d"
+                    or replay["flame"] != key or replay["warm"] != (key == "r18s")
+                    or replay["flame_size"] != 960 or replay["cookware"] != "r15"
+                    or not replay["zoom"] or replay["counts"]["frames"] != 125):
+                continue
+            hits = replay["counts"]["frame_flame"]
+            op = row["fixed"]
+            events = replay["frame_guard"]["changes"]
+            if (not all(0 <= row[k] <= 1 for k in ("map50", "map50_95"))
+                    or not all(type(v) is int and v >= 0 for v in [hits, op["tp"], op["fp"], op["fn"]])
+                    or hits > 125 or op["tp"] + op["fn"] != 33):
+                continue
+            stages = [next((f"{t:.2f}" for t, k in events if k == level and 0 <= t <= 25), "—")
+                      for level in ("notice", "warning", "emergency")]
+            rows.append([label, f'{row["map50"]:.2%}', f'{row["map50_95"]:.2%}',
+                         f'{op["tp"]} / {op["fp"]} / {op["fn"]}', f"{hits} / 125", " / ".join(stages)])
+        except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+            continue
+    if not rows:
+        return ""
+    table = H.table(["版本", "专项 mAP50", "专项 mAP50–95", "命中 / 误检 / 漏检",
+                     "有火帧", "轻提示 / 警示 / 紧急（秒）"], rows)
+    return (
+        '<details class="model-notes"><summary>专项复核 · 39 张灶具图与 25 秒视频</summary>'
+        '<p>图像检查含 15 张有火图、24 张无火图，共 33 个重新标注的火焰框。来源曾做过初筛，'
+        '样本少，结果不计入上方 754 张开发图的目标判断。图片统一输入 640，均使用单模型。</p>'
+        + table +
+        '<p>视频每秒取 5 帧，火焰输入 960，开启灶台局部复查。R18S 回放额外启用 R13。'
+        '预警阈值临时设为 2、5、8 秒。表中时间从视频开头算起，有火帧是模型检出数，未逐帧核对真值。</p>'
+        '</details>')
+
+
+
+def render(root: Path) -> str:
+    rows, excluded, accepted = [], [], {}
+    for run, labels in RUNS.items():
+        for key, title in labels.items():
+            path = root / "models/runs" / run / f"{key}_dev.json"
+            if not path.is_file():
+                path = root / "docs/evidence/flame_trials" / run / path.name
+            if not path.is_file():
+                continue
+            try:
+                row = read_record(path, key)
+            except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+                excluded.append(title)
+                continue
+            rows.append((title, row))
+            accepted[key] = (title, row["sha256"])
+    if not rows and not excluded:
+        return ""
+    note = ""
+    if excluded:
+        note = '<p class="hint">记录不完整或评测条件不一致，已略过 ' + H.esc("、".join(excluded)) + "。</p>"
+    if not rows:
+        return H.card("火焰定位复测", note)
+
+    title, top = max(rows, key=lambda item: item[1]["map50_95"])
+    gap = .5 - top["map50_95"]
+    progress = "本开发集已达标" if gap <= 0 else (
+        "差距不足 0.01 个百分点" if gap < .0001 else f"距离目标还差 {gap * 100:.2f} 个百分点")
+    lines = []
+    for label, data in rows:
+        point = data["operating_point"]
+        lines.append([label, f'{data["map50"]:.2%}', f'{data["map75"]:.2%}',
+                      f'<strong>{data["map50_95"]:.2%}</strong>', str(point["fp"]), str(point["fn"]),
+                      f'{point["false_positive_images"]} / {point["negative_images"]}', data["sha256"][:10]])
+    table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
+    body = (
+        f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。仅列出已复测的单模型。</p>'
+        + table + note + _curves(root, accepted) + _supplement(root, accepted) +
+        '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
+        '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
+        '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'
+        '<p>负图误检表示至少检出一个火焰框的无火图片数。权重摘要取 SHA-256 前 10 位。'
+        '原 50 张验证图与 R18 训练图片重叠，未计入本表。本组结果只用于开发选型，不能代表家庭现场表现。</p>'
+        '</details>')
+    return H.card("火焰定位复测", body, subtitle="754 张开发图 · mAP50–95 目标 50% · 不改变当前检测配置")

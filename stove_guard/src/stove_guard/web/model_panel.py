@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 
-from ..profiles import FLAME, POT, model_key
+from ..profiles import FLAME, POT, U2_STOVE, model_key
 from . import html as H
 
 _lock = threading.Lock()
@@ -363,6 +363,9 @@ def panel(req, root, config, requested=False):
     if req.is_admin:
         controls = []
         candidates = {
+            ("火焰", U2_STOVE): "U2-STOVE · B 组灶火补样（候选）",
+            ("火焰", "r19-u2-640"): "U2-640 · 定位基线",
+            ("火焰", "r19-u2-960"): "U2-960 · 高分辨率候选",
             ("火焰", "r18s"): "R18S · YOLO11s / 42",
             ("火焰", "r13"): "R13 · 历史基线",
             ("火焰", "r14"): "R14 · 蓝火专项候选",

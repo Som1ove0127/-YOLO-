@@ -20,8 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "docs/evidence/round18/r18s_warm_cpu.json"
 
 
-def replay(video, reference, key, warm, pot, size, zoom):
-    paths = dict(weights=FLAME[key], cookware_weights=POT[pot], coco_model="models/pretrained/yolo11n.pt")
+def replay(video, reference, key, warm, pot, size, zoom, *, flame_path=None):
+    paths = dict(weights=flame_path or FLAME[key], cookware_weights=POT[pot], coco_model="models/pretrained/yolo11n.pt")
     if warm:
         paths["warm_weights"] = FLAME["r13"]
     hashes = {role: sha256(ROOT / path) for role, path in paths.items()}

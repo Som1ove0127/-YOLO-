@@ -1,0 +1,92 @@
+{
+  "train": {
+    "r18s": {
+      "images": 249,
+      "distinct": 249
+    },
+    "u2_640": {
+      "images": 4026,
+      "distinct": 4014
+    },
+    "control": {
+      "images": 1421,
+      "distinct": 1421
+    },
+    "stove": {
+      "images": 1481,
+      "distinct": 1481
+    }
+  },
+  "evaluation": {
+    "legacy50": {
+      "images": 50,
+      "distinct": 50,
+      "matches": {
+        "r18s": 50,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "dev754": {
+      "images": 754,
+      "distinct": 754,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "test24": {
+      "images": 24,
+      "distinct": 24,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "external35": {
+      "images": 35,
+      "distinct": 35,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "mixed1819": {
+      "images": 1819,
+      "distinct": 1819,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 2,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "unseen646": {
+      "images": 646,
+      "distinct": 646,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    },
+    "ring39": {
+      "images": 39,
+      "distinct": 39,
+      "matches": {
+        "r18s": 0,
+        "u2_640": 0,
+        "control": 0,
+        "stove": 0
+      }
+    }
+  }
+}

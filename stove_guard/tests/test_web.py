@@ -1379,6 +1379,7 @@ def test_training_dashboard_separates_config_baselines_and_experiments(site):
     client.login("admin", "Admin12345")
     service.update_settings({"weights_path": FLAME["v7"], "cookware_weights_path": POT["v2"]})
     page = client.get("/models").text
+    assert "火焰定位复测" in page and "专项复核" in page and "39 张灶具图" in page
     assert "当前全局检测配置" in page and "火焰 V7" in page and "锅具 V2" in page
     assert "R18S 单模型" in page and "R18S + R13 暖色复查 · 组合复测" in page
     assert "组合未测 mAP" in page and "41/50" in page
@@ -1392,18 +1393,19 @@ def test_training_dashboard_separates_config_baselines_and_experiments(site):
     assert service.settings["weights_path"] == FLAME["v7"]
 
 
-def test_u2_640_hd_replay_size_is_scoped_and_traceable(site, monkeypatch):
+@pytest.mark.parametrize("profile", ["r19-u2-640", "r19-u2-stove"])
+def test_u2_640_hd_replay_size_is_scoped_and_traceable(site, monkeypatch, profile):
     from stove_guard.profiles import FLAME
     from stove_guard.state_machine import Thresholds
 
     service = site["service"]
     monkeypatch.setattr(service, "_replay_camera_id", "9")
     monkeypatch.setattr(service, "_replay_thresholds", Thresholds(2, 5, 8))
-    row = dict(id=9, source="file:local.mp4", width=1280, weights=FLAME["r19-u2-640"], name="clip")
+    row = dict(id=9, source="file:local.mp4", width=1280, weights=FLAME[profile], name="clip")
     config = service._detector_config(row)
     assert config.flame_imgsz == 960 and config.imgsz == 640 and not config.warm_weights
     policy = service._create_runtime(row).recorder.policy
-    assert "r19-u2-640-input960" in policy.model_version and "frame-v1" in policy.rule_version
+    assert f"{profile}-input960" in policy.model_version and "frame-v1" in policy.rule_version
     for change in (dict(source="0"), dict(id=8), dict(width=720), dict(weights=FLAME["r19-u2-960"])):
         assert service._detector_config({**row, **change}).flame_imgsz is None
     service.update_settings({"imgsz": 832})
@@ -1433,3 +1435,22 @@ def test_r18s_automatic_pair_and_manual_override(site, tmp_path, monkeypatch):
     assert service._detector_config({"width": 1280}, project_root=tmp_path).flame_imgsz == 832
     old = service._detector_config({"weights": FLAME["r13"]}, project_root=tmp_path)
     assert old.weights == str(warm) and not old.warm_weights and not old.flame_imgsz
+
+
+def test_stove_candidate_is_explicit_and_reversible(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, U2_STOVE, default_flame
+
+    client, service = site["client"], site["service"]
+    client.login("admin", "Admin12345")
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    path = tmp_path / FLAME[U2_STOVE]
+    form = dict(csrf=client.csrf, weights_path=U2_STOVE, cookware_weights_path="keep", confidence="keep")
+    assert "err=" in client.post("/models/select", form=form).headers["location"]
+    path.parent.mkdir(parents=True)
+    path.touch()
+    assert default_flame(tmp_path) is None
+    assert "B 组灶火补样" in client.get("/models").text
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    assert service.settings["weights_path"] == FLAME[U2_STOVE]
+    assert "flash=" in client.post("/models/select", form=dict(form, weights_path="auto")).headers["location"]
+    assert not service.settings["weights_path"]
