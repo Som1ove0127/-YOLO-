@@ -19,7 +19,7 @@ DIM = "eee3d00289bc78d7f2ede07153076b67529573d8bd58ba89bf785a4d36354954"
 MEDIUM = "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95"
 GROUP_SHA = "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
 EXTENDED = "f34971c1ba7edcc273055320bc10d1988d163b50b352c02642d606792e0d3a7b"
-PARENTS = {"warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
+PARENTS = {"burner": EXTENDED, "warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
     "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
@@ -30,6 +30,7 @@ RUNS = {
     "flame_expand_0101": {"extended": "H · 明火和灯光补样"},
     "flame_medium_0101": {"medium": "I · YOLO11m 迁移训练"},
     "flame_warm_0101": {"warm": "J · 明火扩充与去重"},
+    "flame_burner_0101": {"burner": "K · 双灶漏标复核"},
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
 
@@ -81,7 +82,7 @@ def _curves(root: Path, accepted: dict) -> str:
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
                 epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
-                          "medium": 26, "warm": 8}.get(key, 12)
+                          "medium": 26, "warm": 8, "burner": 5}.get(key, 12)
                 if not 2 <= epochs <= 26:
                     continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
@@ -118,8 +119,10 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
     best = 0.0
     split, counts, protocol = ("ring39", RING, dict(VAL, device="cpu")) if ring else ("dev", DEV, VAL)
     groups = () if ring else (("pot", 127), ("weak", 54), ("small", 33))
-    for key in ("recover", "extended", "medium", "balanced", "triple"):
-        primary = "recover" if key in ("balanced", "triple") else key
+    ensembles = {"balanced": ("E + I", [2, 1], None), "triple": ("E + I + J", [2, 1, 1], "warm"),
+                 "equal_k": ("E + I + K", [1, 1, 1], "burner")}
+    for key in ("recover", "extended", "medium", "burner", *ensembles):
+        primary = "recover" if key in ensembles else key
         if primary not in accepted:
             continue
         path = root / "docs/evidence/flame_trials/views" / f"{key}_{split}.json"
@@ -130,13 +133,15 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
                     or (not ring and item["group_sha256"] != GROUP_SHA)
                     or any(item["val"][k] != v for k, v in protocol.items())):
                 continue
-            if key in ("balanced", "triple") and (
-                    "medium" not in accepted or item["secondary_sha256"] != accepted["medium"][1]
-                    or item["weights"] != ([2, 1] if key == "balanced" else [2, 1, 1])
-                    or item["passes"] != (8 if key == "balanced" else 12)):
-                continue
-            if key == "triple" and ("warm" not in accepted or item["third_sha256"] != accepted["warm"][1]):
-                continue
+            if key in ensembles:
+                title, weights, third = ensembles[key]
+                if ("medium" not in accepted or item["secondary_sha256"] != accepted["medium"][1]
+                        or item["weights"] != weights or item["passes"] != 4 * len(weights)
+                        or (third and (third not in accepted or item["third_sha256"] != accepted[third][1]))):
+                    continue
+                label = f"{title} · {4 * len(weights)} 次推理"
+            else:
+                label = accepted[key][0] + " · 4 次"
             _validate_scores(item, .30, counts)
             point = item["operating_point"]
             hits = [str(point["tp"])] if ring else []
@@ -146,9 +151,6 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
                     raise ValueError("Different group")
                 hits.append(f'{group["hits"]}/{n}')
             best = max(best, item["map50_95"])
-            label = {"balanced": "E + I · 8 次推理", "triple": "E + I + J · 12 次推理"}.get(key)
-            if not label:
-                label = accepted[key][0] + " · 4 次"
             rows.append([label, f'{item["map50"]:.2%}', f'{item["map75"]:.2%}',
                          f'<strong>{item["map50_95"]:.2%}</strong>', *hits,
                          f'{point["fp"]} / {point["fn"]}'])
@@ -166,7 +168,7 @@ def _views(root: Path, accepted: dict, *, ring=False) -> str:
     return (
         f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
         '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
-        '对位置一致的框加权。每个模型推理 4 次。双模型权重为 2∶1，三模型为 2∶1∶1。</p>'
+        '对位置一致的框加权。每个模型推理 4 次。E + I 权重为 2∶1，E + I + J 为 2∶1∶1，E + I + K 等权。</p>'
         + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
         + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
           '在「本地图片检测」可按已安装权重选择单、双或三模型复查，模型越多耗时越长。实时监测保持原配置。</p></details>')

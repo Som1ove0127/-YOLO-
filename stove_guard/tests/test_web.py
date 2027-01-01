@@ -1073,16 +1073,17 @@ def test_image_trial_is_per_request(site, monkeypatch):
     client = site["client"]
     client.login("viewer","Viewer12345")
     called = []
-    def fake(frame, *, trial=False, review=False, joint=False, triple=False):
-        called.append((trial, review, joint, triple))
+    def fake(frame, *, trial=False, review=False, joint=False, triple=False, burner=False, equal_k=False):
+        called.append((trial, review, joint, triple, burner, equal_k))
         return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
     monkeypatch.setattr(site["service"], "detect_image", fake)
     data = io.BytesIO()
     Image.new("RGB", (90, 90)).save(data, format="PNG")
     payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
-    for choice, status in [("v11",200),("review",200),("joint",200),("triple",200),("current",200),("invalid",400)]:
+    for choice, status in [("v11",200),("review",200),("joint",200),("triple",200),
+                           ("burner",200),("equal_k",200),("current",200),("invalid",400)]:
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
-    assert called == [tuple(i == j for j in range(4)) for i in range(5)]
+    assert called == [tuple(i == j for j in range(6)) for i in range(7)]
     assert site["storage"].count_events() == 0
 
 
@@ -1489,4 +1490,9 @@ def test_triple_review_missing_third_checkpoint(site, monkeypatch, tmp_path):
         service.detect_image(frame, triple=True, joint=True)
     with pytest.raises(RuntimeError, match="缺少 J 组"):
         service.detect_image(frame, triple=True)
+    monkeypatch.setattr(api, "IMAGE_BURNER", str(tmp_path / "missing-k.pt"))
+    with pytest.raises(RuntimeError, match="缺少 K 组"):
+        service.detect_image(frame, equal_k=True)
+    with pytest.raises(RuntimeError, match="缺少 K 组"):
+        service.detect_image(frame, burner=True)
     assert before == service.settings and site["storage"].count_events() == 0

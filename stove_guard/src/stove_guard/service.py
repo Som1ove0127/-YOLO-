@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
+from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_BURNER, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -869,21 +869,24 @@ class MonitorService:
 
     # --------------------------------------------------------------------- APIs
     def detect_image(self, frame: np.ndarray, *, trial: bool = False, review: bool = False,
-                     joint: bool = False, triple: bool = False) -> dict[str, Any]:
+                     joint: bool = False, triple: bool = False,
+                     burner: bool = False, equal_k: bool = False) -> dict[str, Any]:
         """Stateless whole-image inference, isolated from camera/event state."""
         import cv2
 
         if not self._image_lock.acquire(blocking=False):
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
-            if sum((trial, review, joint, triple)) > 1:
+            if sum((trial, review, joint, triple, burner, equal_k)) > 1:
                 raise ValueError("一次只能选择一种图片检测方案")
-            review = review or joint or triple
+            review = review or joint or triple or burner or equal_k
             root = Path(__file__).resolve().parents[2]
             helpers = []
-            if review and not (root / FLAME[U2_RECOVER]).is_file():
-                raise RuntimeError("缺少 E 组火焰权重，请切换到当前监测配置")
-            for enabled, name, path in ((joint or triple, "I", IMAGE_SECONDARY), (triple, "J", IMAGE_WARM)):
+            primary = IMAGE_BURNER if burner else FLAME[U2_RECOVER]
+            if review and not (root / primary).is_file():
+                raise RuntimeError(f"缺少 {'K' if burner else 'E'} 组火焰权重，请切换到当前监测配置")
+            for enabled, name, path in ((joint or triple or equal_k, "I", IMAGE_SECONDARY),
+                                        (triple, "J", IMAGE_WARM), (equal_k, "K", IMAGE_BURNER)):
                 if enabled:
                     if not (root / path).is_file():
                         raise RuntimeError(f"缺少 {name} 组火焰权重，请切换到单模型复查")
@@ -891,9 +894,9 @@ class MonitorService:
             if trial and not (Path(__file__).resolve().parents[2] / IMAGE_TRIAL).is_file():
                 raise RuntimeError("本机未安装 V11 图片实验权重，请切回当前配置")
             if review:
-                config = self._detector_config({"weights": FLAME[U2_RECOVER]}).copy(
+                config = self._detector_config({"weights": primary}).copy(
                     flame_views=True, flame_imgsz=640, flame_conf=.30, use_flame_heuristic=False,
-                    stove_zoom=False, flame_helpers=tuple(helpers))
+                    stove_zoom=False, flame_helpers=tuple(helpers), flame_equal=equal_k)
             else:
                 config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
             if self._image_detector is None or self._image_config != config:
@@ -918,7 +921,11 @@ class MonitorService:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
             flame_model = model_key(config.weights, FLAME).upper()
-            if triple:
+            if equal_k:
+                flame_model = "E + I + K · 等权三模型复查 · 12 次推理 · 阈值 0.30"
+            elif burner:
+                flame_model = "K 组 · 多尺度复查 · 4 次推理 · 阈值 0.30"
+            elif triple:
                 flame_model = "E + I + J · 三模型复查 · 12 次推理 · 阈值 0.30"
             elif joint:
                 flame_model = "E + I · 双模型复查 · 8 次推理 · 阈值 0.30"

@@ -208,6 +208,7 @@ class DetectorConfig:
     warm_weights: str | None = None
     flame_views: bool = False
     flame_helpers: tuple[str, ...] = ()
+    flame_equal: bool = False
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -231,6 +232,7 @@ class DetectorConfig:
             "warm_weights": self.warm_weights,
             "flame_views": self.flame_views,
             "flame_helpers": self.flame_helpers,
+            "flame_equal": self.flame_equal,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -281,6 +283,7 @@ class _YoloBackend:
         self._iou = iou
         self.flame_views = False
         self.flame_helpers = ()
+        self.flame_equal = False
         names = self._model.names
         self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
         # The R19 single-class exports use different names. Normalize at the
@@ -301,7 +304,7 @@ class _YoloBackend:
         extra = {}
         if self.flame_views:
             from .flame_views import image_predictor
-            extra["predictor"] = image_predictor(self.flame_helpers)
+            extra["predictor"] = image_predictor(self.flame_helpers, equal=self.flame_equal)
         result = self._model.predict(
             source=frame,
             **extra,
@@ -392,6 +395,7 @@ class StoveDetector:
                     if self.config.flame_views:
                         self._backend.flame_views = True
                         self._backend.flame_helpers = self.config.flame_helpers
+                        self._backend.flame_equal = self.config.flame_equal
                     self._mode = "custom"
                     names = self._class_names(self._backend)
                     labels = {name.casefold() for name in names.values()}

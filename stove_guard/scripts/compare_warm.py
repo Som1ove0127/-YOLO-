@@ -38,12 +38,15 @@ def breakdown(rows):
     return report
 
 
-def run():
+def run(burner=False):
     folder = ab.ROOT/"outputs/flame_quality_0101"
     old = ab.ROOT/"outputs/flame_precision_0101"
     a, rows = pair.read(old/"multi", "recover", "flame_focus_0101")
     b, others = pair.read(old/"pair", "medium", "flame_medium_0101")
-    c, added = pair.read(folder/"extra", "warm", "flame_warm_0101")
+    if burner:
+        c, added = pair.read(folder/"burner_views", "burner", "flame_burner_0101")
+    else:
+        c, added = pair.read(folder/"extra", "warm", "flame_warm_0101")
     methods = {key: [] for key in ("EI", "J", "EJ", "JI", "EIJ", "EEIJ")}
     for x, y, z in zip(rows, others, added, strict=True):
         if not (x["gt"] == y["gt"] == z["gt"] and x["name"] == y["name"] == z["name"]):
@@ -59,10 +62,15 @@ def run():
         by_source = breakdown(items)
         if not np.isclose(by_source["all"]["map50_95"], result["map50_95"]):
             raise ValueError("Incorrect AP")
+        if burner:
+            key = key.replace("J", "K")
         results[key] = dict(sources=by_source, point=result["operating"]["0.3"], ap=result["ap_by_iou"])
         print(key, result["map50"], result["map75"], result["map50_95"], result["operating"]["0.3"]["counts"], flush=True)
-    ab.save(folder/"sources.json", dict(models=[a,b,c], results=results))
+    ab.save(folder/("burner_sources.json" if burner else "sources.json"), dict(models=[a,b,c], results=results))
 
 
 if __name__ == "__main__":
-    run()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--burner", action="store_true", help="Replace J with K for the same set of comparisons")
+    run(parser.parse_args().burner)

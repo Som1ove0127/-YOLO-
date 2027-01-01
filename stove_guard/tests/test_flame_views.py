@@ -88,6 +88,12 @@ def test_reports_skip_changed_or_missing_views(tmp_path):
     assert "data-flame-views" in ready and "44.79%" in ready
     assert "46.00%" in ready
     assert "46.19%" in ready and "58.32%" in ready
+    assert "45.02%" in ready and "E + I + K · 12 次推理" in ready
+    equal = target / "views/equal_k_dev.json"
+    item = json.loads(equal.read_bytes())
+    item["weights"] = [2, 1, 1]
+    equal.write_text(json.dumps(item))
+    assert dashboard.render(tmp_path).count("E + I + K · 12 次推理") == 1
     special = target / "views/triple_ring39.json"
     item = json.loads(special.read_bytes())
     item["split_sha256"] = dashboard.DEV[3]
@@ -151,3 +157,15 @@ def test_calibration_features_handle_missing_detector_and_keep_original():
     assert x.shape == (1, 29) and np.isfinite(x).all()
     assert adjust(a, np.array([.15]), .5)[0, 4] == pytest.approx(.3)
     assert a[0, 4] == pytest.approx(.6)
+
+
+def test_burner_additions_are_confined_to_the_training_grid():
+    from scripts.train_flame_burner import REVIEW, normalized
+    record = json.loads(REVIEW.read_bytes())
+    assert record["grid"] == 640 and len(record["additions"]) == 20
+    for name, box in record["additions"].items():
+        assert all(0 < x < 1 for x in normalized(name, box))
+    with pytest.raises(ValueError):
+        normalized("upstream_valid__kitchen_safety_001.jpg", [1, 2, 55, 66])
+    with pytest.raises(ValueError):
+        normalized("u2__ex_kitchen_safety_001.jpg", [1, 2, 55, 641])

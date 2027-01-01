@@ -16,7 +16,8 @@ else:
 
 
 FOLDERS = {"recover": "flame_focus_0101", "dim": "flame_focus_0101",
-           "extended": "flame_expand_0101", "medium": "flame_medium_0101"}
+           "extended": "flame_expand_0101", "medium": "flame_medium_0101",
+           "burner": "flame_burner_0101"}
 
 
 def validate(out, keys, ring=False):
@@ -26,6 +27,7 @@ def validate(out, keys, ring=False):
     from ultralytics.models.yolo.detect.val import DetectionValidator
 
     secondary = third = None
+    equal = False
 
     class Views(DetectionValidator):
         def init_metrics(self, model):
@@ -45,7 +47,7 @@ def validate(out, keys, ring=False):
             for view in zip(preds, *other, strict=True):
                 merge = weighted_consensus if secondary is not None else consensus
                 if third is not None:
-                    merge = triple_consensus
+                    merge = consensus if equal else triple_consensus
                 combined = merge(*(array(item) for item in view))
                 rows = torch.as_tensor(combined[combined[:, 4] >= .001], device=batch["img"].device)
                 results.append(dict(bboxes=rows[:, :4], conf=rows[:, 4], cls=torch.zeros_like(rows[:, 4]),
@@ -67,15 +69,17 @@ def validate(out, keys, ring=False):
     params = dict(ab.VAL, device="cpu" if ring else 0)
     for requested in keys:
         secondary = third = None
-        key = "recover" if requested in {"balanced", "triple"} else requested
-        if requested == "triple":
-            directory = ab.ROOT / "models/runs/flame_warm_0101"
-            warm = directory / "warm/weights/best.pt"
-            proof = json.loads((ab.ROOT / "docs/evidence/flame_trials/flame_warm_0101/warm_dev.json").read_bytes())
+        equal = requested == "equal_k"
+        key = "recover" if requested in {"balanced", "triple", "equal_k"} else requested
+        if requested in {"triple", "equal_k"}:
+            arm = "burner" if equal else "warm"
+            directory = ab.ROOT / "models/runs" / f"flame_{arm}_0101"
+            warm = directory / arm / "weights/best.pt"
+            proof = json.loads((ab.ROOT / "docs/evidence/flame_trials" / directory.name / f"{arm}_dev.json").read_bytes())
             if proof["sha256"] != ab.sha(warm) or proof["split_sha256"] != ab.SPLITS["dev"][3]:
-                raise ValueError("Unexpected J checkpoint")
+                raise ValueError("Unexpected third checkpoint")
             third = secondary_model(warm, torch.device("cpu" if ring else "cuda:0"))
-        if requested in {"balanced", "triple"}:
+        if requested in {"balanced", "triple", "equal_k"}:
             other_run = ab.ROOT / "models/runs" / FOLDERS["medium"]
             extra = other_run / "medium/weights/best.pt"
             reference = json.loads((other_run / "medium_dev.json").read_bytes())
@@ -117,8 +121,8 @@ def validate(out, keys, ring=False):
             summary.update(secondary_sha256=reference["sha256"], weights=[2, 1], passes=8)
         if third is not None:
             if ab.sha(warm) != proof["sha256"]:
-                raise ValueError("J checkpoint changed")
-            summary.update(third_sha256=proof["sha256"], weights=[2, 1, 1], passes=12)
+                raise ValueError("Third checkpoint changed")
+            summary.update(third_sha256=proof["sha256"], weights=[1 if equal else 2, 1, 1], passes=12)
         if not ring:
             summary["groups"] = groups.inspect(items, json.loads(groups.GROUPS.read_bytes()))
             summary["group_sha256"] = ab.sha(groups.GROUPS)
@@ -129,7 +133,7 @@ def validate(out, keys, ring=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--models", nargs="+", choices=[*FOLDERS, "balanced", "triple"], required=True)
+    parser.add_argument("--models", nargs="+", choices=[*FOLDERS, "balanced", "triple", "equal_k"], required=True)
     parser.add_argument("--ring", action="store_true", help="Use separate 39-image CPU stress set")
     args = parser.parse_args()
     validate(args.out.resolve(), args.models, args.ring)

@@ -120,8 +120,10 @@ def secondary_model(path, device):
     return model
 
 
-def image_predictor(helpers=()):
+def image_predictor(helpers=(), *, equal=False):
     """Lazy import. This path is reserved for single-image, single-class PyTorch models."""
+    if len(helpers) > 2 or (equal and len(helpers) != 2):
+        raise ValueError("Unsupported image ensemble")
     import torch
     from ultralytics.models.yolo.detect.predict import DetectionPredictor
     from ultralytics.utils import nms
@@ -150,7 +152,7 @@ def image_predictor(helpers=()):
                 self._helpers = [secondary_model(path, img.device) for path in helpers]
             for model in self._helpers:
                 views.extend(paired_views(img, model, decode))
-            merge = (consensus, weighted_consensus, triple_consensus)[len(self._helpers)]
+            merge = consensus if equal else (consensus, weighted_consensus, triple_consensus)[len(self._helpers)]
             merged = merge(array(decode(preds)), *(array(v) for v in views))
             merged = merged[merged[:, 4] >= self.args.conf]
             rows = torch.as_tensor(merged, device=img.device)

@@ -115,7 +115,7 @@ def test_frozen_profiles_and_curves_match_retested_models():
     for run, models in evidence.RUNS.items():
         for name in models:
             evidence.read_record(folder / run / f"{name}_dev.json", name)
-    assert evidence.render(ROOT).count("<polyline") == 10
+    assert evidence.render(ROOT).count("<polyline") == 11
 
 
 def test_checkout_preserves_original_annotation_digests():
@@ -123,6 +123,11 @@ def test_checkout_preserves_original_annotation_digests():
     folder = base / "flame_trials"
     protocol = json.loads((folder / "flame_localize_0101/protocol.json").read_bytes())
     assert hashlib.sha256((base / "flame_training_boxes.json").read_bytes()).hexdigest() == protocol["review_sha256"]
+    burner = json.loads((folder / "flame_burner_0101/protocol.json").read_bytes())
+    assert hashlib.sha256((base / "flame_second_burner.json").read_bytes()).hexdigest() == burner["review_sha256"]
+    warm = folder / "flame_warm_0101"
+    interval = json.loads((warm / "bootstrap.json").read_bytes())
+    assert hashlib.sha256((warm / "sources.json").read_bytes()).hexdigest() == interval["source_sha256"]
     digest = hashlib.sha256((base / "flame_ring_review.json").read_bytes()).hexdigest()
     for f in (folder / "checks").glob("*.json"):
         assert json.loads(f.read_bytes())["manifest_sha256"] == digest

@@ -21,6 +21,7 @@ FLAME = {
     "baseline": "models/runs/gc_kitchen_v6_baseline_10ep_noamp/weights/best.pt",
     "v6": "models/runs/flame_v6/weights/last.pt",
 }
+IMAGE_BURNER = "models/runs/flame_burner_0101/burner/weights/best.pt"
 IMAGE_WARM = "models/runs/flame_warm_0101/warm/weights/best.pt"
 IMAGE_SECONDARY = "models/runs/flame_medium_0101/medium/weights/best.pt"
 IMAGE_TRIAL = "models/runs/flame_v11_context/weights/best.pt"
