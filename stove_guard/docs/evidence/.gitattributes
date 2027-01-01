@@ -1,4 +1,4 @@
 flame_ring_review.json text eol=crlf
 flame_training_boxes.json text eol=crlf
-flame_focus_review.json text eol=lf
-flame_focus_groups.json text eol=lf
+flame_focus_review.json text eol=crlf
+flame_focus_groups.json text eol=crlf
