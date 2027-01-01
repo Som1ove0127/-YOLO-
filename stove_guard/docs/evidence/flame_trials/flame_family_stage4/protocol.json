@@ -1,0 +1,59 @@
+{
+  "start_sha256": "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5",
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.262",
+  "train": {
+    "imgsz": 640,
+    "epochs": 24,
+    "patience": 8,
+    "batch": 12,
+    "workers": 2,
+    "device": 0,
+    "amp": true,
+    "cache": false,
+    "seed": 42,
+    "deterministic": true,
+    "optimizer": "AdamW",
+    "lr0": 0.00055,
+    "warmup_epochs": 2,
+    "warmup_bias_lr": 0.001,
+    "cos_lr": true,
+    "mosaic": 0.3,
+    "close_mosaic": 6,
+    "degrees": 0.0,
+    "scale": 0.3,
+    "translate": 0.08,
+    "hsv_h": 0.002,
+    "hsv_s": 0.25,
+    "hsv_v": 0.25,
+    "plots": false,
+    "verbose": false
+  },
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "splits": {
+    "family": [
+      1722,
+      1112,
+      1598,
+      "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+    ],
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ]
+  }
+}

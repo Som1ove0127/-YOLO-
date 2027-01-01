@@ -25,7 +25,8 @@ K_CHECKPOINT = "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec
 COCO_SMALL = "85a76fe86dd8afe384648546b56a7a78580c7cb7b404fc595f97969322d502d5"
 Q_SPLIT = [1473, 1093, 1539, "a642b2d8cd548eea95df0873c76c9904ab4f0e377ddcea992fc7e121faddc225"]
 N_SPLIT = [2448, 1544, 2153, "af59af88217d8ae8fe37ab46c0d830cc6746c8067afb6891049a56959606dcd1"]
-PARENTS = {"independent": COCO_SMALL, "screened": COCO_SMALL, "overlap": EXTENDED, "transfer": I_CHECKPOINT, "oriented": K_CHECKPOINT,
+FAMILY_SPLIT = [1722, 1112, 1598, "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"]
+PARENTS = {"family": COCO_SMALL, "independent": COCO_SMALL, "screened": COCO_SMALL, "overlap": EXTENDED, "transfer": I_CHECKPOINT, "oriented": K_CHECKPOINT,
            "burner": EXTENDED, "warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
@@ -40,6 +41,7 @@ RUNS = {
     "flame_burner_0101": {"burner": "K · 双灶漏标复核"},
     "flame_transfer_next": {"transfer": "L · 中型模型补标微调"},
     "flame_oriented_next": {"oriented": "M · 补样与旋转增强"},
+    "flame_family_stage4": {"family": "S · 同源变体限额训练"},
     "flame_screened_stage3": {"screened": "N · 同场景筛查后训练"},
     "flame_independent_stage3": {"independent": "Q · COCO 初始化对照"},
     "flame_overlap_stage2": {"overlap": "P · 加强高重叠框定位"},
@@ -60,9 +62,9 @@ def read_record(path: Path, key: str) -> dict:
             or (key == "stove" and row["sha256"] != STOVE)
             or (key == "r18s" and row["sha256"] != R18S)):
         raise ValueError("Different validation inputs")
-    if key in ("screened", "independent"):
-        if protocol["splits"][key] != (N_SPLIT if key == "screened" else Q_SPLIT):
-            raise ValueError("Unexpected COCO control training set")
+    controls = {"screened": N_SPLIT, "independent": Q_SPLIT, "family": FAMILY_SPLIT}
+    if key in controls and protocol["splits"][key] != controls[key]:
+        raise ValueError("Unexpected COCO control training set")
     if key == "overlap" and (protocol["splits"]["overlap"] != Q_SPLIT
             or protocol["loss"] != "1-CIoU+0.5*(IoU-IoU^3); unchanged DFL"):
         raise ValueError("Unexpected localization experiment")
@@ -101,7 +103,7 @@ def _curves(root: Path, accepted: dict) -> str:
                     rows = list(csv.DictReader(f))
                 epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
                           "medium": 26, "warm": 8, "burner": 5, "transfer": 9, "oriented": 6, "overlap": 5,
-                          "independent": 24, "screened": 24}.get(key, 12)
+                          "independent": 24, "screened": 24, "family": 24}.get(key, 12)
                 if not 2 <= epochs <= 26:
                     continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
@@ -145,7 +147,7 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
                  "quad": ("E + I + K + M", [1, 1, 1, 1], "burner"),
                  "quad_p": ("E + I + P + M", [1, 1, 1, 1], "overlap"),
                  "quad_q": ("E + I + P + Q", [1, 1, 1, 1], "overlap")}
-    singles = ("burner", "overlap", "independent", "screened")
+    singles = ("burner", "overlap", "independent", "screened", "family")
     keys = ((*singles, "equal_k", "quad", "quad_p", "quad_q") if external else
             ("recover", "extended", "medium", *singles, *ensembles))
     for key in keys:
@@ -206,10 +208,10 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
         f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
         '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
         '对位置一致的框加权。每个模型推理 4 次。E + I 权重为 2∶1，E + I + J 为 2∶1∶1，其余组合均为等权。</p>'
-        '<p>部分训练图与开发图含同一厨房的不同画面。N 组额外筛查相似场景。各组只供开发比较，不能据此判断新厨房的识别效果。</p>'
+        '<p>部分训练图与开发图含同一厨房的不同画面。N 组筛查相似场景，S 组进一步排除同视频片段并按来源文件名限额。各组只供开发比较，不能据此判断新厨房的识别效果。</p>'
         + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
         + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
-          '含 N 或 Q 的方案仅供研究对照。图片检测可选项以已安装的模型为准。实时监测保持原配置。</p></details>')
+          '含 N、Q 或 S 的方案仅供研究对照。图片检测可选项以已安装的模型为准。实时监测保持原配置。</p></details>')
 
 
 def _focus(root: Path, accepted: dict) -> str:
@@ -300,6 +302,55 @@ def _supplement(root: Path, accepted: dict) -> str:
 
 
 
+def _blue_pair(root, accepted):
+    if "family" not in accepted:
+        return ""
+    trials = root / "docs/evidence/flame_trials"
+    pair = trials / "flame_blue_pair_stage4"
+    rows = []
+    try:
+        plan = json.loads((pair / "plan.json").read_bytes())
+        focus = json.loads((pair / "focus.json").read_bytes())
+        if (focus["group_sha256"] != GROUP_SHA or focus["split_sha256"] != DEV[3]
+                or any(focus["val"][k] != v for k, v in dict(VAL, conf=.45).items())
+                or plan["dev"] != DEV or plan["unchanged"] != FAMILY_SPLIT or plan["changed"] != 113
+                or plan["muted"][:3] != FAMILY_SPLIT[:3] or plan["train"]["epochs"] != 3):
+            return ""
+        for key, label in (("family", "S · 续训前"), ("unchanged", "原图续训"), ("muted", "局部减弱蓝色后续训")):
+            if key == "family":
+                result = read_record(trials / "flame_family_stage4/family_dev.json", key)
+                if result["sha256"] != accepted[key][1]:
+                    return ""
+            else:
+                spec = json.loads((pair / key / "protocol.json").read_bytes())
+                result = json.loads((pair / key / f"{key}_dev.json").read_bytes())
+                if (spec["start_sha256"] != accepted["family"][1] or spec["train"] != plan["train"]
+                        or spec["splits"] != {key: plan[key], "dev": DEV}
+                        or any(spec["val"][k] != v for k, v in VAL.items())
+                        or result["split_sha256"] != DEV[3] or result["model"] != key
+                        or result["counts"] != DEV[:3] or result["split"] != "dev"):
+                    return ""
+                _validate_scores(result, .45)
+            item = focus["models"][key]
+            if item["sha256"] != result["sha256"] or item["counts"] != result["operating_point"]:
+                return ""
+            hits = []
+            for group, size in (("weak", 54), ("pot", 127), ("small", 33)):
+                entry = item["groups"][group]
+                n = entry["hits"]
+                if entry["images"] != size or type(n) is not int or not 0 <= n <= size:
+                    return ""
+                hits.append(f"{n} / {size}")
+            rows.append([label, f'{result["map50"]:.2%}', f'{result["map50_95"]:.2%}', *hits])
+    except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return ""
+    return (
+        '<details class="model-notes" data-blue-pair><summary>弱蓝火对照 · 同一起点续训 3 轮</summary>'
+        '<p>两组各 1722 张训练图，标签相同。实验组在 113 张图的火焰框内略微降低已有蓝色的亮度和饱和度。</p>'
+        + H.table(["版本", "mAP50", "mAP50–95", "弱蓝火", "锅底遮挡", "小目标"], rows)
+        + '<p>单次检测，后三列为置信度 0.45 下的命中数。分组可重叠。两次续训都未超过 S 组的 mAP50–95，保留原配置。</p></details>')
+
+
 def render(root: Path) -> str:
     rows, excluded, accepted = [], [], {}
     for run, labels in RUNS.items():
@@ -337,7 +388,8 @@ def render(root: Path) -> str:
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
-        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
+        + table + note + _views(root, accepted) + _focus(root, accepted) + _blue_pair(root, accepted)
+        + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
         '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'

@@ -115,7 +115,7 @@ def test_frozen_profiles_and_curves_match_retested_models():
     for run, models in evidence.RUNS.items():
         for name in models:
             evidence.read_record(folder / run / f"{name}_dev.json", name)
-    assert evidence.render(ROOT).count("<polyline") == 16
+    assert evidence.render(ROOT).count("<polyline") == 17
 
 
 def test_checkout_preserves_original_annotation_digests():

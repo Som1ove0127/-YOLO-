@@ -18,7 +18,8 @@ else:
 FOLDERS = {"recover": "flame_focus_0101", "dim": "flame_focus_0101",
            "extended": "flame_expand_0101", "medium": "flame_medium_0101",
            "burner": "flame_burner_0101", "overlap": "flame_overlap_stage2",
-           "independent": "flame_independent_stage3", "screened": "flame_screened_stage3"}
+           "independent": "flame_independent_stage3", "screened": "flame_screened_stage3",
+           "family": "flame_family_stage4"}
 
 
 EXTERNAL = [35, 25, 31, "c762bb9fe7e53fd883d346b4e834b2324e5cc0fb713de755cc428cce55bf703d"]

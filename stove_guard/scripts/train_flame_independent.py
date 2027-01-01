@@ -71,12 +71,17 @@ def verify_screened():
 
 
 def run(screened=False):
+    if screened:
+        train_control(N_RUN, "screened", SCREENED/"train.yaml", verify_screened)
+    else:
+        train_control(RUN, "independent", TRAIN/"burner.yaml", verify)
+
+
+def train_control(directory, name, data, check):
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
     import torch
     import ultralytics
 
-    directory, name, data, check = ((N_RUN, "screened", SCREENED/"train.yaml", verify_screened) if screened
-                                    else (RUN, "independent", TRAIN/"burner.yaml", verify))
     train = check()
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA required")

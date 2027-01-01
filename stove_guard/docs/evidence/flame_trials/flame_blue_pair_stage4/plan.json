@@ -1,0 +1,50 @@
+{
+  "unchanged": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "muted": [
+    1722,
+    1112,
+    1598,
+    "1e28631c524eb52260f79188c9396ddf5d1154e9385e7b3d3317cc9e682e0e76"
+  ],
+  "changed": 113,
+  "changes_sha256": "7db8049ec8a54ee805b1b8d74035aa8fe4491144f397b89d88f7cf4a2d529a15",
+  "train": {
+    "imgsz": 640,
+    "epochs": 3,
+    "patience": 3,
+    "batch": 12,
+    "workers": 2,
+    "device": 0,
+    "amp": true,
+    "cache": false,
+    "seed": 42,
+    "deterministic": true,
+    "optimizer": "AdamW",
+    "lr0": 7.5e-05,
+    "warmup_epochs": 0.5,
+    "warmup_bias_lr": 0.0001,
+    "cos_lr": true,
+    "mosaic": 0.0,
+    "close_mosaic": 0,
+    "degrees": 0.0,
+    "scale": 0.12,
+    "translate": 0.04,
+    "hsv_h": 0.0,
+    "hsv_s": 0.1,
+    "hsv_v": 0.1,
+    "plots": false,
+    "verbose": false,
+    "freeze": 10
+  },
+  "dev": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "files": 104,
+  "original_keys": 55,
+  "empty": 70,
+  "aligned": 99,
+  "preview": 95,
+  "adopted": 0,
+  "groups_sha256": "8687aaeea5ae2149151c5c67d03e56df08804cc348fcbc03a81219278d318a3e",
+  "histogram": {
+    "1": 34,
+    "0": 70
+  }
+}

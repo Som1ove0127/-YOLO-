@@ -1,0 +1,106 @@
+{
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.45,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "group_sha256": "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33",
+  "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+  "models": {
+    "family": {
+      "sha256": "70e33b737fc99018b867c22a486e84a6bf3a9e4ba35d23fc895e7b395556f6de",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 229,
+        "fp": 56,
+        "fn": 145,
+        "negative_images": 481,
+        "false_positive_images": 13
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 67,
+          "fp": 12
+        },
+        "weak": {
+          "images": 54,
+          "hits": 12,
+          "fp": 3
+        },
+        "small": {
+          "images": 33,
+          "hits": 3,
+          "fp": 1
+        }
+      }
+    },
+    "unchanged": {
+      "sha256": "04d0e7f3de704a70654a6ed1bebaba6aa09f430ee5cc5b91516bd95c1db261e0",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 228,
+        "fp": 56,
+        "fn": 146,
+        "negative_images": 481,
+        "false_positive_images": 12
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 63,
+          "fp": 13
+        },
+        "weak": {
+          "images": 54,
+          "hits": 12,
+          "fp": 4
+        },
+        "small": {
+          "images": 33,
+          "hits": 3,
+          "fp": 0
+        }
+      }
+    },
+    "muted": {
+      "sha256": "c65588b944bab22e0d94e6eb6cdaaa91ca5aeed4d92db550c50332e21f6ea19c",
+      "counts": {
+        "conf": 0.45,
+        "match_iou": 0.5,
+        "tp": 229,
+        "fp": 56,
+        "fn": 145,
+        "negative_images": 481,
+        "false_positive_images": 12
+      },
+      "groups": {
+        "pot": {
+          "images": 127,
+          "hits": 66,
+          "fp": 13
+        },
+        "weak": {
+          "images": 54,
+          "hits": 13,
+          "fp": 4
+        },
+        "small": {
+          "images": 33,
+          "hits": 3,
+          "fp": 0
+        }
+      }
+    }
+  }
+}

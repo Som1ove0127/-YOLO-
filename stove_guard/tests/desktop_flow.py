@@ -114,27 +114,33 @@ def run():
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-groups")
         js("groups.open=false")
+        js("var paired=document.querySelector('[data-blue-pair]');paired.open=true;paired.scrollIntoView()")
+        assert js("paired.querySelectorAll('tbody tr').length === 3 && paired.innerText.includes('13 / 54')")
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        capture("flame-paired")
+        js("paired.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
-        assert js("views.querySelectorAll('tbody tr').length") == 13
+        assert js("views.querySelectorAll('tbody tr').length") == 14
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-views")
         js("views.open=false")
         js("var rings=document.querySelector('[data-ring-views]');rings.open=true;rings.scrollIntoView()")
-        assert js("rings.querySelectorAll('tbody tr').length") == 12
+        assert js("rings.querySelectorAll('tbody tr').length") == 13
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("ring-views")
         js("rings.open=false")
         js("var ext=document.querySelector('[data-external-views]');ext.open=true;ext.scrollIntoView()")
-        assert js("ext.querySelectorAll('tbody tr').length") == 8
+        assert js("ext.querySelectorAll('tbody tr').length") == 9
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("external-views")
         js("ext.open=false")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 16
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 17
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
         assert js("chart.innerText.includes('Q · COCO 初始化对照 · 24 轮') && chart.innerText.includes('N · 同场景筛查后训练 · 24 轮')")
         js("chart.querySelector('tbody tr:last-child').scrollIntoView({block:'end'})")
-        capture("flame-stage3")
+        assert js("chart.innerText.includes('S · 同源变体限额训练 · 24 轮')")
+        capture("flame-stage4")
         js("chart.open=false;window.scrollTo(0,0)")
         assert js("document.body.innerText.includes('R18S + R13 暖色复查 · 组合复测')")
         js("var runs=document.querySelector('[data-mv-run]');runs.value='r13';runs.dispatchEvent(new Event('change'))")

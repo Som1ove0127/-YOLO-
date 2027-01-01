@@ -57,8 +57,13 @@ def payload():
         copy(ROOT / "docs/evidence" / relative, evidence / relative)
     # Aggregate evaluation summaries only. Never bundle source images or video.
     trials = ROOT / "docs/evidence/flame_trials"
+    pair = trials / "flame_blue_pair_stage4"
+    for name in ("plan.json", "focus.json", "muted/protocol.json", "muted/muted_dev.json",
+                 "unchanged/protocol.json", "unchanged/unchanged_dev.json"):
+        if (pair / name).is_file():
+            copy(pair / name, evidence / "flame_trials" / pair.name / name)
     for key in ("recover", "extended", "medium", "burner", "balanced", "triple", "equal_k", "quad", "overlap", "quad_p",
-                "independent", "screened", "quad_q"):
+                "independent", "screened", "family", "quad_q"):
         for split in ("dev", "ring39", "external35"):
             view = trials / "views" / f"{key}_{split}.json"
             if view.is_file():
@@ -75,6 +80,7 @@ def payload():
                          ("flame_burner_0101", ("burner",)),
                          ("flame_transfer_next", ("transfer",)),
                          ("flame_oriented_next", ("oriented",)),
+                         ("flame_family_stage4", ("family",)),
                          ("flame_screened_stage3", ("screened",)),
                          ("flame_independent_stage3", ("independent",)),
                          ("flame_overlap_stage2", ("overlap",)),

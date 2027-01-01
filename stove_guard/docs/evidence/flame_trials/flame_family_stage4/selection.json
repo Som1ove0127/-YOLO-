@@ -1,0 +1,44 @@
+{
+  "input": [
+    2448,
+    1544,
+    2153,
+    "af59af88217d8ae8fe37ab46c0d830cc6746c8067afb6891049a56959606dcd1"
+  ],
+  "groups_sha256": "8687aaeea5ae2149151c5c67d03e56df08804cc348fcbc03a81219278d318a3e",
+  "reasons": {
+    "keep": 1722,
+    "prior_hold": 138,
+    "visual_hold": 6,
+    "shared_clip": 20,
+    "unresolved_snapshot": 5,
+    "rotation": 7
+  },
+  "shared_clips": [
+    "kitchen_safety_PXL_20240915_091533721",
+    "kitchen_safety_PXL_20240915_093628710",
+    "kitchen_safety_PXL_20240915_094806332"
+  ],
+  "visual_hold": [
+    "kitchen_safety_20240902_214040_jpg",
+    "kitchen_safety_20240902_214042_jpg",
+    "kitchen_safety_20240902_214102_jpg",
+    "kitchen_safety_PXL_20240902_160933413_jpg",
+    "kitchen_safety_PXL_20240902_160939643_jpg",
+    "kitchen_safety_PXL_20240906_121757035_jpg"
+  ],
+  "selection": "minimum SHA-256 per retained export name",
+  "train": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "dev": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ],
+  "new_synthetic_images": 0
+}

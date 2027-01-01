@@ -1,0 +1,61 @@
+{
+  "train": {
+    "imgsz": 640,
+    "epochs": 3,
+    "patience": 3,
+    "batch": 12,
+    "workers": 2,
+    "device": 0,
+    "amp": true,
+    "cache": false,
+    "seed": 42,
+    "deterministic": true,
+    "optimizer": "AdamW",
+    "lr0": 7.5e-05,
+    "warmup_epochs": 0.5,
+    "warmup_bias_lr": 0.0001,
+    "cos_lr": true,
+    "mosaic": 0.0,
+    "close_mosaic": 0,
+    "degrees": 0.0,
+    "scale": 0.12,
+    "translate": 0.04,
+    "hsv_h": 0.0,
+    "hsv_s": 0.1,
+    "hsv_v": 0.1,
+    "plots": false,
+    "verbose": false,
+    "freeze": 10
+  },
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "start_sha256": "70e33b737fc99018b867c22a486e84a6bf3a9e4ba35d23fc895e7b395556f6de",
+  "splits": {
+    "muted": [
+      1722,
+      1112,
+      1598,
+      "1e28631c524eb52260f79188c9396ddf5d1154e9385e7b3d3317cc9e682e0e76"
+    ],
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ]
+  },
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.262",
+  "plan_sha256": "04599011ee7f448c2651d740c695622892cb56f9fcac28d5b2c4f16314715f5a"
+}

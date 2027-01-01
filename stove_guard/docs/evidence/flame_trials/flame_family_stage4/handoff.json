@@ -1,0 +1,22 @@
+{
+  "indexed": 85,
+  "mismatches": [
+    "outputs_index_summary.json",
+    "REPORT.md"
+  ],
+  "checked_files": 2448,
+  "variants": {
+    "1": 1576,
+    "2": 94,
+    "3": 228
+  },
+  "clusters_gt_one": 284,
+  "multiple_sources": 67,
+  "box_status": {
+    "keep": 47,
+    "drop": 1
+  },
+  "compared_centers": 95,
+  "centers_over_20px": 64,
+  "median_center_distance": 26.19
+}

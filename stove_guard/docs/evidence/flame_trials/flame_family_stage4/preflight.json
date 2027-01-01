@@ -1,0 +1,428 @@
+{
+  "summary": {
+    "sources": 12,
+    "outputs": 33,
+    "drops": 3,
+    "manifest_sha256": "6dd7b065e739ed1a88cfe8ac2fc7809c38a16b27e4cbc805ce8fb5839ad7abc7",
+    "boxes": 47,
+    "kinds": {
+      "blue_flame": 10,
+      "low_light": 11,
+      "perspective": 12
+    },
+    "hold": 0,
+    "adopted": 0
+  },
+  "rows": [
+    {
+      "index": 25,
+      "kind": "blue_flame",
+      "seed": 332923,
+      "boxes": 1,
+      "blue_counts": [
+        8609
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "1911c8f074c1ff6097e844ba007aa4b33122a560ef55932205b98e94a936bd90",
+      "hold": false
+    },
+    {
+      "index": 25,
+      "kind": "low_light",
+      "seed": 332924,
+      "boxes": 1,
+      "blue_counts": [
+        11270
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "1911c8f074c1ff6097e844ba007aa4b33122a560ef55932205b98e94a936bd90",
+      "hold": false
+    },
+    {
+      "index": 25,
+      "kind": "perspective",
+      "seed": 332925,
+      "boxes": 1,
+      "blue_counts": [
+        8409
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "1a85b17ae75f5e4a86b97b6eeb20a200d04d0eaef634295a44c1dcccc28e0d5d",
+      "hold": false
+    },
+    {
+      "index": 27,
+      "kind": "blue_flame",
+      "seed": 332949,
+      "boxes": 1,
+      "blue_counts": [
+        6291
+      ],
+      "new_blue": 1.708984375e-05,
+      "label_sha256": "5237ba050dda8821492452a962d9f2df30e4c652c53aa84a3f1715b01ce7c13c",
+      "hold": false
+    },
+    {
+      "index": 27,
+      "kind": "low_light",
+      "seed": 332950,
+      "boxes": 1,
+      "blue_counts": [
+        5950
+      ],
+      "new_blue": 0.00062255859375,
+      "label_sha256": "5237ba050dda8821492452a962d9f2df30e4c652c53aa84a3f1715b01ce7c13c",
+      "hold": false
+    },
+    {
+      "index": 27,
+      "kind": "perspective",
+      "seed": 332951,
+      "boxes": 1,
+      "blue_counts": [
+        7751
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "f91b730a4dc9908d007d9ad37ab105da4e5b6918878a20082db9ec11f457ba67",
+      "hold": false
+    },
+    {
+      "index": 30,
+      "kind": "blue_flame",
+      "seed": 332988,
+      "boxes": 2,
+      "blue_counts": [
+        565,
+        1338
+      ],
+      "new_blue": 2.44140625e-06,
+      "label_sha256": "897de46850a8c96f48f91ebe4aee18157ea8938eb64805887f3e35f0d263e089",
+      "hold": false
+    },
+    {
+      "index": 30,
+      "kind": "low_light",
+      "seed": 332989,
+      "boxes": 2,
+      "blue_counts": [
+        719,
+        1869
+      ],
+      "new_blue": 0.000322265625,
+      "label_sha256": "897de46850a8c96f48f91ebe4aee18157ea8938eb64805887f3e35f0d263e089",
+      "hold": false
+    },
+    {
+      "index": 30,
+      "kind": "perspective",
+      "seed": 332990,
+      "boxes": 2,
+      "blue_counts": [
+        682,
+        1581
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "8822b8713b38046f36e8c84f7f4b167a17c79b5053e29b913940b1099c341aa2",
+      "hold": false
+    },
+    {
+      "index": 33,
+      "kind": "blue_flame",
+      "seed": 333027,
+      "boxes": 1,
+      "blue_counts": [
+        4770
+      ],
+      "new_blue": 2.44140625e-06,
+      "label_sha256": "290db0a662d1abbdefa0b71100ffe6ed9f4a0f74afce7ed78a1fb25f74db6238",
+      "hold": false
+    },
+    {
+      "index": 33,
+      "kind": "low_light",
+      "seed": 333028,
+      "boxes": 1,
+      "blue_counts": [
+        6098
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "290db0a662d1abbdefa0b71100ffe6ed9f4a0f74afce7ed78a1fb25f74db6238",
+      "hold": false
+    },
+    {
+      "index": 33,
+      "kind": "perspective",
+      "seed": 333029,
+      "boxes": 1,
+      "blue_counts": [
+        5384
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "8f6bf4b5ea8763eb662358caa06d71dfda87c3ed8a5176b3acc9407d8c2089f5",
+      "hold": false
+    },
+    {
+      "index": 35,
+      "kind": "blue_flame",
+      "seed": 333053,
+      "boxes": 1,
+      "blue_counts": [
+        1606
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "a735690fab69b1f3d7f8468558c535bc66ed7eb9fde745a327907d094f9e13b5",
+      "hold": false
+    },
+    {
+      "index": 35,
+      "kind": "low_light",
+      "seed": 333054,
+      "boxes": 1,
+      "blue_counts": [
+        1252
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "a735690fab69b1f3d7f8468558c535bc66ed7eb9fde745a327907d094f9e13b5",
+      "hold": false
+    },
+    {
+      "index": 35,
+      "kind": "perspective",
+      "seed": 333055,
+      "boxes": 1,
+      "blue_counts": [
+        1510
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "da0e7bc1e8f93f206235e32d9a87c4d923049538c2be733dfbb127337c2a77b5",
+      "hold": false
+    },
+    {
+      "index": 40,
+      "kind": "low_light",
+      "seed": 333119,
+      "boxes": 2,
+      "blue_counts": [
+        1124,
+        510
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "ff14c5bdfd493cf4be0e855e6c25bc96ced9c485d8a5a4009478dcc53214e546",
+      "hold": false
+    },
+    {
+      "index": 40,
+      "kind": "perspective",
+      "seed": 333120,
+      "boxes": 2,
+      "blue_counts": [
+        867,
+        515
+      ],
+      "new_blue": 7.32421875e-06,
+      "label_sha256": "3d651bdc25ce4b382157003a17e4b365f3a5260354e07c9fbb8503d95d85a77e",
+      "hold": false
+    },
+    {
+      "index": 47,
+      "kind": "blue_flame",
+      "seed": 333209,
+      "boxes": 2,
+      "blue_counts": [
+        2231,
+        2799
+      ],
+      "new_blue": 1.220703125e-05,
+      "label_sha256": "8fd89625a32e9942ebe028c1cb80f8e7cace3e3399090accbac62a5a27f38ec3",
+      "hold": false
+    },
+    {
+      "index": 47,
+      "kind": "low_light",
+      "seed": 333210,
+      "boxes": 2,
+      "blue_counts": [
+        2942,
+        3592
+      ],
+      "new_blue": 0.00043701171875,
+      "label_sha256": "8fd89625a32e9942ebe028c1cb80f8e7cace3e3399090accbac62a5a27f38ec3",
+      "hold": false
+    },
+    {
+      "index": 47,
+      "kind": "perspective",
+      "seed": 333211,
+      "boxes": 2,
+      "blue_counts": [
+        2596,
+        3231
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "b95da2767a2c4f446842303ad1e7e52c70791cce241f45d9d908f7d740c53907",
+      "hold": false
+    },
+    {
+      "index": 54,
+      "kind": "blue_flame",
+      "seed": 333300,
+      "boxes": 2,
+      "blue_counts": [
+        2361,
+        7210
+      ],
+      "new_blue": 2.44140625e-06,
+      "label_sha256": "dc6a61705709f0f9d144a377f6d23b77be64d9f1443e2a019ae28ac2e117a011",
+      "hold": false
+    },
+    {
+      "index": 54,
+      "kind": "low_light",
+      "seed": 333301,
+      "boxes": 2,
+      "blue_counts": [
+        2609,
+        5440
+      ],
+      "new_blue": 8.30078125e-05,
+      "label_sha256": "dc6a61705709f0f9d144a377f6d23b77be64d9f1443e2a019ae28ac2e117a011",
+      "hold": false
+    },
+    {
+      "index": 54,
+      "kind": "perspective",
+      "seed": 333302,
+      "boxes": 2,
+      "blue_counts": [
+        2416,
+        7101
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "29306f0d6ab46f1a007023acf0295cf4f652c1a0d44a8ac6b2465291a943004d",
+      "hold": false
+    },
+    {
+      "index": 60,
+      "kind": "perspective",
+      "seed": 333380,
+      "boxes": 1,
+      "blue_counts": [
+        11342
+      ],
+      "new_blue": 0.000302734375,
+      "label_sha256": "b6e19f0b25696c78fc686d8d883ed51f314c2efbb744632693e5f3cfb37963eb",
+      "hold": false
+    },
+    {
+      "index": 62,
+      "kind": "blue_flame",
+      "seed": 333404,
+      "boxes": 1,
+      "blue_counts": [
+        878
+      ],
+      "new_blue": 0.00068603515625,
+      "label_sha256": "484e1d7e0fe5aa250cd15f533a4873f5587e19b3d135d92a6f54af1a61446932",
+      "hold": false
+    },
+    {
+      "index": 62,
+      "kind": "low_light",
+      "seed": 333405,
+      "boxes": 1,
+      "blue_counts": [
+        1035
+      ],
+      "new_blue": 0.0036669921875,
+      "label_sha256": "484e1d7e0fe5aa250cd15f533a4873f5587e19b3d135d92a6f54af1a61446932",
+      "hold": false
+    },
+    {
+      "index": 62,
+      "kind": "perspective",
+      "seed": 333406,
+      "boxes": 1,
+      "blue_counts": [
+        755
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "6f4db2c66d97152450111caa6dbc565bfdaf4a24fda1497400328b492d2374d8",
+      "hold": false
+    },
+    {
+      "index": 63,
+      "kind": "blue_flame",
+      "seed": 333417,
+      "boxes": 2,
+      "blue_counts": [
+        6817,
+        11363
+      ],
+      "new_blue": 4.8828125e-05,
+      "label_sha256": "a9fd816c99afdb6e813f5c662359acc3ee2be02b5f98a5bd1f2adee530391c98",
+      "hold": false
+    },
+    {
+      "index": 63,
+      "kind": "low_light",
+      "seed": 333418,
+      "boxes": 2,
+      "blue_counts": [
+        7137,
+        14017
+      ],
+      "new_blue": 0.00028076171875,
+      "label_sha256": "a9fd816c99afdb6e813f5c662359acc3ee2be02b5f98a5bd1f2adee530391c98",
+      "hold": false
+    },
+    {
+      "index": 63,
+      "kind": "perspective",
+      "seed": 333419,
+      "boxes": 2,
+      "blue_counts": [
+        6834,
+        13121
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "1f153ae6dcd3293a42ec4ae555d3d01808f642551442ec2417f0f7df7160cdaf",
+      "hold": false
+    },
+    {
+      "index": 65,
+      "kind": "blue_flame",
+      "seed": 333443,
+      "boxes": 1,
+      "blue_counts": [
+        12304
+      ],
+      "new_blue": 0.00050537109375,
+      "label_sha256": "e7fff48d81ba8376ed51bd7817a719e2153684eea35787dff5f76acad7db2ef7",
+      "hold": false
+    },
+    {
+      "index": 65,
+      "kind": "low_light",
+      "seed": 333444,
+      "boxes": 1,
+      "blue_counts": [
+        11579
+      ],
+      "new_blue": 0.00011474609375,
+      "label_sha256": "e7fff48d81ba8376ed51bd7817a719e2153684eea35787dff5f76acad7db2ef7",
+      "hold": false
+    },
+    {
+      "index": 65,
+      "kind": "perspective",
+      "seed": 333445,
+      "boxes": 1,
+      "blue_counts": [
+        11884
+      ],
+      "new_blue": 0.0,
+      "label_sha256": "3a090c5ce1c5064b230bb54145655522be52736591ec79b2e1a9744c10f306ff",
+      "hold": false
+    }
+  ]
+}
