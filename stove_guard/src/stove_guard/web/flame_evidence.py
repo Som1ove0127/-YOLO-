@@ -10,6 +10,7 @@ import re
 from . import html as H
 
 DEV = [754, 273, 374, "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"]
+RING = [39, 15, 33, "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d"]
 START = "ca9edd1ef4a50c6333700c6498a22c5d841580e96bcfe0941e95d5a7fb838371"
 STOVE = "4a4eb0122460e4975b04648db379b2bcf59bf5c96a1d57d48a83fc6fc3922b30"
 FOCUS = {"recover": "E · 补标锅底火焰", "dim": "F · 弱光与小目标增强"}
@@ -17,7 +18,8 @@ R18S = "bd0c46cc4d43d3da8a33321371345b778db415c8e4d1804632229f8df6355eed"
 DIM = "eee3d00289bc78d7f2ede07153076b67529573d8bd58ba89bf785a4d36354954"
 MEDIUM = "d5ffc1a674953a08e11a8d21e022781b1b23a19b730afc309290bd9fb5305b95"
 GROUP_SHA = "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
-PARENTS = {**dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
+EXTENDED = "f34971c1ba7edcc273055320bc10d1988d163b50b352c02642d606792e0d3a7b"
+PARENTS = {"warm": EXTENDED, **dict.fromkeys(FOCUS, STOVE), "rectangle": DIM, "extended": DIM, "medium": MEDIUM}
 RUNS = {
     "reference": {"r18s": "R18S · 单模型"},
     "flame_ab_0101": {"u2_640": "U2-640 · 基线", "u2_960": "U2-960 · 统一输入",
@@ -27,6 +29,7 @@ RUNS = {
     "flame_precision_0101": {"rectangle": "G · 矩形批次微调"},
     "flame_expand_0101": {"extended": "H · 明火和灯光补样"},
     "flame_medium_0101": {"medium": "I · YOLO11m 迁移训练"},
+    "flame_warm_0101": {"warm": "J · 明火扩充与去重"},
 }
 VAL = dict(split="val", imgsz=640, batch=4, conf=.001, iou=.70, rect=True, half=False, device=0)
 
@@ -48,7 +51,7 @@ def read_record(path: Path, key: str) -> dict:
     return row
 
 
-def _validate_scores(row, conf):
+def _validate_scores(row, conf, split=DEV):
     aps = row["ap_by_iou"]
     if not isinstance(aps, list) or len(aps) != 10 or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in aps):
         raise ValueError("Invalid AP curve")
@@ -58,7 +61,7 @@ def _validate_scores(row, conf):
     op = row["operating_point"]
     counts = [op[k] for k in ("tp", "fp", "fn", "negative_images", "false_positive_images")]
     if (op["conf"] != conf or op["match_iou"] != .5 or any(type(n) is not int or n < 0 for n in counts)
-            or op["tp"] + op["fn"] != DEV[2] or op["negative_images"] != DEV[0] - DEV[1]
+            or op["tp"] + op["fn"] != split[2] or op["negative_images"] != split[0] - split[1]
             or op["false_positive_images"] > min(op["negative_images"], op["fp"])):
         raise ValueError("Fixed operating point mismatch")
 
@@ -78,7 +81,7 @@ def _curves(root: Path, accepted: dict) -> str:
                 with (base / folder / f"{key}.csv").open(encoding="utf-8-sig", newline="") as f:
                     rows = list(csv.DictReader(f))
                 epochs = {"recover": 5, "dim": 5, "rectangle": 5, "extended": 8,
-                          "medium": 26}.get(key, 12)
+                          "medium": 26, "warm": 8}.get(key, 12)
                 if not 2 <= epochs <= 26:
                     continue
                 if [int(r["epoch"]) for r in rows] != list(range(1, epochs + 1)):
@@ -109,36 +112,43 @@ def _curves(root: Path, accepted: dict) -> str:
         + H.table(["组别", "逐轮 mAP50–95", "起始", "峰值", "末轮"], lines) + '</details>')
 
 
-def _views(root: Path, accepted: dict) -> str:
-    """Separate four-pass scores and their calibrated display threshold from the single-pass table."""
+def _views(root: Path, accepted: dict, *, ring=False) -> str:
+    """Separate multi-pass scores and their calibrated display threshold from the single-pass table."""
     rows = []
     best = 0.0
-    for key in ("recover", "extended", "medium", "balanced"):
-        primary = "recover" if key == "balanced" else key
+    split, counts, protocol = ("ring39", RING, dict(VAL, device="cpu")) if ring else ("dev", DEV, VAL)
+    groups = () if ring else (("pot", 127), ("weak", 54), ("small", 33))
+    for key in ("recover", "extended", "medium", "balanced", "triple"):
+        primary = "recover" if key in ("balanced", "triple") else key
         if primary not in accepted:
             continue
-        path = root / "docs/evidence/flame_trials/views" / f"{key}_dev.json"
+        path = root / "docs/evidence/flame_trials/views" / f"{key}_{split}.json"
         try:
             item = json.loads(path.read_bytes())
-            if (item["model"] != key or item["split"] != "dev" or item["counts"] != DEV[:3]
-                    or item["split_sha256"] != DEV[3] or item["sha256"] != accepted[primary][1]
-                    or item["group_sha256"] != GROUP_SHA
-                    or any(item["val"][k] != v for k, v in VAL.items())):
+            if (item["model"] != key or item["split"] != split or item["counts"] != counts[:3]
+                    or item["split_sha256"] != counts[3] or item["sha256"] != accepted[primary][1]
+                    or (not ring and item["group_sha256"] != GROUP_SHA)
+                    or any(item["val"][k] != v for k, v in protocol.items())):
                 continue
-            if key == "balanced" and (
+            if key in ("balanced", "triple") and (
                     "medium" not in accepted or item["secondary_sha256"] != accepted["medium"][1]
-                    or item["weights"] != [2, 1] or item["passes"] != 8):
+                    or item["weights"] != ([2, 1] if key == "balanced" else [2, 1, 1])
+                    or item["passes"] != (8 if key == "balanced" else 12)):
                 continue
-            _validate_scores(item, .30)
+            if key == "triple" and ("warm" not in accepted or item["third_sha256"] != accepted["warm"][1]):
+                continue
+            _validate_scores(item, .30, counts)
             point = item["operating_point"]
-            hits = []
-            for name, n in (("pot", 127), ("weak", 54), ("small", 33)):
+            hits = [str(point["tp"])] if ring else []
+            for name, n in groups:
                 group = item["groups"][name]
                 if group["images"] != n or type(group["hits"]) is not int or not 0 <= group["hits"] <= n:
                     raise ValueError("Different group")
                 hits.append(f'{group["hits"]}/{n}')
             best = max(best, item["map50_95"])
-            label = "E + I · 8 次推理" if key == "balanced" else accepted[key][0] + " · 4 次"
+            label = {"balanced": "E + I · 8 次推理", "triple": "E + I + J · 12 次推理"}.get(key)
+            if not label:
+                label = accepted[key][0] + " · 4 次"
             rows.append([label, f'{item["map50"]:.2%}', f'{item["map75"]:.2%}',
                          f'<strong>{item["map50_95"]:.2%}</strong>', *hits,
                          f'{point["fp"]} / {point["fn"]}'])
@@ -146,13 +156,20 @@ def _views(root: Path, accepted: dict) -> str:
             continue
     if not rows:
         return ""
+    if ring:
+        return (
+            '<details class="model-notes" data-ring-views><summary>灶具图片专项复查 · 39 张小样本</summary>'
+            '<p>15 张有火，24 张无火，共 33 个火焰框。样本经过初筛与重新标注，仅作专项检查。'
+            '不计入 754 张开发图的达标判断，也不代表实时监测效果。</p>'
+            + H.table(["版本", "专项 mAP50", "专项 mAP75", "专项 mAP50–95", "命中框", "误检 / 漏检"], rows)
+            + '<p>CPU 推理，输入 640，融合分数 0.30，匹配 IoU 0.50。AP 使用完整候选排序。</p></details>')
     return (
         f'<details class="model-notes" data-flame-views><summary>图片多尺度复查 · 最高 mAP50–95 {best:.2%}</summary>'
         '<p>同一批 754 张开发图。将原图、水平镜像、缩小和放大后的结果映射回同一坐标系，'
-        '对位置一致的框加权。单模型推理 4 次，双模型分别推理 4 次，E 和 I 的权重比为 2∶1。</p>'
+        '对位置一致的框加权。每个模型推理 4 次。双模型权重为 2∶1，三模型为 2∶1∶1。</p>'
         + H.table(["版本", "mAP50", "mAP75", "mAP50–95", "锅底遮挡", "弱蓝火", "小目标", "误检 / 漏检"], rows)
         + '<p>每个视图的候选置信度下限为 0.001。命中数、误检框和漏检框按融合分数 0.30 统计。'
-          '在「本地图片检测」可选择已安装的 E 组或 E + I 组复查。实时监测保持原配置。</p></details>')
+          '在「本地图片检测」可按已安装权重选择单、双或三模型复查，模型越多耗时越长。实时监测保持原配置。</p></details>')
 
 
 def _focus(root: Path, accepted: dict) -> str:
@@ -209,7 +226,7 @@ def _supplement(root: Path, accepted: dict) -> str:
             replay = row["replay"]
             hashes = replay["sha256"]
             if (row["model"] != key or row["weight_sha256"] != weight or hashes["weights"] != weight
-                    or row["manifest_sha256"] != "3c239530532b7db9e3dd4d2a96e559de34d478ad335b5d7a3b88b19f097a168d"
+                    or row["manifest_sha256"] != RING[3]
                     or row["video_sha256"] != "540b1b326beca0d6f5c8e41a48ab27f38158e6c49b72d73fa1a943675c53460d"
                     or replay["flame"] != key or replay["warm"] != (key == "r18s")
                     or replay["flame_size"] != 960 or replay["cookware"] != "r15"
@@ -280,7 +297,7 @@ def render(root: Path) -> str:
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
         f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
-        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _supplement(root, accepted) +
+        + table + note + _views(root, accepted) + _focus(root, accepted) + _curves(root, accepted) + _views(root, accepted, ring=True) + _supplement(root, accepted) +
         '<details class="model-notes"><summary>查看评测条件与数据范围</summary>'
         '<p>固定开发集含 273 张正图、481 张负图，共 374 个标注框。输入 640，批量 4，GPU FP32，'
         '置信度下限 0.001，NMS IoU 0.70。误检和漏检另按置信度 0.45、匹配 IoU 0.50 统计。</p>'

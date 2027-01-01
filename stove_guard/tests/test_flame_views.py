@@ -87,6 +87,18 @@ def test_reports_skip_changed_or_missing_views(tmp_path):
     ready = dashboard.render(tmp_path)
     assert "data-flame-views" in ready and "44.79%" in ready
     assert "46.00%" in ready
+    assert "46.19%" in ready and "58.32%" in ready
+    special = target / "views/triple_ring39.json"
+    item = json.loads(special.read_bytes())
+    item["split_sha256"] = dashboard.DEV[3]
+    special.write_text(json.dumps(item))
+    assert "58.32%" not in dashboard.render(tmp_path)
+    assert "46.19%" in dashboard.render(tmp_path)
+    triple = target / "views/triple_dev.json"
+    original = json.loads(triple.read_bytes())
+    for key, value in (("third_sha256", "0"*64), ("secondary_sha256", "1"*64), ("passes", 8), ("weights", [1, 1, 1])):
+        triple.write_text(json.dumps(dict(original, **{key: value})))
+        assert "46.19%" not in dashboard.render(tmp_path)
     pair = target / "views/balanced_dev.json"
     item = json.loads(pair.read_bytes())
     item["secondary_sha256"] = "0" * 64
@@ -100,3 +112,42 @@ def test_reports_skip_changed_or_missing_views(tmp_path):
     shutil.rmtree(target / "views")
     assert "data-flame-views" not in dashboard.render(tmp_path)
     assert "42.66%" in dashboard.render(tmp_path)
+
+
+def test_triple_vote_obeys_weights_and_isolated_dissent():
+    from stove_guard.flame_views import triple_consensus
+    one = np.array([[0, 1, 11, 9, .8]], dtype=np.float32)
+    blank = np.empty((0, 5), dtype=np.float32)
+    for idx, score in enumerate((.4, .2, .2)):
+        arrays = [one if k // 4 == idx else blank for k in range(12)]
+        assert triple_consensus(*arrays)[0, 4] == pytest.approx(score)
+    assert np.allclose(triple_consensus(*([one]*12)), one)
+    with pytest.raises(ValueError):
+        triple_consensus(*([one]*8))
+
+
+def test_rotation_screen_detects_mirrored_frame(tmp_path):
+    from PIL import Image
+    from scripts.audit_flame_rotations import codes
+    a = np.random.default_rng(42).integers(0, 256, (32, 32), dtype=np.uint8)
+    Image.fromarray(a).save(tmp_path/"a.png")
+    Image.fromarray(np.fliplr(np.rot90(a))).save(tmp_path/"b.png")
+    assert codes(tmp_path/"a.png")[0] in codes(tmp_path/"b.png")
+
+
+def test_extra_flame_images_require_visible_warm_region():
+    from scripts.train_flame_warm import visible
+    img = np.zeros((32, 32, 3), np.uint8)
+    row = ["0 .5 .5 .5 .5"]
+    assert visible(img, []) and not visible(img, row)
+    img[8:24, 8:24] = [0, 190, 250]
+    assert visible(img, row) and not visible(img, row * 5)
+
+
+def test_calibration_features_handle_missing_detector_and_keep_original():
+    from stove_guard.flame_quality import features, adjust
+    a = np.array([[0, 0, 10, 10, .6]], dtype=np.float32)
+    x = features(a, [a]*4 + [np.empty((0, 5))]*4)
+    assert x.shape == (1, 29) and np.isfinite(x).all()
+    assert adjust(a, np.array([.15]), .5)[0, 4] == pytest.approx(.3)
+    assert a[0, 4] == pytest.approx(.6)

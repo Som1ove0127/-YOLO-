@@ -11,7 +11,7 @@ else:
     import flame_focus as focus
 
 
-def collect(out, multi, extended=False, medium=False):
+def collect(out, multi, extended=False, medium=False, train=False, warm=False):
     from stove_guard.flame_views import augmented_outputs
     os.environ.update(YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false")
     from ultralytics import YOLO
@@ -38,29 +38,41 @@ def collect(out, multi, extended=False, medium=False):
             ab.save(self.save_dir / "boxes.json", self.records)
             return super().get_stats()
 
-    focus.verify()
+    manifest = focus.verify()["recover"]
     out.mkdir(exist_ok=False, parents=True)
     jobs = [("dim", 640), ("recover", 640), ("stove", 640), ("recover", 960)]
     selected = [("medium", 640)] if medium else jobs[1:2] if extended else jobs[:2] if multi else jobs
+    if warm:
+        selected = [("warm", 640)]
+    if train:
+        selected = [("recover", 640), ("medium", 640)]
     for key, size in selected:
         base = ab.ROOT / "models/runs/flame_ab_0101" if key == "stove" else focus.RUN
         if key == "medium":
             base = ab.ROOT / "models/runs/flame_medium_0101"
+        if key == "warm":
+            base = ab.ROOT / "models/runs/flame_warm_0101"
         ckpt = base / key / "weights/best.pt"
         records = ab.ROOT / "docs/evidence/flame_trials" / base.name
+        if key == "warm":
+            records = base
         if size == 640:
             ref = json.loads((records / f"{key}_dev.json").read_bytes())
         else:
             ref = json.loads((records / "ap_960.json").read_bytes())["models"][key]
         if ab.sha(ckpt) != ref["sha256"]:
             raise ValueError("Unexpected checkpoint")
-        result = YOLO(str(ckpt)).val(validator=Capture, data=str(focus.BASE / "dev.yaml"),
-                                     project=str(out), name=f"{key}_{size}", **dict(ab.VAL, imgsz=size))
+        config = focus.DATA / "recover.yaml" if train else focus.BASE / "dev.yaml"
+        params = dict(ab.VAL, imgsz=size, split="train" if train else "val")
+        result = YOLO(str(ckpt)).val(validator=Capture, data=str(config),
+                                     project=str(out), name=f"{key}_{size}", **params)
         print(key, size, result.box.map, flush=True)
-        if abs(result.box.map - ref["map50_95"]) > 1e-6:
+        if train and (len(result.box.image_metrics), int(result.nt_per_class.sum())) != (manifest[0], manifest[2]):
+            raise ValueError("Unexpected calibration split")
+        if not train and abs(result.box.map - ref["map50_95"]) > 1e-6:
             raise ValueError("Cannot reproduce reference AP")
         ab.save(out / f"{key}_{size}" / "meta.json", dict(sha256=ref["sha256"], size=size, model=key,
-                split_sha256=ab.SPLITS["dev"][3], map50_95=float(result.box.map),
+                split_sha256=manifest[3] if train else ab.SPLITS["dev"][3], map50_95=float(result.box.map),
                 boxes_sha256=ab.sha(out / f"{key}_{size}" / "boxes.json")))
 
 
@@ -69,7 +81,10 @@ if __name__ == "__main__":
     parser.add_argument("out", type=Path)
     parser.add_argument("--multi", action="store_true")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--warm", action="store_true", help="Four views of J")
+    modes.add_argument("--train", action="store_true", help="Collect E and I proposals on E training images only")
     modes.add_argument("--medium", action="store_true", help="Collect four views of YOLO11m")
     modes.add_argument("--extended", action="store_true", help="Collect eight views of E")
     args = parser.parse_args()
-    collect(args.out.resolve(), args.multi or args.extended or args.medium, args.extended, args.medium)
+    collect(args.out.resolve(), args.multi or args.extended or args.medium or args.train or args.warm,
+            args.extended, args.medium, args.train, args.warm)

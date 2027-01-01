@@ -1,0 +1,9 @@
+{
+  "excluded_images": 13488,
+  "reasons": {
+    "label_or_empty": 2094,
+    "family": 1560,
+    "duplicate": 4860,
+    "variant": 247
+  }
+}

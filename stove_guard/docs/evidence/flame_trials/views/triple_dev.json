@@ -1,0 +1,74 @@
+{
+  "model": "triple",
+  "split": "dev",
+  "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+  "sha256": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "counts": [
+    754,
+    273,
+    374
+  ],
+  "map50": 0.811244456549245,
+  "map75": 0.48927904811930684,
+  "map50_95": 0.46194796696252693,
+  "ap_by_iou": [
+    0.811244456549245,
+    0.7812894896817785,
+    0.714309399440606,
+    0.6621960088073955,
+    0.5905111371567193,
+    0.48927904811930684,
+    0.339584582369063,
+    0.1867714934777251,
+    0.04059934131150661,
+    0.0036947127119231577
+  ],
+  "operating_point": {
+    "conf": 0.3,
+    "match_iou": 0.5,
+    "tp": 272,
+    "fp": 50,
+    "fn": 102,
+    "negative_images": 481,
+    "false_positive_images": 12
+  },
+  "secondary_sha256": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+  "weights": [
+    2,
+    1,
+    1
+  ],
+  "passes": 12,
+  "third_sha256": "418893f754f215f870b6d3e87f931326f08d87bf6bf339d296badc3e86e39806",
+  "groups": {
+    "pot": {
+      "images": 127,
+      "hits": 96,
+      "fp": 20
+    },
+    "weak": {
+      "images": 54,
+      "hits": 33,
+      "fp": 8
+    },
+    "small": {
+      "images": 33,
+      "hits": 21,
+      "fp": 6
+    }
+  },
+  "group_sha256": "71689a8b33c9e58b3184480362ef4457b505006526baa53000bc9d727a159e33"
+}

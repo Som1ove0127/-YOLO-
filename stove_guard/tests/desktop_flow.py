@@ -114,11 +114,16 @@ def run():
         capture("flame-groups")
         js("groups.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
-        assert js("views.querySelectorAll('tbody tr').length") == 4
+        assert js("views.querySelectorAll('tbody tr').length") == 5
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-views")
         js("views.open=false")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 9
+        js("var rings=document.querySelector('[data-ring-views]');rings.open=true;rings.scrollIntoView()")
+        assert js("rings.querySelectorAll('tbody tr').length") == 4
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        capture("ring-views")
+        js("rings.open=false")
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 10
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
         js("chart.open=false;window.scrollTo(0,0)")
@@ -152,7 +157,8 @@ def run():
         wait(lambda: js("!!document.querySelector('[name=image_model] option[value=review]')"), "image review")
         assert js("document.querySelector('[name=image_model]').value") == "current"
         assert js("!!document.querySelector('[name=image_model] option[value=joint]')")
-        js("document.querySelector('[name=image_model]').value='joint'")
+        assert js("!!document.querySelector('[name=image_model] option[value=triple]')")
+        js("document.querySelector('[name=image_model]').value='triple'")
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("image-review")
         win.web.setUrl(ui["QUrl"](owner.url))

@@ -55,7 +55,7 @@ def labels(path, target):
     return result
 
 
-def candidates():
+def candidates(*, additional=False):
     focus.verify()
     base = ab.ROOT
     folders = [audit.training(name)[0] for name in ("r18_flame_s_42", "r19_u2_640")]
@@ -69,6 +69,11 @@ def candidates():
     reserve = json.loads((base / "docs/evidence/flame_ring_review.json").read_bytes())
     excluded += [base / "data/incoming/roboflow_gas-stove-detetction__gas-stove-safety/train/images" / r["name"]
                  for r in reserve]
+    if additional:
+        if ab.sha(DATA / "pool.json") != POOL:
+            raise ValueError("Changed earlier candidate pool")
+        excluded.extend(roots["iron"] / "train/images" / r["file"]
+                        for r in json.loads((DATA / "pool.json").read_bytes()))
     seen = {r["sha256"] for r in reserve}
     blocked = {family(p) for p in excluded}
     hashes = set()
@@ -82,7 +87,7 @@ def candidates():
         random.Random(42).shuffle(items)
         if key != "iron":
             continue
-        for p in items[:3700]:
+        for p in (items[3700:] if additional else items[:3700]):
             if family(p) in blocked:
                 reasons["family"] += 1
                 continue
@@ -99,7 +104,7 @@ def candidates():
             seen.add(digest)
             hashes.add(value)
     selected = []
-    quota = {True: 320, False: 140}
+    quota = {True: 2200, False: 100} if additional else {True: 320, False: 140}
     for key, p, rows in pool:
         if not quota[bool(rows)]:
             continue
@@ -117,9 +122,10 @@ def candidates():
         seen.add(h)
         blocked.add(family(p))
     print(Counter((x["source"], bool(x["boxes"])) for x in selected),reasons,flush=True)
-    DATA.mkdir(exist_ok=False,parents=True)
-    ab.save(DATA / "pool.json", selected)
-    ab.save(DATA / "screen.json", dict(excluded_images=len(excluded), reasons=reasons))
+    dest = DATA.parent / "flame_quality_0101" / "sources" if additional else DATA
+    dest.mkdir(exist_ok=False, parents=True)
+    ab.save(dest / "pool.json", selected)
+    ab.save(dest / "screen.json", dict(excluded_images=len(excluded), reasons=reasons))
 
 # Visual screening, indices bound to a fingerprint of the ordered candidate manifest.
 POOL = "08252f3748226f6ec74f4f261feb783f680bed984f58ac316af8103c51eabfab"
@@ -207,5 +213,5 @@ def run():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("candidates", "prepare", "run"))
-    {"candidates": candidates, "prepare": prepare, "run": run}[parser.parse_args().action]()
+    parser.add_argument("action", choices=("candidates", "supplement", "prepare", "run"))
+    {"candidates": candidates, "supplement": partial(candidates, additional=True), "prepare": prepare, "run": run}[parser.parse_args().action]()

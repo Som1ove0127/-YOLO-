@@ -105,6 +105,13 @@ def weighted_consensus(*arrays):
     return consensus(*arrays[:4], *arrays)
 
 
+def triple_consensus(*arrays):
+    """Use E twice, I and J once each, with four actual forward passes per detector."""
+    if len(arrays) != 12:
+        raise ValueError("Expected four views for each of three checkpoints")
+    return consensus(*arrays[:4], *arrays)
+
+
 def secondary_model(path, device):
     from ultralytics.nn.autobackend import AutoBackend
     model = AutoBackend(model=str(path), device=device, fp16=False, verbose=False).eval()
@@ -113,7 +120,7 @@ def secondary_model(path, device):
     return model
 
 
-def image_predictor(secondary_path=None):
+def image_predictor(helpers=()):
     """Lazy import. This path is reserved for single-image, single-class PyTorch models."""
     import torch
     from ultralytics.models.yolo.detect.predict import DetectionPredictor
@@ -139,12 +146,11 @@ def image_predictor(secondary_path=None):
                 return torch.cat((item["bboxes"], item["conf"][:, None]), dim=1).float().cpu().numpy()
 
             views = augmented_outputs(img, self.model, decode, multiscale=True)
-            merge = consensus
-            if secondary_path:
-                if not hasattr(self, "_secondary"):
-                    self._secondary = secondary_model(secondary_path, img.device)
-                views.extend(paired_views(img, self._secondary, decode))
-                merge = weighted_consensus
+            if not hasattr(self, "_helpers"):
+                self._helpers = [secondary_model(path, img.device) for path in helpers]
+            for model in self._helpers:
+                views.extend(paired_views(img, model, decode))
+            merge = (consensus, weighted_consensus, triple_consensus)[len(self._helpers)]
             merged = merge(array(decode(preds)), *(array(v) for v in views))
             merged = merged[merged[:, 4] >= self.args.conf]
             rows = torch.as_tensor(merged, device=img.device)

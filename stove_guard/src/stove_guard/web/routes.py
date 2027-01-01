@@ -266,6 +266,9 @@ def build_router(site: Site) -> Router:
             if (PROJECT_ROOT / IMAGE_SECONDARY).is_file():
                 choices.append(("joint", "E + I · 双模型复查"))
                 hint = "火焰复查阈值为 0.30。多尺度推理 4 次，双模型推理 8 次，耗时更长。仅影响本次图片。"
+                if (PROJECT_ROOT / IMAGE_WARM).is_file():
+                    choices.append(("triple", "E + I + J · 三模型复查"))
+                    hint = "火焰复查阈值为 0.30。单、双、三模型分别推理 4、8、12 次。三模型耗时最长，仅影响本次图片。"
         if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
             choices.append(("v11", "V11 · 图片实验"))
         if len(choices) > 1:
@@ -337,7 +340,8 @@ def build_router(site: Site) -> Router:
             return Response.json({"error": "图片无效、格式不支持或尺寸过大，请重新选择 JPG、PNG 或 WebP"}, 400)
         try:
             choice = req.param("image_model", default="current")
-            modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True}, "joint": {"joint": True}}
+            modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True},
+                     "joint": {"joint": True}, "triple": {"triple": True}}
             if choice not in modes:
                 return Response.json({"error": "图片模型选项无效"}, 400)
             result = site.service.detect_image(frame, **modes[choice])
@@ -508,7 +512,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import resources
     from .models_page import models_body
-    from ..profiles import FLAME, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
+    from ..profiles import FLAME, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
 
     def select_models(req: Request) -> Response:
         try:

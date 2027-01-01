@@ -1073,16 +1073,16 @@ def test_image_trial_is_per_request(site, monkeypatch):
     client = site["client"]
     client.login("viewer","Viewer12345")
     called = []
-    def fake(frame, *, trial=False, review=False, joint=False):
-        called.append((trial, review, joint))
+    def fake(frame, *, trial=False, review=False, joint=False, triple=False):
+        called.append((trial, review, joint, triple))
         return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
     monkeypatch.setattr(site["service"], "detect_image", fake)
     data = io.BytesIO()
     Image.new("RGB", (90, 90)).save(data, format="PNG")
     payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
-    for choice, status in [("v11",200),("review",200),("joint",200),("current",200),("invalid",400)]:
+    for choice, status in [("v11",200),("review",200),("joint",200),("triple",200),("current",200),("invalid",400)]:
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
-    assert called == [(True, False, False), (False, True, False), (False, False, True), (False, False, False)]
+    assert called == [tuple(i == j for j in range(4)) for i in range(5)]
     assert site["storage"].count_events() == 0
 
 
@@ -1471,3 +1471,22 @@ def test_stove_candidate_is_explicit_and_reversible(site, tmp_path, monkeypatch)
     assert service.settings["weights_path"] == FLAME[U2_STOVE]
     assert "flash=" in client.post("/models/select", form=dict(form, weights_path="auto")).headers["location"]
     assert not service.settings["weights_path"]
+
+
+def test_triple_review_missing_third_checkpoint(site, monkeypatch, tmp_path):
+    from stove_guard import service as api
+    from stove_guard.profiles import FLAME, U2_RECOVER
+    import numpy as np
+    first = tmp_path / "present.pt"
+    first.touch()
+    monkeypatch.setitem(FLAME, U2_RECOVER, str(first))
+    monkeypatch.setattr(api, "IMAGE_SECONDARY", str(first))
+    monkeypatch.setattr(api, "IMAGE_WARM", str(tmp_path / "absent.pt"))
+    service = site["service"]
+    before = dict(service.settings)
+    frame = np.zeros((90, 90, 3), np.uint8)
+    with pytest.raises(ValueError, match="一次只能"):
+        service.detect_image(frame, triple=True, joint=True)
+    with pytest.raises(RuntimeError, match="缺少 J 组"):
+        service.detect_image(frame, triple=True)
+    assert before == service.settings and site["storage"].count_events() == 0
