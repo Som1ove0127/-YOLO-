@@ -114,21 +114,21 @@ def run():
         capture("flame-groups")
         js("groups.open=false")
         js("var views=document.querySelector('[data-flame-views]');views.open=true;views.scrollIntoView()")
-        assert js("views.querySelectorAll('tbody tr').length") == 8
+        assert js("views.querySelectorAll('tbody tr').length") == 10
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("flame-views")
         js("views.open=false")
         js("var rings=document.querySelector('[data-ring-views]');rings.open=true;rings.scrollIntoView()")
-        assert js("rings.querySelectorAll('tbody tr').length") == 7
+        assert js("rings.querySelectorAll('tbody tr').length") == 9
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("ring-views")
         js("rings.open=false")
         js("var ext=document.querySelector('[data-external-views]');ext.open=true;ext.scrollIntoView()")
-        assert js("ext.querySelectorAll('tbody tr').length") == 3
+        assert js("ext.querySelectorAll('tbody tr').length") == 5
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("external-views")
         js("ext.open=false")
-        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 13
+        assert js("document.querySelectorAll('[data-flame-curves] svg').length") == 14
         js("var chart=document.querySelector('[data-flame-curves]');chart.open=true;chart.scrollIntoView()")
         capture("flame-curves")
         js("chart.open=false;window.scrollTo(0,0)")
@@ -166,7 +166,9 @@ def run():
         assert js("!!document.querySelector('[name=image_model] option[value=burner]')")
         assert js("!!document.querySelector('[name=image_model] option[value=equal_k]')")
         assert js("!!document.querySelector('[name=image_model] option[value=quad]')")
-        js("document.querySelector('[name=image_model]').value='quad'")
+        assert js("!!document.querySelector('[name=image_model] option[value=overlap]')")
+        assert js("!!document.querySelector('[name=image_model] option[value=quad_p]')")
+        js("document.querySelector('[name=image_model]').value='quad_p'")
         assert js("document.documentElement.scrollWidth <= innerWidth")
         capture("image-review")
         win.web.setUrl(ui["QUrl"](owner.url))

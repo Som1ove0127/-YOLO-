@@ -1,0 +1,264 @@
+{
+  "scope": "训练侧高优先级疑似漏标，单次目视初筛。未修改任何标签。",
+  "source_sha256": "43b3ea36c8762c5a0bc0b75ce72e2298be523cdc9777904e8de0cd8ac7dd9296",
+  "duplicate_candidates_sha256": "632ddd97c8b9b7051df21dcfce0d1bc364a30a0d969f73f09c90d011513049ca",
+  "dev_candidates": {
+    "kinds": [
+      "mirror",
+      "rotation",
+      "near_dhash",
+      "near_phash"
+    ],
+    "distinct": 85,
+    "mirror_or_rotation": 51,
+    "scene_pair_sha256": [
+      "c9e20ba7776faca6fb59e039eb6401b9820d67bed15e446160d69619069804c2",
+      "6474849b24e5e4cf386232febbe12192f0d9c111e40b4443d5a077156dbd6011"
+    ]
+  },
+  "rows": [
+    {
+      "id": "R203172",
+      "split": "r20/train",
+      "sha256": "b89593d0d3c844e95d11fb2f6a3f1422bcdcbe9fc00693863efb0cf8b917acce",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "R202628",
+      "split": "r20/train",
+      "sha256": "c16221a98ed8a87f5a1aefc98fd2015fcbf3d9d70dcde1b0f2db7103a83b316c",
+      "label_sha256": "ec929c2001edee141d86ee697176d39b60d0f2e5cb691860b18a8727aeed16ba",
+      "existing_boxes": 1,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR1204",
+      "split": "burner/flat",
+      "sha256": "387c23f93b9f5f6bfa49194e6eb8a2386666ce89e9cb6d0b61a764d5348609ed",
+      "label_sha256": "6f4fbecfeae25a426e07797c9c4b0a1c0172b0c2a291f8691d4bec4539de12e3",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "右锅下无明确可见火焰，不补框"
+    },
+    {
+      "id": "R203509",
+      "split": "r20/train",
+      "sha256": "387c23f93b9f5f6bfa49194e6eb8a2386666ce89e9cb6d0b61a764d5348609ed",
+      "label_sha256": "6f4fbecfeae25a426e07797c9c4b0a1c0172b0c2a291f8691d4bec4539de12e3",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "右锅下无明确可见火焰，不补框"
+    },
+    {
+      "id": "BUR0236",
+      "split": "burner/flat",
+      "sha256": "d9883c630e86b5c9990adb2ef73cf040a9f0cb10883a15387d6e342e2c322aed",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": true,
+      "review": "灯丝误检，保留负样本"
+    },
+    {
+      "id": "BUR0126",
+      "split": "burner/flat",
+      "sha256": "4ef722ad071e83ac3b39e9cdf8d2650ee6ede5b8c1ad102ed52260750b18665b",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": true,
+      "review": "灯丝误检，保留负样本"
+    },
+    {
+      "id": "BUR1149",
+      "split": "burner/flat",
+      "sha256": "33510bec1799fb7e21aa971686e89d20d756c7c18cd49d23fab8a2182e0145f6",
+      "label_sha256": "1bbd735304339fa23676fa4179e07b611c0b75e791577b28b20e179ba6042885",
+      "existing_boxes": 2,
+      "in_burner": true,
+      "review": "该版本第二灶眼已有标注，不重复补框"
+    },
+    {
+      "id": "R202630",
+      "split": "r20/train",
+      "sha256": "33510bec1799fb7e21aa971686e89d20d756c7c18cd49d23fab8a2182e0145f6",
+      "label_sha256": "72072989c79a68ffd8b44df50c9c8dd2a4edbfd2876f239c2a575851baae420b",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0224",
+      "split": "burner/flat",
+      "sha256": "cdf61dc4672b4af24bf5824fe2d533c383e1f7ed48469ab2e069da8d76dc226a",
+      "label_sha256": "d8a0c7845e2f56da0f660661597d2c245dd709624f0839e1ac7df69b519c889c",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    },
+    {
+      "id": "R202629",
+      "split": "r20/train",
+      "sha256": "5e4d9c71dce0505f129a984d10c5fc73f97d534f0316a364aeac7e081460377c",
+      "label_sha256": "67e24d7903b22c0d0577ffd46000cd8dd81967cc3c4a388c07d33fb9914e43b4",
+      "existing_boxes": 1,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0095",
+      "split": "burner/flat",
+      "sha256": "27ddce0e39839db465282f4f59f4136ceaab416dbe52173e23700fff34ced768",
+      "label_sha256": "3810caefbedcb8a006d3cd5ec0d4753587b025b781be42ced5826795bcb825d9",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    },
+    {
+      "id": "R202468",
+      "split": "r20/train",
+      "sha256": "cc0caeaf5e42def3d3b4ea87e6fda72372dd201bf007090122d2d2388656fc4c",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "R202991",
+      "split": "r20/train",
+      "sha256": "9b47576de866c7a1bd0a6eb660108b05a68e23c8adb1cfb12b8f0da249aa15cf",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0234",
+      "split": "burner/flat",
+      "sha256": "d8920682643d27a7e429900597d5c24f10581d1fb4d0346e467ced95da9751dd",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": true,
+      "review": "灯丝误检，保留负样本"
+    },
+    {
+      "id": "R202992",
+      "split": "r20/train",
+      "sha256": "47a447c636a6c37e9f8a1ae1e62efeb44ee8a1834154ca2bdb2de8979f5bde56",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "R201964",
+      "split": "r20/train",
+      "sha256": "1bcadbca7f3db5adc705076737e9a5f61781afca2a49b3167814431079f11a17",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0252",
+      "split": "burner/flat",
+      "sha256": "eba728cfe58d8267e30143a94973f91c4624033abba14230e9fd92f74fc5a98e",
+      "label_sha256": "e19cdfbc19ef794bb1fdf70d0a38b6f5a56b1b217dd7149164b1309ef87d38fe",
+      "existing_boxes": 3,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    },
+    {
+      "id": "R201302",
+      "split": "r20/train",
+      "sha256": "d9437446b5a988dd06ca5f240ecc4c410f3f20adca6a0ebf76ba4a8524adae6e",
+      "label_sha256": "95c5b680502bc311cc35776559227d3f46b1845d743c2b69041bf06b7bd7a65a",
+      "existing_boxes": 2,
+      "in_burner": false,
+      "review": "远景火光或窗内亮区，边界待复核"
+    },
+    {
+      "id": "R202993",
+      "split": "r20/train",
+      "sha256": "701a7b2de7b2b939f82d72371dc6846324e5ce65b8bb9da354b6e106f85ee07f",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "R202427",
+      "split": "r20/train",
+      "sha256": "445c9e066651da561b2f9a78aa3ea53d3906fa21a66cf5e648ee10f2b97b9574",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0167",
+      "split": "burner/flat",
+      "sha256": "8759e6ae68369bc9f211853656975da6c683382c19713963d6e92deab9ac9829",
+      "label_sha256": "22bee35742e96ac5692b530dcce68fd471913cb19b1cc0dbd756004402ce4a6a",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    },
+    {
+      "id": "BUR0253",
+      "split": "burner/flat",
+      "sha256": "ebfc1b9cc680e8cb329c5a9946ee212f2cbde11f7876997e1e22a4d83c19d3ce",
+      "label_sha256": "355a0e12e7c9d7718bc6d10d8cf10babf033bea5dc0ecfdb219a84ecd01b7ee0",
+      "existing_boxes": 5,
+      "in_burner": true,
+      "review": "远景火光或窗内亮区，边界待复核"
+    },
+    {
+      "id": "BUR0064",
+      "split": "burner/flat",
+      "sha256": "07012705a12608531dae70636f3c72cc371db52d1409e712472153d1efb6c2bb",
+      "label_sha256": "1902fc27c779038f784039dad5bc6a93b1d5c4d4949fcfdde8f83e6b6780dcac",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    },
+    {
+      "id": "BUR1203",
+      "split": "burner/flat",
+      "sha256": "11873fb2f5ba6e877f06d76b6154eccc5afaa6a8dd2ab09d89d47144a55b0a46",
+      "label_sha256": "c83381e89fcc3291d82e40cf9f3debd64546dd3d8a890907198a5e25d426c142",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "右锅下无明确可见火焰，不补框"
+    },
+    {
+      "id": "R203508",
+      "split": "r20/train",
+      "sha256": "11873fb2f5ba6e877f06d76b6154eccc5afaa6a8dd2ab09d89d47144a55b0a46",
+      "label_sha256": "c83381e89fcc3291d82e40cf9f3debd64546dd3d8a890907198a5e25d426c142",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "右锅下无明确可见火焰，不补框"
+    },
+    {
+      "id": "R203171",
+      "split": "r20/train",
+      "sha256": "7f3808c0a4317b4ceb5d36cc558a790f3f16ffb1d1a555aa7a48b719d0461116",
+      "label_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "existing_boxes": 0,
+      "in_burner": false,
+      "review": "可见蓝火，建议复核漏标"
+    },
+    {
+      "id": "BUR0138",
+      "split": "burner/flat",
+      "sha256": "654f82bf40899d437a8962e3eed32bbaf12e73c2540451e9dae7c59a7ac5e82f",
+      "label_sha256": "43ac398a40aef5868b67374109ba47be8413edadbcc99fd3f608a6f04bb04d2c",
+      "existing_boxes": 1,
+      "in_burner": true,
+      "review": "已有大框或多个小框覆盖，检查标注粒度"
+    }
+  ]
+}

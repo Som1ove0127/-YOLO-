@@ -23,7 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
-from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
+from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
 from .storage import Storage, source_kind
@@ -870,24 +870,25 @@ class MonitorService:
     # --------------------------------------------------------------------- APIs
     def detect_image(self, frame: np.ndarray, *, trial: bool = False, review: bool = False,
                      joint: bool = False, triple: bool = False,
-                     burner: bool = False, equal_k: bool = False, quad: bool = False) -> dict[str, Any]:
+                     burner: bool = False, equal_k: bool = False, quad: bool = False,
+                     overlap: bool = False, quad_p: bool = False) -> dict[str, Any]:
         """Stateless whole-image inference, isolated from camera/event state."""
         import cv2
 
         if not self._image_lock.acquire(blocking=False):
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
-            if sum((trial, review, joint, triple, burner, equal_k, quad)) > 1:
+            if sum((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p)) > 1:
                 raise ValueError("一次只能选择一种图片检测方案")
-            review = review or joint or triple or burner or equal_k or quad
+            review = review or joint or triple or burner or equal_k or quad or overlap or quad_p
             root = Path(__file__).resolve().parents[2]
             helpers = []
-            primary = IMAGE_BURNER if burner else FLAME[U2_RECOVER]
+            primary, label = (IMAGE_BURNER, "K") if burner else (IMAGE_OVERLAP, "P") if overlap else (FLAME[U2_RECOVER], "E")
             if review and not (root / primary).is_file():
-                raise RuntimeError(f"缺少 {'K' if burner else 'E'} 组火焰权重，请切换到当前监测配置")
-            for enabled, name, path in ((joint or triple or equal_k or quad, "I", IMAGE_SECONDARY),
+                raise RuntimeError(f"缺少 {label} 组火焰权重，请切换到当前监测配置")
+            for enabled, name, path in ((joint or triple or equal_k or quad or quad_p, "I", IMAGE_SECONDARY),
                                         (triple, "J", IMAGE_WARM), (equal_k or quad, "K", IMAGE_BURNER),
-                                        (quad, "M", IMAGE_ORIENTED)):
+                                        (quad_p, "P", IMAGE_OVERLAP), (quad or quad_p, "M", IMAGE_ORIENTED)):
                 if enabled:
                     if not (root / path).is_file():
                         raise RuntimeError(f"缺少 {name} 组火焰权重，请切换到单模型复查")
@@ -897,7 +898,7 @@ class MonitorService:
             if review:
                 config = self._detector_config({"weights": primary}).copy(
                     flame_views=True, flame_imgsz=640, flame_conf=.30, use_flame_heuristic=False,
-                    stove_zoom=False, flame_helpers=tuple(helpers), flame_equal=equal_k or quad)
+                    stove_zoom=False, flame_helpers=tuple(helpers), flame_equal=equal_k or quad or quad_p)
             else:
                 config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
             if self._image_detector is None or self._image_config != config:
@@ -922,7 +923,11 @@ class MonitorService:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
             flame_model = model_key(config.weights, FLAME).upper()
-            if quad:
+            if quad_p:
+                flame_model = "E + I + P + M · 等权四模型复查 · 16 次推理 · 阈值 0.30"
+            elif overlap:
+                flame_model = "P 组 · 多尺度复查 · 4 次推理 · 阈值 0.30"
+            elif quad:
                 flame_model = "E + I + K + M · 等权四模型复查 · 16 次推理 · 阈值 0.30"
             elif equal_k:
                 flame_model = "E + I + K · 等权三模型复查 · 12 次推理 · 阈值 0.30"

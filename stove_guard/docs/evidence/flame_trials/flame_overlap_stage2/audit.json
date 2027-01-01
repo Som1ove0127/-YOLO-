@@ -1,0 +1,62 @@
+{
+  "dev": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ],
+  "models": {
+    "E": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+    "I": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+    "K": "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec",
+    "M": "2e9fbd1cda137ca9f4ca831d9db60d32e36eacaf0b486c9fa536f7c805827d6e",
+    "P": "dc193701a9c3773cb36aaf8b0cfcbf2d33f8e0f37356d2d6af7249d8de171e48"
+  },
+  "r15": {
+    "weight": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+    "unique_images": 564,
+    "exact_shared": 24
+  },
+  "counts": {
+    "EIKM": {
+      "tp": 268,
+      "fp": 55,
+      "fn": 106,
+      "tp75": 182,
+      "only_low": 82,
+      "loose": 15,
+      "absent": 9,
+      "conflict": 0
+    },
+    "EIPM": {
+      "tp": 270,
+      "fp": 53,
+      "fn": 104,
+      "tp75": 183,
+      "only_low": 80,
+      "loose": 15,
+      "absent": 9,
+      "conflict": 0
+    }
+  },
+  "cached_map50_95": {
+    "EIKM": 0.4662548820112466,
+    "EIPM": 0.46765281191720165
+  },
+  "paired_delta": {
+    "seed": 42,
+    "draws": 1000,
+    "unit": "image",
+    "direction": "EIPM minus EIKM",
+    "quantiles": [
+      2.5,
+      50,
+      97.5
+    ],
+    "values": [
+      -0.00023996529332092758,
+      0.0013423543202524812,
+      0.0031369722641264074
+    ]
+  }
+}

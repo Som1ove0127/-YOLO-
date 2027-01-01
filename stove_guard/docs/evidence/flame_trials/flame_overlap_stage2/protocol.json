@@ -1,0 +1,62 @@
+{
+  "start_sha256": "f34971c1ba7edcc273055320bc10d1988d163b50b352c02642d606792e0d3a7b",
+  "torch": "2.14.1+cu130",
+  "ultralytics": "8.4.262",
+  "train": {
+    "imgsz": 640,
+    "epochs": 6,
+    "patience": 4,
+    "batch": 12,
+    "workers": 2,
+    "device": 0,
+    "amp": true,
+    "cache": false,
+    "seed": 42,
+    "deterministic": true,
+    "optimizer": "AdamW",
+    "lr0": 6e-05,
+    "warmup_epochs": 1,
+    "warmup_bias_lr": 0.00015,
+    "cos_lr": true,
+    "mosaic": 0.0,
+    "close_mosaic": 0,
+    "degrees": 0.0,
+    "scale": 0.15,
+    "translate": 0.05,
+    "hsv_h": 0.002,
+    "hsv_s": 0.15,
+    "hsv_v": 0.15,
+    "plots": false,
+    "verbose": false,
+    "freeze": 10
+  },
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "review_sha256": "254b9b7a70db106f89d6db7965e464aba13a696876937288d99f35060a9ee946",
+  "splits": {
+    "overlap": [
+      1473,
+      1093,
+      1539,
+      "a642b2d8cd548eea95df0873c76c9904ab4f0e377ddcea992fc7e121faddc225"
+    ],
+    "dev": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ]
+  },
+  "loss": "1-CIoU+0.5*(IoU-IoU^3); unchanged DFL"
+}

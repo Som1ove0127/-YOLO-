@@ -261,6 +261,10 @@ def build_router(site: Site) -> Router:
         choices = [("current", "当前监测配置")]
         hint = "切换后可用同一张图复测，不影响视频监测。"
         has_burner = (PROJECT_ROOT / IMAGE_BURNER).is_file()
+        has_overlap = (PROJECT_ROOT / IMAGE_OVERLAP).is_file()
+        if has_overlap:
+            choices.append(("overlap", "P 组 · 定位优化复查"))
+            hint = "火焰复查推理 4 次，阈值 0.30。仅影响本次图片。"
         if has_burner:
             choices.append(("burner", "K 组 · 多尺度复查"))
             hint = "火焰复查推理 4 次，阈值 0.30。仅影响本次图片。"
@@ -274,8 +278,11 @@ def build_router(site: Site) -> Router:
                     choices.append(("triple", "E + I + J · 三模型复查"))
                 if has_burner:
                     choices.append(("equal_k", "E + I + K · 等权三模型复查"))
-                if has_burner and (PROJECT_ROOT / IMAGE_ORIENTED).is_file():
-                    choices.append(("quad", "E + I + K + M · 等权四模型复查"))
+                if (has_burner or has_overlap) and (PROJECT_ROOT / IMAGE_ORIENTED).is_file():
+                    if has_burner:
+                        choices.append(("quad", "E + I + K + M · 等权四模型复查"))
+                    if has_overlap:
+                        choices.append(("quad_p", "E + I + P + M · 定位优化四模型复查"))
                     hint = "每个模型推理 4 次，复查阈值为 0.30。四模型共推理 16 次，耗时较长，仅影响本次图片。"
                 elif has_burner or (PROJECT_ROOT / IMAGE_WARM).is_file():
                     hint = "火焰复查阈值为 0.30。单、双、三模型分别推理 4、8、12 次。三模型耗时最长，仅影响本次图片。"
@@ -353,7 +360,7 @@ def build_router(site: Site) -> Router:
             modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True},
                      "joint": {"joint": True}, "triple": {"triple": True},
                      "burner": {"burner": True}, "equal_k": {"equal_k": True},
-                     "quad": {"quad": True}}
+                     "quad": {"quad": True}, "overlap": {"overlap": True}, "quad_p": {"quad_p": True}}
             if choice not in modes:
                 return Response.json({"error": "图片模型选项无效"}, 400)
             result = site.service.detect_image(frame, **modes[choice])
@@ -524,7 +531,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import resources
     from .models_page import models_body
-    from ..profiles import FLAME, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
+    from ..profiles import FLAME, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
 
     def select_models(req: Request) -> Response:
         try:

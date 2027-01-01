@@ -1073,17 +1073,19 @@ def test_image_trial_is_per_request(site, monkeypatch):
     client = site["client"]
     client.login("viewer","Viewer12345")
     called = []
-    def fake(frame, *, trial=False, review=False, joint=False, triple=False, burner=False, equal_k=False, quad=False):
-        called.append((trial, review, joint, triple, burner, equal_k, quad))
+    def fake(frame, *, trial=False, review=False, joint=False, triple=False, burner=False, equal_k=False, quad=False,
+             overlap=False, quad_p=False):
+        called.append((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p))
         return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
     monkeypatch.setattr(site["service"], "detect_image", fake)
     data = io.BytesIO()
     Image.new("RGB", (90, 90)).save(data, format="PNG")
     payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
     for choice, status in [("v11",200),("review",200),("joint",200),("triple",200),
-                           ("burner",200),("equal_k",200),("quad",200),("current",200),("invalid",400)]:
+                           ("burner",200),("equal_k",200),("quad",200),("overlap",200),("quad_p",200),
+                           ("current",200),("invalid",400)]:
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
-    assert called == [tuple(i == j for j in range(7)) for i in range(8)]
+    assert called == [tuple(i == j for j in range(9)) for i in range(10)]
     assert site["storage"].count_events() == 0
 
 
@@ -1501,4 +1503,10 @@ def test_triple_review_missing_third_checkpoint(site, monkeypatch, tmp_path):
         service.detect_image(frame, quad=True)
     with pytest.raises(ValueError, match="一次只能"):
         service.detect_image(frame, quad=True, equal_k=True)
+    monkeypatch.setattr(api, "IMAGE_OVERLAP", str(tmp_path / "missing-p.pt"))
+    for mode in ("overlap", "quad_p"):
+        with pytest.raises(RuntimeError, match="缺少 P 组"):
+            service.detect_image(frame, **{mode: True})
+    with pytest.raises(ValueError, match="一次只能"):
+        service.detect_image(frame, quad_p=True, overlap=True)
     assert before == service.settings and site["storage"].count_events() == 0

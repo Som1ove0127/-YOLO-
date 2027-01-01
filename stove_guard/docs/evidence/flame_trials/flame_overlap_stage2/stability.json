@@ -1,0 +1,265 @@
+{
+  "capture": {
+    "models": {
+      "E": {
+        "sha256": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+        "size": 640,
+        "model": "recover",
+        "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+        "map50_95": 0.42470523045629377,
+        "boxes_sha256": "fae1b918b7849b1078e3ac9f670eedf3e1cbe093dc4bb25a7410a6d5c45b95ca"
+      },
+      "I": {
+        "sha256": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+        "size": 640,
+        "model": "medium",
+        "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+        "map50_95": 0.4005293338845329,
+        "boxes_sha256": "e639570d0e7413caa092995dc6a671b9dd2432beac4d53daa3ceb280d0ebdf92"
+      },
+      "K": {
+        "sha256": "4004850e7db9a1c6062addf4c2f43add7b8ab00fa52e71ac93849bd39efba7ec",
+        "size": 640,
+        "model": "burner",
+        "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+        "map50_95": 0.4318347370952781,
+        "boxes_sha256": "0c791add3dbd189324b0db2b6c8d0e9caf0f6c6c937e29684d6dcf0b0cb56d12"
+      },
+      "M": {
+        "sha256": "2e9fbd1cda137ca9f4ca831d9db60d32e36eacaf0b486c9fa536f7c805827d6e",
+        "size": 640,
+        "model": "oriented",
+        "split_sha256": "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf",
+        "map50_95": 0.42661203673168524,
+        "boxes_sha256": "f629bf86656dd10a92a9ada141742ac376c051327fc893ba287d789a76c72365"
+      }
+    },
+    "pot": "07d7feea9b5d17145d2cc70726ba13881c9db68e9ee6f29875ebda2e44773347",
+    "split": [
+      754,
+      273,
+      374,
+      "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+    ],
+    "images": 754,
+    "windows": 895,
+    "sha256": "bb7037631141d4cb2c6fb5a0c6b354b51c5edc74ebbd3811ee3b79164eb84ba8"
+  },
+  "results": {
+    "strict": {
+      "ap_by_iou": [
+        0.8074887142719501,
+        0.7837408686143595,
+        0.7279949091896168,
+        0.666976399432177,
+        0.5946700067540625,
+        0.49359845407313063,
+        0.3457123335420013,
+        0.19313293272785825,
+        0.052495136822803996,
+        0.0049090139351619915
+      ],
+      "point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 270,
+          "fp": 58,
+          "fn": 104,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 97,
+            "fp": 23
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 11
+          },
+          "small": {
+            "images": 33,
+            "hits": 21,
+            "fp": 8
+          }
+        }
+      },
+      "map50_95": 0.46707187693631225
+    },
+    "stable": {
+      "ap_by_iou": [
+        0.8074741857729976,
+        0.7831492785404635,
+        0.7273002447829731,
+        0.6667144102532185,
+        0.5946922075086267,
+        0.493501039105919,
+        0.34566570791271317,
+        0.19216397696587847,
+        0.05004685294001856,
+        0.004456549333863151
+      ],
+      "point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 270,
+          "fp": 56,
+          "fn": 104,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 97,
+            "fp": 22
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 10
+          },
+          "small": {
+            "images": 33,
+            "hits": 21,
+            "fp": 7
+          }
+        }
+      },
+      "map50_95": 0.46651644531166714
+    },
+    "bounded": {
+      "ap_by_iou": [
+        0.8072842800958775,
+        0.7823325845985358,
+        0.727315768892092,
+        0.6667402585172478,
+        0.5943007648772958,
+        0.4939407524148557,
+        0.3455870532986023,
+        0.19294507565512026,
+        0.05249412123010555,
+        0.004907910145853294
+      ],
+      "point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 270,
+          "fp": 58,
+          "fn": 104,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 97,
+            "fp": 23
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 11
+          },
+          "small": {
+            "images": 33,
+            "hits": 21,
+            "fp": 8
+          }
+        }
+      },
+      "map50_95": 0.4667848569725585
+    },
+    "stable_no_pan": {
+      "ap_by_iou": [
+        0.8075836128358065,
+        0.7832042877122649,
+        0.7271536339929427,
+        0.6663256243528511,
+        0.5945176012845315,
+        0.49321408432916786,
+        0.34511309923147443,
+        0.19102779559673233,
+        0.04873079153983664,
+        0.004511554834413207
+      ],
+      "point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 270,
+          "fp": 56,
+          "fn": 104,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 97,
+            "fp": 22
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 10
+          },
+          "small": {
+            "images": 33,
+            "hits": 21,
+            "fp": 7
+          }
+        }
+      },
+      "map50_95": 0.466138208571002
+    },
+    "direct_k": {
+      "ap_by_iou": [
+        0.7940875046189966,
+        0.7636601745870135,
+        0.7093923919924257,
+        0.6557992657817692,
+        0.5690031388129313,
+        0.4442158236226692,
+        0.3269462334613094,
+        0.18052981387021624,
+        0.050740587562572485,
+        0.007650632038333966
+      ],
+      "point": {
+        "counts": {
+          "conf": 0.3,
+          "match_iou": 0.5,
+          "tp": 279,
+          "fp": 64,
+          "fn": 95,
+          "negative_images": 481,
+          "false_positive_images": 13
+        },
+        "groups": {
+          "pot": {
+            "images": 127,
+            "hits": 98,
+            "fp": 27
+          },
+          "weak": {
+            "images": 54,
+            "hits": 33,
+            "fp": 13
+          },
+          "small": {
+            "images": 33,
+            "hits": 20,
+            "fp": 10
+          }
+        }
+      },
+      "map50_95": 0.45020255663482367
+    }
+  }
+}

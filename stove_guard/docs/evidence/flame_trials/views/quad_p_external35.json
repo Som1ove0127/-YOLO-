@@ -1,0 +1,58 @@
+{
+  "model": "quad_p",
+  "split": "external35",
+  "split_sha256": "c762bb9fe7e53fd883d346b4e834b2324e5cc0fb713de755cc428cce55bf703d",
+  "sha256": "6dad23c41a0b45c9a64ffe9d9426dd3a0791bc3e7ce5b95c3a57c6796eeebe62",
+  "val": {
+    "split": "val",
+    "imgsz": 640,
+    "batch": 4,
+    "rect": true,
+    "half": false,
+    "device": 0,
+    "conf": 0.001,
+    "iou": 0.7,
+    "workers": 0,
+    "plots": false,
+    "verbose": false
+  },
+  "counts": [
+    35,
+    25,
+    31
+  ],
+  "map50": 0.4510446763773182,
+  "map75": 0.06117686534026778,
+  "map50_95": 0.17758822945604585,
+  "ap_by_iou": [
+    0.4510446763773182,
+    0.3881663829995667,
+    0.3764268182745035,
+    0.24035593303631628,
+    0.20735222081417792,
+    0.06117686534026778,
+    0.03074478595532105,
+    0.019376988000610926,
+    0.0006188118811881188,
+    0.0006188118811881188
+  ],
+  "operating_point": {
+    "conf": 0.3,
+    "match_iou": 0.5,
+    "tp": 8,
+    "fp": 5,
+    "fn": 23,
+    "negative_images": 10,
+    "false_positive_images": 5
+  },
+  "secondary_sha256": "3ac8b567078b20a908251120cffe80b66d2f262e52ea4f7fd99bc8547a9dc9af",
+  "weights": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "passes": 16,
+  "third_sha256": "dc193701a9c3773cb36aaf8b0cfcbf2d33f8e0f37356d2d6af7249d8de171e48",
+  "fourth_sha256": "2e9fbd1cda137ca9f4ca831d9db60d32e36eacaf0b486c9fa536f7c805827d6e"
+}
