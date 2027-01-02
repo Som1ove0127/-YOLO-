@@ -1660,3 +1660,46 @@ def test_invalid_record_inputs_do_not_return_server_errors(site):
     for event_id, expected in (("invalid", 400), (99999, 404), (2**64, 400)):
         result = client.post("/api/ack", payload={"event_id": event_id}, headers={"X-Csrf": client.csrf})
         assert result.status == expected
+
+
+def test_interactive_simulation_routes_and_isolated_archive(site):
+    from stove_guard.simulation import SCRIPT
+
+    client, db = site["client"], site["storage"]
+    assert client.get("/simulation").status == 303
+    client.login("viewer", "Viewer12345")
+    page = client.get("/simulation")
+    assert page.status == 200 and 'id="lab-save"' not in page.text
+    headers = {"X-Csrf": client.csrf}
+    data = {"run": "a"*32, "changes": SCRIPT, "until": 51, "acks": [22]}
+    assert client.post("/api/simulation/plan", payload=data).status == 403
+    assert client.post("/api/simulation/save", payload=data, headers=headers).status == 403
+    preview = client.post("/api/simulation/plan", payload=data, headers=headers)
+    assert preview.json()["episodes"][0]["trigger"] == 11
+    assert not db.count_events()
+    for level in ("notice", "warning", "emergency"):
+        clip = client.get("/api/simulation/voice/" + level)
+        assert clip.status == 200 and clip.body.startswith(b"RIFF")
+    assert client.get("/api/simulation/voice/other").status == 404
+    assert client.get("/static/lab/three.js").headers["content-type"] == "text/javascript"
+    assert client.get("/static/lab/kitchen.glb").headers["content-type"] == "model/gltf-binary"
+    client.login("admin", "Admin12345")
+    assert 'id="lab-save"' in client.get("/simulation").text
+    headers = {"X-Csrf": client.csrf}
+    assert client.post("/api/simulation/save", payload=data).status == 403
+    for invalid in ({"run": ""}, {"until": -10}, {"changes": []}, {"until": 8}, {"acks": [80]}):
+        assert client.post("/api/simulation/save", payload={**data, **invalid}, headers=headers).status == 400
+    assert db.count_events() == 0
+    for _ in range(2):
+        result = client.post("/api/simulation/save", payload=data, headers=headers)
+        assert result.status == 200
+    event_id, = result.json()["ids"]
+    assert db.count_events() == db.count_events(source_kind="demo") == 1
+    assert not db.count_events(source_kind="live") and not db.deliveries()
+    row = db.get_event(event_id)
+    assert row["peak_level"] == "emergency" and row["observed_seconds"] == 42
+    assert row["acked_by"] == "admin" and row["model_version"] == "synthetic"
+    assert not client.get("/api/state").json()["active_events"]
+    assert [a["action"] for a in db.event_actions(event_id)].count("ack") == 1
+    assert "仿真结果保存时刻" in client.get(f"/events/{event_id}").text
+    assert "三维仿真灶台（已移除）" not in client.get("/events").text

@@ -161,7 +161,7 @@ def register_records(router, site, render):
             "(SELECT MAX(id) FROM events GROUP BY camera_id)"
         ):
             cid = str(old["camera_id"])
-            names.setdefault(cid, f"{old['camera_name'] or cid}（已移除）")
+            names.setdefault(cid, "三维仿真灶台" if cid == "simulation-3d" else f"{old['camera_name'] or cid}（已移除）")
         camera_options = [("", "全部摄像头"), *names.items()]
         level_options = [("", "全部等级")] + [(lv, _level_label(lv)) for lv in ("notice", "warning", "emergency")]
         acked_options = [("", "全部状态"), ("0", "未确认"), ("1", "已确认")]
@@ -260,6 +260,8 @@ def register_records(router, site, render):
         if path and path.is_file():
             snapshot = f'<img id="event-snapshot" class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
             enlarge = '<button type="button" class="btn btn-small" data-enlarge="event-snapshot">放大查看</button>'
+        elif event.get("camera_id") == "simulation-3d":
+            snapshot = '<p class="muted">三维场景由浏览器实时绘制。仿真只保存状态和预警节点，具体时刻见处置时间线。</p>'
         elif event.get("snapshot_path"):
             snapshot = '<p class="muted">截图已清理或无法访问，事件记录仍可查看。</p>'
         else:
@@ -284,6 +286,8 @@ def register_records(router, site, render):
         info = '<dl class="record-facts">' + "".join(
             f"<div><dt>{label}</dt><dd>{value}</dd></div>" for label, value in facts
         ) + "</dl>"
+        if event.get("camera_id") == "simulation-3d":
+            info += '<p class="muted">此处日期时间为仿真结果保存时刻，离人时长按场景时间计算。</p>'
         versions = " · ".join(f"{title} {H.esc(event.get(key) or '—')}" for title, key in
                               [("规则", "rule_version"), ("模型", "model_version"), ("区域", "zone_version")])
         info += f'<details class="record-version"><summary>规则、模型与区域版本</summary><p>{versions}</p></details>'

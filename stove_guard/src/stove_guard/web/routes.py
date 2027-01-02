@@ -95,6 +95,7 @@ def build_router(site: Site) -> Router:
         error: str = "",
         flash: str = "",
         refresh: int = 0,
+        extra_head: str = "",
     ) -> Response:
         return Response.html(
             H.page(
@@ -106,6 +107,7 @@ def build_router(site: Site) -> Router:
                 error=error or req.query.get("err", ""),
                 csrf=req.csrf_token,
                 refresh=refresh,
+                extra_head=extra_head,
             ),
             status=status,
         )
@@ -1266,6 +1268,8 @@ def build_router(site: Site) -> Router:
     # ------------------------------------------------------------------- routes
     from .defense import quick_start, register_defense
     register_defense(router, site, render, _camera_card)
+    from .simulation import register_simulation
+    register_simulation(router, site, render)
     register_records(router, site, render)
     router.add("GET", "/login", login_page, public=True)
     router.add("POST", "/login", login_submit, public=True)

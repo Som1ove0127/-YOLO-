@@ -33,6 +33,8 @@ def event_outcome(event):
     reason = str(event.get("end_reason") or "")
     if reason.startswith("cleared:"):
         return "预警已解除"
+    if reason == "simulation_ended":
+        return "仿真结束"
     if reason == "video_ended":
         return "视频结束"
     if reason == "monitor_stopped":

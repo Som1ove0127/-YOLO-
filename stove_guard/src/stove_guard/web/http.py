@@ -268,7 +268,9 @@ class App:
             raise HTTPError(404, "资源不存在")
         if not candidate.is_file():
             raise HTTPError(404, "资源不存在")
-        content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+        # Windows file associations may report .js as text/plain, which breaks ES modules.
+        content_type = {".js": "text/javascript", ".glb": "model/gltf-binary"}.get(candidate.suffix)
+        content_type = content_type or mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
         response = Response.file(candidate.read_bytes(), content_type)
         return response
 
