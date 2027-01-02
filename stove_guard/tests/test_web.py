@@ -311,9 +311,9 @@ def test_replay_timer_uses_media_time_and_summary_counts_valid_observations(site
     service.start_replay(1, compressed=True, thresholds=Thresholds(2, 4, 6))
     runtime=service._runtimes["1"]
     runtime.temporal=SimpleNamespace(process=lambda packet,now: Observation(ts=now,valid=True,flame=True,person=False,pot=True))
-    monkeypatch.setattr("stove_guard.service.source_from_spec",lambda spec: Clip())
-    monkeypatch.setattr(service,"_encode",lambda *args: b"")
-    monkeypatch.setattr(service,"_maybe_write_health",lambda *args: None)
+    monkeypatch.setattr(service, "source_factory",lambda spec: Clip())
+    monkeypatch.setattr(service.worker,"_encode",lambda *args: b"")
+    monkeypatch.setattr(service.worker,"_maybe_write_health",lambda *args: None)
     service._worker(runtime)
     summary=runtime.latest["replay_summary"]
     assert summary["processed_frames"] == summary["valid_frames"] == 4
@@ -337,7 +337,7 @@ def test_eof_closes_event_with_explicit_reason_without_acknowledging_risk(site):
     runtime.recorder.event_id = event_id
     source = FileSource("test.mp4", fps=10, loop=False)
     source.ended = True
-    service._finish_video(runtime, source)
+    service.worker._finish_video(runtime, source)
     event = storage.get_event(event_id)
     assert event["end_reason"] == "video_ended"
     assert event["peak_level"] == "emergency" and not event.get("acked_at")
@@ -361,7 +361,7 @@ def test_selected_replay_eof_releases_source_and_allows_restart(site, monkeypatc
 
     source = FinishedSource()
     service = site["service"]
-    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda spec: source)
+    monkeypatch.setattr(service, "source_factory", lambda spec: source)
     service.start_replay(1, compressed=True)
     runtime = service._runtimes["1"]
     runtime.thread.join(timeout=3)
@@ -990,7 +990,7 @@ def test_unavailable_source_records_health_without_worker_exception(site, monkey
     def unavailable(spec):
         raise OSError("offline")
 
-    monkeypatch.setattr("stove_guard.service.source_from_spec", unavailable)
+    monkeypatch.setattr(service, "source_factory", unavailable)
     service._worker(runtime)
     assert runtime.latest["fault_kind"] == "source_unavailable"
     assert storage.health_logs(camera_id="1")[0]["kind"] == "fault:source_unavailable"
@@ -1203,7 +1203,7 @@ def test_replay_and_monitor_controls_keep_other_worker_and_event(site, monkeypat
 
     client, db, service = site["client"], site["storage"], site["service"]
     # Exercise a live source identity without opening any physical camera.
-    monkeypatch.setattr("stove_guard.service.source_from_spec",
+    monkeypatch.setattr(service, "source_factory",
                         lambda spec: SyntheticSource() if spec == "0" else source_from_spec(spec))
     live_id = str(db.add_camera(name="实时测试", source="0"))
     client.login("admin", "Admin12345")
@@ -1271,7 +1271,7 @@ def test_live_fault_freezes_incident_until_healthy_recovery(site):
     event = runtime.recorder.event_id
     runtime.latest.update(event_id=event, boxes=[{"label": "flame"}], flame=True, flame_confidence=.8)
     service.clock = lambda: 162
-    service._on_fault(runtime, "no_frame", "断流")
+    service.worker._on_fault(runtime, "no_frame", "断流")
     assert runtime.latest["flame"] is runtime.latest["flame_confidence"] is None
     assert not runtime.latest["boxes"] and runtime.latest["event_id"] == event
     assert observe(300).state.value == "fault"
@@ -1291,7 +1291,7 @@ def test_monitor_stop_cancels_reconnect_wait(site, monkeypatch):
     source.open.side_effect = OSError("unavailable")
     source.close.side_effect = disconnected.set
     factory = Mock(return_value=source)
-    monkeypatch.setattr("stove_guard.service.source_from_spec", factory)
+    monkeypatch.setattr(service, "source_factory", factory)
     service.start()
     runtime = service._runtimes["1"]
     assert disconnected.wait(3)
@@ -1312,7 +1312,7 @@ def test_analysis_eof_keeps_enabled_sources_running(site, monkeypatch):
     eof = Mock(kind="file", ended=True, paused=False)
     eof.read.return_value = None
     eof.status.return_value = {"ended": True}
-    monkeypatch.setattr("stove_guard.service.source_from_spec",
+    monkeypatch.setattr(service, "source_factory",
                         lambda spec: eof if spec == "fileonce:empty.mp4" else source_from_spec(spec))
     service.start()
     current = service._runtimes["1"]
@@ -1380,7 +1380,7 @@ def test_overview_simulation_uses_own_clock_and_one_record(site, monkeypatch):
                            {"source": "synthetic", "virtual_t": t, "timeline_end": 51})
 
     monkeypatch.setattr(source, "read", read)
-    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda spec: source)
+    monkeypatch.setattr(service, "source_factory", lambda spec: source)
     monkeypatch.setattr(demo.stop, "wait", lambda delay: False)
     service._worker(demo)
     assert not demo.error and demo.frames == 56
@@ -1483,7 +1483,7 @@ def test_stove_candidate_is_explicit_and_reversible(site, tmp_path, monkeypatch)
 
 
 def test_triple_review_missing_third_checkpoint(site, monkeypatch, tmp_path):
-    from stove_guard import service as api
+    from stove_guard import model_runtime as api
     from stove_guard.profiles import FLAME, U2_RECOVER
     import numpy as np
     first = tmp_path / "present.pt"
@@ -1725,7 +1725,7 @@ def test_interrupted_live_camera_recovers_through_web(site, monkeypatch):
     assert state()["recovery_pending"] and state()["elapsed_seconds"] == 180
     unavailable = Mock()
     unavailable.open.side_effect = OSError("offline")
-    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda _: unavailable)
+    monkeypatch.setattr(service, "source_factory", lambda _: unavailable)
     monkeypatch.setattr(service, "clock", lambda: time.time() + 65)
     client.post("/monitor/start", form={"csrf": client.csrf})
     deadline = time.monotonic() + 4

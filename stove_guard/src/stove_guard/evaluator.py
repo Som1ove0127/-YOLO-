@@ -17,7 +17,7 @@ from typing import Any, Callable
 
 from .notifier import AlertPayload, suppression_reason
 from .state_machine import RiskResult, RiskState, RiskStateMachine, WarningLevel, parse_level
-from .storage import Storage
+from .interfaces import EpisodeStore
 from .temporal import Observation
 
 LEVEL_BY_WARNING = {
@@ -57,7 +57,7 @@ class EpisodeRecorder:
 
     def __init__(
         self,
-        storage: Storage,
+        storage: EpisodeStore,
         camera_id: str,
         camera_name: str,
         policy: EpisodePolicy | None = None,
@@ -108,7 +108,7 @@ class EpisodeRecorder:
     def _persist(self, now: float) -> None:
         if self._episode_start is None:
             if self._saved_at is not None:
-                self.storage.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (self.camera_id,))
+                self.storage.clear_live_checkpoint(self.camera_id)
                 self._saved_at = None
             return
         self.storage.save_live(self.camera_id, self._episode_start, now, self._elapsed,

@@ -563,11 +563,11 @@ class StoveDetector:
                         persons += 1
                         person_conf = max(person_conf, score)
                 if cls_id in flame_ids and score >= self.config.flame_conf:
-                    if self._flame_in_stove_zone(box, width, height):
+                    if self.in_stove_zone(box, width, height):
                         flame_present = True
                         flame_conf = max(flame_conf, score)
                 if cls_id in pot_ids and score >= self.config.cookware_conf:
-                    if self._flame_in_stove_zone(box, width, height):
+                    if self.in_stove_zone(box, width, height):
                         pot_present = True
                         pot_conf = max(pot_conf, score)
 
@@ -619,7 +619,7 @@ class StoveDetector:
                         continue
                     box = Box(x1, y1, x2, y2, score, "cookware")
                     boxes.append(box)
-                    if self._flame_in_stove_zone(box, width, height):
+                    if self.in_stove_zone(box, width, height):
                         pot_present = True
                         pot_conf = max(pot_conf, score)
                 self._pot_error = ""
@@ -699,7 +699,7 @@ class StoveDetector:
             if self._warm_backend.class_name(cls).casefold() != "flame" or score < self.config.flame_conf:
                 continue
             box = Box(*coords, score, "flame")
-            if not self._flame_in_stove_zone(box, w, h):
+            if not self.in_stove_zone(box, w, h):
                 continue
             x, y, r, b = map(int, coords)
             if warm_flame_ratio(frame[max(0, y):b, max(0, x):r], 110, 150) >= .10:
@@ -771,7 +771,7 @@ class StoveDetector:
                 for cls, score, coords in primary
                 if cls in flame_ids
                 and 0.10 <= score < self.config.flame_conf
-                and self._flame_in_stove_zone(Box(*coords), w, h)
+                and self.in_stove_zone(Box(*coords), w, h)
             ]
             if weak:
                 return self._blue_candidate(frame, weak)
@@ -809,7 +809,7 @@ class StoveDetector:
         foot_x, foot_y = box.foot_point
         return zone.contains_pixel(foot_x, foot_y, width, height)
 
-    def _flame_in_stove_zone(self, box: Box, width: int, height: int) -> bool:
+    def in_stove_zone(self, box: Box, width: int, height: int) -> bool:
         zone = self.stove_zone
         if zone is None:
             return True

@@ -12,7 +12,8 @@ from typing import Any
 
 import numpy as np
 
-from .detector import Box, FrameDetection, StoveDetector
+from .detector import Box, FrameDetection
+from .interfaces import Detector
 from .filters import DEFAULT_VOTES, VoteWindow
 from .health import FrameHealthMonitor, HealthConfig
 from .sources import FramePacket
@@ -101,7 +102,7 @@ class TemporalFilter:
 
     def __init__(
         self,
-        detector: StoveDetector | None = None,
+        detector: Detector | None = None,
         config: TemporalConfig | None = None,
         health_config: HealthConfig | None = None,
     ) -> None:
@@ -141,7 +142,7 @@ class TemporalFilter:
     def _stable_cookware(self, raw: FrameDetection, ts: float, gap: float) -> FrameDetection:
         """Only draw currently visible, confirmed pots in calibrated video."""
         previous, self._pot_tracks = self._pot_tracks, []
-        if (not isinstance(self.detector, StoveDetector) or not self.detector.stove_zone
+        if (not getattr(self.detector, "stove_zone", None)
                 or raw.pot_present is None):
             return raw
         pots = [b for b in raw.boxes if b.label.casefold() == "cookware"]
@@ -150,7 +151,7 @@ class TemporalFilter:
         remaining = [(b, n) for b, last, n in previous if 0 < ts - last <= gap]
         confirmed = []
         for box in sorted(pots, key=lambda b: -b.confidence):
-            if not self.detector._flame_in_stove_zone(box, raw.frame_width, raw.frame_height):
+            if not self.detector.in_stove_zone(box, raw.frame_width, raw.frame_height):
                 continue
             match = max(remaining, key=lambda old: self._overlap(old[0], box), default=None)
             streak = 1
@@ -311,10 +312,10 @@ class TemporalFilter:
         # A strong in-zone detection between two secondary detections is
         # positive evidence at that location, not a break in the streak.
         evidence = candidate
-        if not simulated and raw.flame_present and isinstance(self.detector, StoveDetector) and self.detector.config.stove_zoom:
+        if not simulated and raw.flame_present and getattr(getattr(self.detector, "config", None), "stove_zoom", False):
             evidence = max(
                 (b for b in raw.boxes if b.label.casefold() in {"flame", "gas-stove-flame", "flame-under-pot"}
-                 and self.detector._flame_in_stove_zone(b, width, height)),
+                 and self.detector.in_stove_zone(b, width, height)),
                 key=lambda b: b.confidence, default=None,
             )
         confirmed = self._confirm_local(evidence, vote_time, max(0.6, interval * 1.25))

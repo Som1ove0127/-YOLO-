@@ -530,6 +530,13 @@ class Storage:
                      "AND source_kind='live' AND ended_at IS NULL", (iso(), key))
         conn.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (key,))
 
+    def clear_live_checkpoint(self, camera_id: str) -> None:
+        self.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (camera_id,))
+
+    def active_event_ids(self, camera_id: str) -> list[int]:
+        rows = self.query("SELECT id FROM events WHERE camera_id=? AND ended_at IS NULL", (camera_id,))
+        return [row["id"] for row in rows]
+
     def save_live(self, camera_id, started, now, elapsed, event_id, last_notify, outage_since, warned):
         self.execute("INSERT OR REPLACE INTO live_checkpoints "
                      "(camera_id,started,saved,elapsed,event_id,last_notify,outage_since,warned) VALUES(?,?,?,?,?,?,?,?)",
