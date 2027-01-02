@@ -4,9 +4,15 @@
 
 | 分区 | 图片 | 正图 | 负图 | 火焰框 | 项目内图片目录 |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 统一训练副本 | 1779 | 1399 | 380 | 2186 | 四份配置各自的 train，内容指纹一致 |
-| 验证 | 754 | 273 | 481 | 374 | `outputs/flame_ab_0101/dev/images` |
+| 统一训练副本 | 1779 | 1399 | 380 | 2186 | `data/processed/eipm_v1/flame/train/images` |
+| 验证 | 754 | 273 | 481 | 374 | `data/processed/eipm_v1/flame/val/images` |
 | 固定对比测试 | 206 | 64 | 142 | 102 | `data/processed/eipm_v1/flame/test/images` |
+
+## 统一目录
+
+在已有本机统一训练副本、原验证集和固定测试集的环境中，从 `stove_guard` 运行 `python scripts/collect_eipm_splits.py`。脚本在 `data/processed/eipm_v1/flame/` 下生成共用的 `data.yaml`。每个分区内的 `images` 和 `labels` 一一对应。原实验目录及配置仍保留，修改副本不会同步到原目录。再次运行脚本会核对清单指纹和分区间的精确重复，不覆盖已有分区。
+
+已用 Ultralytics 加载新配置的全部三个分区，图片数、正图数和框数均与上表一致。仓库不含本地数据文件。
 
 ## 测试集如何确定
 
