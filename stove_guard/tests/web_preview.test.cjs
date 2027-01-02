@@ -402,3 +402,36 @@ test('record clocks use observed time and keep a draft note across escalation an
   assert.match(hint.textContent,/观察已结束/);
   assert.equal(note.value,'已到现场');
 });
+
+test('suspended previews ignore a late response and never queue another frame', async () => {
+  const h = harness();
+  let complete;
+  h.context.request = () => new Promise(resolve => { complete = resolve; });
+  const pending = h.context.loadFrame(h.frame);
+  h.frame.suspended = true;
+  h.frame.generation++;
+  complete(response(200, 0));
+  await pending;
+  assert.equal(h.frame.index, 0);
+  h.context.scheduleFrame(h.frame, 0);
+  assert.equal(h.timers.size, 0);
+  h.frame.suspended = false;
+  h.context.scheduleFrame(h.frame, 0);
+  assert.equal(h.timers.size, 1);
+});
+
+test('login return keeps the page and filters, omits old messages and never replays actions', () => {
+  const replacements = [];
+  const ctx = {
+    expired:false, disposed:false, controllers:new Set(), frames:new Map(),
+    clearTimeout(){}, pollTimer:0, URL,
+    window:{location:{href:'http://127.0.0.1/events?source=video&flash=old&err=old&saved=1#list',
+                     replace:url=>replacements.push(url)}}
+  };
+  vm.runInNewContext(source.slice(source.indexOf('  function loginAgain('),source.indexOf('  function syncFailed(')),ctx);
+  ctx.loginAgain(); ctx.loginAgain();
+  assert.equal(replacements.length,1);
+  const url = new URL(replacements[0], 'http://127.0.0.1');
+  assert.equal(url.pathname,'/login');
+  assert.equal(url.searchParams.get('next'),'/events?source=video#list');
+});

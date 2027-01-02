@@ -19,8 +19,10 @@ def _safe_next(value: str) -> str:
 
 
 def register_accounts(router, site, render):
-    def _login_form(next_url: str, username: str = "", error: str = "", restored: bool = False) -> Response:
+    def _login_form(next_url: str, username: str = "", error: str = "", restored: bool = False, expired: bool = False) -> Response:
         message = f'<p class="login-error" role="alert">{H.esc(error)}</p>' if error else ""
+        if expired:
+            message = '<p role="status">登录已过期，请重新登录。监测任务由本机服务管理，请核查现场。</p>'
         if restored:
             message = '<p role="status">数据库已恢复，恢复前的数据已留档。请使用备份时的账号重新登录。</p>'
         body = f"""
@@ -50,7 +52,8 @@ def register_accounts(router, site, render):
         next_url = _safe_next(req.query.get("next", "/"))
         if req.user:
             return Response.redirect(next_url)
-        return _login_form(next_url, restored=req.query.get("restored") == "1")
+        return _login_form(next_url, restored=req.query.get("restored") == "1",
+                           expired=req.query.get("expired") == "1")
 
     def login_submit(req: Request) -> Response:
         next_url = _safe_next(req.param("next", default="/"))

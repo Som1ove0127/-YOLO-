@@ -2,7 +2,7 @@
 
 **灶安 StoveGuard** 是一套在本机运行的厨房监测系统，提供 Windows 桌面端和 Web 控制台。系统持续观察灶台区与作业区。灶火仍在、人员离开时，系统开始计时，分级提醒并保存事件，方便事后回查。
 
-[快速安装](stove_guard/docs/安装与运行.md) · [核心源码](stove_guard/src/stove_guard/) · [桌面客户端](stove_guard/desktop/) · [模型与评测](stove_guard/docs/火焰融合模型接入.md) · [v0.3.0 发布与验收](stove_guard/docs/版本与发布.md) · [自动化测试](stove_guard/tests/)
+[快速安装](stove_guard/docs/安装与运行.md) · [核心源码](stove_guard/src/stove_guard/) · [桌面客户端](stove_guard/desktop/) · [模型与评测](stove_guard/docs/火焰融合模型接入.md) · [v0.3.1 发布与验收](stove_guard/docs/版本与发布.md) · [自动化测试](stove_guard/tests/)
 
 ## 图片检测效果
 
@@ -42,7 +42,7 @@ $python = ".\.venv\Scripts\python.exe"
 | 通知与处置 | 页面提醒、本机语音、确认静默、限时豁免，按阶段回看截图和处置时间线。 |
 | 数据与维护 | 按本地小时统计事件，管理员可导出运行诊断、备份和恢复本机数据库。 |
 | 三维仿真 | 可旋转和缩放灶台、切换视角，观察脚本驱动的离人预警。仿真与模型检测分别标记。 |
-| 桌面客户端 | 托盘值守、监测开关、模型加载状态、运行负载、页面中断恢复和退出确认。 |
+| 桌面客户端 | 托盘值守、监测开关、模型加载状态、运行负载、页面中断恢复、断线重试和退出确认。 |
 | 管理与统计 | 管理员与普通用户分权，支持设备管理、条件检索、日周月统计和 CSV 导出。 |
 
 ## 实现与验证

@@ -208,7 +208,7 @@ def page(
   <span id="global-counts">请以设备状态和现场为准</span>
   <div class="view-actions"><a class="link" href="/monitor">监测开关</a><button type="button" class="link" data-theme-toggle aria-pressed="false">夜间模式</button><button type="button" class="link" data-wall-toggle aria-pressed="false">电视墙</button></div>
 </div>
-<div class="alert-slot"><div id="alert-banner" class="alert-banner" data-level="none" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icon">{icon("info")}</span><strong id="alert-title">等待监控状态</strong><span id="alert-detail">正在连接本机服务</span><a class="link" href="/events">查看记录</a></div></div>
+<div class="alert-slot"><div id="alert-banner" class="alert-banner" data-level="none" role="status" aria-live="polite" aria-atomic="true"><span class="banner-icon">{icon("info")}</span><strong id="alert-title">等待监控状态</strong><span id="alert-detail">正在连接本机服务</span><button type="button" class="link" id="sync-retry" hidden>立即重试</button><a class="link" href="/events">查看记录</a></div></div>
 </div>'''
     theme_js = '(localStorage.getItem("sg-theme-v3") === "dark") ? "dark" : "light"'
     return f"""<!doctype html>

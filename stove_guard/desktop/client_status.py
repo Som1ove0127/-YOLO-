@@ -12,9 +12,9 @@ from stove_guard.profiles import FLAME, FUSION_NAMES, model_key
 from stove_guard.diagnostics import report
 from stove_guard.source_kind import source_kind
 
-NOTES = ("事件详情支持分阶段查看关键帧，统计页增加分时分布。\n"
-         "运行状态增加模型文件、磁盘与异常提示，可导出诊断。\n"
-         "管理员可在设置中备份及恢复本机数据库。")
+NOTES = ("连接中断会暂停取帧，保留上次预警并自动重连。\n"
+         "登录过期后可重新登录并返回原页面。\n"
+         "离线包校验覆盖程序和运行库。")
 
 
 def detector_name(detector):

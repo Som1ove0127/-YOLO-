@@ -163,6 +163,21 @@ def main(target, root):
                 win.web.setUrl(ui["QUrl"](owner.url+route))
                 wait(lambda: js(f"location.pathname==='/{route}' && document.readyState==='complete'"), route)
                 pump(.2)
+            if os.environ.get("SG_CHECK_CONTROLS"):
+                wait(lambda: js("document.querySelector('[data-replay-status]')?.textContent==='视频分析中'"), "controls ready")
+                js("document.querySelector('[data-replay-pause]').click()")
+                wait(lambda: runtime.latest.get("playback_paused") and
+                     js("document.querySelector('[data-replay-status]').textContent==='视频已暂停'"), "paused")
+                paused = runtime.frames
+                pump(.6)
+                assert runtime.frames == paused
+                for choice in (".5", "1"):
+                    js(f"var sp=document.querySelector('[data-replay-speed]');sp.value='{choice}';sp.dispatchEvent(new Event('change'))")
+                    wait(lambda: runtime.latest["source_meta"].get("speed")==float(choice)
+                         and js("!document.querySelector('[data-replay-speed]').disabled"), "playback speed")
+                js("document.querySelector('[data-replay-pause]').click()")
+                wait(lambda: runtime.frames>paused and not runtime.latest.get("playback_paused"), "resumed")
+                print("PASS pause, no frame advance, speed control and resume")
             wait(lambda: runtime.latest.get("playback_ended"), "playback end")
             events = owner.storage.list_events(source_kind="video")
             print("Analyzed",runtime.frames,"frames, events",len(events))

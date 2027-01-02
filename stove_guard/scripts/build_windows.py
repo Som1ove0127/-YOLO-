@@ -170,9 +170,15 @@ def payload():
     for path in [OUT / "Setup.exe", manifest, *(APP / name for name in sorted(selected))]:
         with path.open("rb") as stream:
             checksums[path.relative_to(OUT).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
+    runtime_hashes = {}
+    for relative in sorted(files):
+        path = APP / relative
+        if path.is_relative_to(PY):
+            with path.open("rb") as stream:
+                runtime_hashes[path.relative_to(OUT).as_posix()] = hashlib.file_digest(stream, "sha256").hexdigest()
     (OUT / "release.json").write_text(json.dumps({
         "version": __version__, "payload_files": len(files),
-        "application_sha256": checksums,
+        "application_sha256": checksums, "runtime_sha256": runtime_hashes,
     }, indent=2), encoding="utf8")
 
 

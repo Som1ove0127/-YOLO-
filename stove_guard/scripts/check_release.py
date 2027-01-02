@@ -3,7 +3,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +19,37 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def check(folder, wheel=None):
+def verify_files(folder, sums, paths):
+    require(set(sums) == paths, "Incomplete file checksums")
+    for name, digest in sums.items():
+        with (folder / name).open("rb") as stream:
+            require(hashlib.file_digest(stream, "sha256").hexdigest() == digest, name)
+
+
+def archive_release(folder, destination, sums):
+    """Distribute only verified payload items. Never zip the whole working directory."""
+    require(not destination.exists(), "Choose a new archive path")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    files = {**sums, "release.json": hashlib.sha256((folder / "release.json").read_bytes()).hexdigest()}
+    size = sum((folder / name).stat().st_size for name in files)
+    require(shutil.disk_usage(destination.parent).free > size + 512 * 1024**2, "Insufficient space")
+    with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
+        target = Path(temp) / "StoveGuard.zip"
+        with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as package:
+            for name in sorted(files):
+                package.write(folder / name, name)
+        with zipfile.ZipFile(target) as package:
+            require(len(package.infolist()) == len(files) and set(package.namelist()) == set(files), "Archive layout")
+            for name, digest in files.items():
+                with package.open(name) as stream:
+                    require(hashlib.file_digest(stream, "sha256").hexdigest() == digest, name)
+        with target.open("rb") as stream:
+            checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+        target.rename(destination)
+    print(f"Verified {destination} | {len(files)} files | SHA-256 {checksum}")
+
+
+def check(folder, wheel=None, archive=None):
     app = folder / "StoveGuard"
     release = json.loads((folder / "release.json").read_bytes())
     require(release["version"] == __version__, "Version mismatch")
@@ -37,10 +69,9 @@ def check(folder, wheel=None):
     require(required <= items, f"Missing {required-items}")
     sums = release["application_sha256"]
     expected = {"Setup.exe", "payload.txt"} | {"StoveGuard/" + n for n in items if not n.startswith("runtime/")}
-    require(set(sums) == expected, "Incomplete application checksums")
-    for name, digest in sums.items():
-        with (folder / name).open("rb") as stream:
-            require(hashlib.file_digest(stream, "sha256").hexdigest() == digest, name)
+    verify_files(folder, sums, expected)
+    runtime = release.get("runtime_sha256", {})
+    verify_files(folder, runtime, {"StoveGuard/" + n for n in items if n.startswith("runtime/")})
     evidence = app / "docs/evidence/flame_trials"
     quad = json.loads((evidence / "views/quad_p_dev.json").read_bytes())
     em = json.loads((evidence / "eipm_frozen/holdout_results.json").read_bytes())
@@ -55,12 +86,15 @@ def check(folder, wheel=None):
             for name in items:
                 if name.startswith("src/stove_guard/"):
                     require(package.read(name[4:]) == (app / name).read_bytes(), name)
-    print(f"PASS {__version__} | payload {len(items)} | SHA-256 {len(sums)} | fusion weights 6 | wheel {bool(wheel)}")
+    if archive:
+        archive_release(folder, archive, {**sums, **runtime})
+    print(f"PASS {__version__} | payload {len(items)} | SHA-256 {len(sums)+len(runtime)} | fusion weights 6 | wheel {bool(wheel)}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--folder", type=Path, default=ROOT / "build/windows")
     parser.add_argument("--wheel", type=Path)
+    parser.add_argument("--archive", type=Path, help="Write and recheck an offline ZIP at a new path")
     options = parser.parse_args()
-    check(options.folder, options.wheel)
+    check(options.folder, options.wheel, options.archive)

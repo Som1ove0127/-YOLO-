@@ -1083,6 +1083,15 @@ body[data-theme="dark"] .source-switch [aria-pressed="true"] { background:var(--
 .record-facts dd { margin:0; text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .record-version { margin-top:6px; }
 #record-frames { min-width:0; }
+/* Keep connection loss visible even when the wall hides the navigation. */
+body[data-sync="lost"] #connection-state .icon { color:var(--fault); }
+body[data-sync="lost"][data-wall="on"][data-page="overview"] .status-rack { display:block; top:0; }
+body[data-sync="lost"] .alert-banner { flex-wrap:wrap; gap:6px 12px; height:auto; }
+body[data-sync="lost"] .alert-banner strong { max-width:100%; white-space:normal; }
+body[data-sync="lost"] #alert-detail { white-space:normal; flex:1 1 16em; }
+#sync-retry { color:inherit; font:inherit; font-weight:650; border:1px solid currentColor;
+  border-radius:8px; padding:5px 12px; background:transparent; white-space:nowrap; cursor:pointer; }
+#sync-retry:disabled { cursor:progress; }
 #maintenance { scroll-margin-top:130px; }
 #maintenance form.row { margin:14px 0 20px; }
 #maintenance form.stack { border-top:1px solid var(--line); padding-top:16px; }

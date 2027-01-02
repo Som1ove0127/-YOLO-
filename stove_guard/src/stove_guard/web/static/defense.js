@@ -36,17 +36,32 @@
   });
   var current, pause = document.querySelector("[data-replay-pause]"), speed = document.querySelector("[data-replay-speed]"), seek = document.querySelector("[data-replay-seek]");
   if (seek) seek.addEventListener("input",function () { set("[data-seek-label]",Number(seek.value).toFixed(1)+" 秒"); });
+  var controlling = false;
+  document.addEventListener("stove:sync-lost",function () {
+    if (pause) pause.disabled=true;
+    if (speed) speed.disabled=true;
+    set("[data-replay-position]","上次回放状态 · 等待同步");
+  });
   async function control(action,value) {
-    if (pause.disabled) return;
+    if (!current || controlling || pause.disabled || document.body.dataset.sync==="lost") return;
+    controlling=true;
+    var controller=new AbortController(), timeout=setTimeout(function () { controller.abort(); },6000);
     pause.disabled=true; speed.disabled=true;
     try {
       var data = new URLSearchParams({csrf:csrf,action:action,speed:String(value || 1)});
-      var response=await fetch("/defense/control",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:data});
+      var response=await fetch("/defense/control",{signal:controller.signal,method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:data});
+      if (response.redirected || response.status===401) throw Error("请重新登录后核对回放状态");
       var result=await response.json(); if (!response.ok) throw Error(result.error || "操作失败");
       if (action === "pause" || action === "resume") { current.playback_paused=action === "pause"; pause.textContent=current.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
       set("[data-replay-control-status]","");
-    } catch (e) { set("[data-replay-control-status]",e.message); }
-    finally { pause.disabled=false; speed.disabled=false; }
+    } catch (e) {
+      set("[data-replay-control-status]",e.name==="AbortError" || e instanceof TypeError ?
+          "操作结果尚未确认，请等待状态同步后再操作。" : e.message);
+    } finally {
+      clearTimeout(timeout);
+      controlling=false;
+      pause.disabled=speed.disabled=!!current.playback_ended || document.body.dataset.sync==="lost";
+    }
   }
   if (pause) pause.addEventListener("click",function () { control(current && current.playback_paused ? "resume" : "pause"); });
   if (speed) speed.addEventListener("change",function () { control("speed",Number(speed.value)); });
@@ -142,8 +157,8 @@
     set("[data-frame-detections]",frameLabel + " · " + boxes.length + " 个目标" +
       (boxes.length ? " ｜ " + boxText.join(" · ") + (boxes.length > 16 ? " …" : "") : " · 无目标不表示安全"));
     set("[data-replay-summary]",(summary.simulated ? "模拟流程汇总" : "本分析段汇总")+" · 处理 "+(summary.processed_frames || 0)+" 帧，有效 "+(summary.valid_frames || 0)+" 帧，检出火焰 "+(summary.flame_frames || 0)+" 帧、人体 "+(summary.person_frames || 0)+" 帧、锅具 "+(summary.pot_frames || 0)+" 帧，最长连续离人 "+Number(summary.max_away_seconds || 0).toFixed(1)+" 秒");
-    if (pause) { pause.parentElement.hidden=!file || ended; pause.hidden=!file; pause.disabled=ended; pause.textContent=camera.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
-    if (speed) { speed.parentElement.hidden=!file; speed.disabled=ended; if (document.activeElement!==speed) speed.value=Number(meta.speed)===0.5 ? ".5" : String(meta.speed || 1); }
+    if (pause) { pause.parentElement.hidden=!file || ended; pause.hidden=!file; pause.disabled=ended || controlling; pause.textContent=camera.playback_paused ? "继续检测与计时" : "暂停检测与计时"; }
+    if (speed) { speed.parentElement.hidden=!file; speed.disabled=ended || controlling; if (document.activeElement!==speed) speed.value=Number(meta.speed)===0.5 ? ".5" : String(meta.speed || 1); }
     var seekForm=document.querySelector("[data-seek-form]");
     if (seekForm) { seekForm.closest("details").hidden=!file; seekForm.hidden=!file; seek.max=String(Math.max(0,duration-.1)); }
     panel.querySelector("[data-replay-ended]").hidden=!ended;

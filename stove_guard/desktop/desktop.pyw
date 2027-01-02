@@ -174,6 +174,7 @@ class Window(QMainWindow):
         self.setWindowTitle(NAME)
         self.setMinimumSize(640, 440)
         self.alert_job = None
+        self.sync_lost = self.page_error = False
         self.retry_count = 0
         self.page_generation = 0
         self.recovery = QTimer(self)
@@ -218,7 +219,7 @@ class Window(QMainWindow):
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
         self.retry = QPushButton("重新连接")
-        self.retry.clicked.connect(self.home)
+        self.retry.clicked.connect(self.reconnect)
         self.retry.hide()
         self.statusBar().addPermanentWidget(self.retry)
         self.health_button = QPushButton("运行状态")
@@ -287,6 +288,12 @@ class Window(QMainWindow):
     def home(self):
         self.web.setUrl(QUrl(self.console.url))
 
+    def reconnect(self):
+        if self.sync_lost and not self.page_error:
+            self.web.page().runJavaScript("document.getElementById('sync-retry')?.click()")
+        else:
+            self.home()
+
     def renderer_exited(self, *args):
         if not self.timer.isActive():
             return
@@ -294,6 +301,7 @@ class Window(QMainWindow):
             self.statusBar().show()
             self.showMaximized() if getattr(self, "was_maximized", False) else self.showNormal()
         self.loading()
+        self.page_error = True
         self.retry.show()
         # Never replay a POST or resubmit a user action after renderer loss.
         if self.retry_count:
@@ -321,28 +329,35 @@ class Window(QMainWindow):
     def loading(self):
         self.recovery.stop()
         self.page_generation += 1
+        self.sync_lost = self.page_error = False
+        self.retry.hide()
         self.health_button.setEnabled(False)
         self.admin = self.signed_in = False
         self.switch.setEnabled(False)
 
     def loaded(self, ok):
         # An HTTP 401 after a bad password still has a usable login form.
-        self.retry.setVisible(not ok)
+        self.page_error = not ok
+        self.retry.setVisible(self.page_error)
         if ok:
             self.retry_count = 0
         if not ok and self.web.url().path() != "/login":
             self.statusBar().showMessage("页面未加载完成，请检查本机服务，按 F5 重试", 7000)
         generation = self.page_generation
         self.web.page().runJavaScript("""
-            document.body?.dataset.authenticated === 'true'
+            document.querySelector('form[data-login]') ? 'login' :
+              document.body?.dataset.authenticated === 'true'
                 ? (document.body.dataset.admin === 'true' ? 'admin' : 'user') : 'guest'
         """, lambda role: self.session_state(role) if generation == self.page_generation else None)
 
     def session_state(self, role):
+        if role == "login":
+            self.page_error = False
+        self.retry.setVisible(self.page_error or self.sync_lost)
         self.admin = role == "admin"
         self.signed_in = role in ("admin", "user")
         self.health_button.setEnabled(self.signed_in)
-        self.switch.setEnabled(True)
+        self.switch.setEnabled(not self.page_error and not self.sync_lost)
         self.update_status()
 
     def settings_dialog(self):
@@ -400,13 +415,22 @@ class Window(QMainWindow):
             request.cancel()
 
     def on_title(self, title):
+        lost = title.startswith("【连接中断】")
+        if self.sync_lost != lost:
+            self.sync_lost = lost
+            self.retry.setVisible(lost or self.page_error)
+            self.switch.setEnabled(not lost and not self.page_error)
+            self.update_status()
         self.setWindowTitle(f"{NAME}   —   {title.split(' · ')[0]}")
 
     def update_status(self):
         self.command = None
         label = "打开监测开关"
         show_progress = False
-        if not self.console.service:
+        if self.page_error or self.sync_lost:
+            title = "页面加载失败" if self.page_error else "状态同步中断"
+            detail = "请核查现场，点击重新连接"
+        elif not self.console.service:
             title, detail = "连接已有服务", "由独立服务管理监测"
         else:
             status = self.console.service.status()

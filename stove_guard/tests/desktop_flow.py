@@ -87,6 +87,7 @@ def run():
             form.requestSubmit();
         })()""")
         wait(lambda: js("!!document.querySelector('.login-error')"), "invalid password")
+        wait(lambda: not win.retry.isVisible(), "bad password is not a connection failure")
         assert js("document.querySelector('[name=password]').value") == ""
         assert js("document.querySelector('[data-reveal]').click(); document.querySelector('[name=password]').type") == "text"
         js("document.querySelector('[data-remember]').click()")
@@ -280,6 +281,27 @@ def run():
             assert win.command == "stop" and "停止监测" in win.switch.text()
             assert owner.service._runtimes["1"] is first and first.is_running()
             capture("parallel")
+            from stove_guard.web.http import Response
+            from unittest.mock import Mock
+            router = owner.server.get_app().router
+            state_route = router.match("GET", "/api/state")[0]
+            frame_route = router.match("GET", "/api/frame/1")[0]
+            trace = Mock(wraps=frame_route.handler)
+            with patch.object(frame_route, "handler", trace):
+                wait(lambda: trace.call_count >= 2, "preview streaming")
+                with patch.object(state_route, "handler", return_value=Response.json({"error":"busy"},503)):
+                    wait(lambda: win.sync_lost, "lost state during replay")
+                    assert js("document.querySelector('.preview-shell').dataset.frameState==='stale'")
+                    until = time.monotonic()+.2
+                    wait(lambda: time.monotonic()>until, "pending frame settled")
+                    count = trace.call_count
+                    until = time.monotonic()+1.2
+                    wait(lambda: time.monotonic()>until, "offline preview paused")
+                    assert trace.call_count == count
+                wait(lambda: not win.sync_lost and trace.call_count > count+1, "automatic replay recovery")
+                assert owner.service._runtimes["1"] is first and first.is_running()
+                print("PASS frame requests suspended during outage, automatic recovery without restarting")
+
             assert js("document.documentElement.scrollWidth <= innerWidth")
             win.switch.trigger()
             wait(lambda: win.command == "start", "stop")

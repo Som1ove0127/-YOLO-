@@ -19,7 +19,8 @@
   var seen = readJSON("sg-seen", sessionStorage), acknowledged = readJSON("sg-acknowledged", sessionStorage);
   var latestData = null, pollTimer = 0, lastPartialAt = 0, recentSignature = "", partialBusy = false;
   var hasInitialState = false;
-  var stateRequest = false, disposed = false;
+  var stateRequest = false, disposed = false, expired = false;
+  var failures = 0, lastSync = "", retry = document.getElementById("sync-retry");
 
   function readJSON(key, storage) { try { return JSON.parse(storage.getItem(key) || "{}") || {}; } catch (_) { return {}; } }
   function store(key, value, storage) { try { storage.setItem(key, value); } catch (_) { /* Storage is optional. */ } }
@@ -97,7 +98,12 @@
     });
   }
   var login = document.querySelector("form[data-login]");
-  if (login) loginOptions(login);
+  if (login) {
+    loginOptions(login);
+    // Event IDs can be reused after restoring an earlier database.
+    store("sg-seen",{},sessionStorage);
+    store("sg-acknowledged",{},sessionStorage);
+  }
 
   function preferences() {
     var off = body.dataset.motion === "off", dark = body.dataset.theme === "dark", wall = body.dataset.wall === "on";
@@ -300,13 +306,85 @@
       if (motionOK()) circle.classList.add("donut-arrived");
     });
   }
+  function loginAgain() {
+    if (expired || disposed) return;
+    expired = true;
+    clearTimeout(pollTimer);
+    controllers.forEach(function (controller) { controller.abort(); });
+    frames.forEach(function (frame) { clearTimeout(frame.timer); frame.generation++; });
+    // Use a fresh GET, never resubmit the last action or store any form content.
+    var destination = new URL(window.location.href);
+    ["err","flash","saved"].forEach(function (key) { destination.searchParams.delete(key); });
+    var next = destination.pathname + destination.search + destination.hash;
+    window.location.replace("/login?expired=1&next=" + encodeURIComponent(next));
+  }
+  function syncFailed() {
+    failures++;
+    if (failures > 1) return;
+    body.dataset.sync = "lost";
+    document.dispatchEvent(new CustomEvent("stove:sync-lost"));
+    var banner = document.getElementById("alert-banner");
+    var emergency = banner.dataset.level === "emergency";
+    var urgent = emergency || banner.dataset.level === "warning";
+    var title = urgent ? "上次" + (emergency ? "紧急" : "警示") + " · 请核查" : "状态未同步";
+    var detail = (lastSync ? "上次同步 " + lastSync + "，" : "") + "自动重连中。请核查现场。";
+    banner.dataset.level = emergency ? "emergency" : urgent ? "warning" : "fault";
+    banner.querySelector(".banner-icon").replaceChildren(icon(emergency ? "danger" : urgent ? "warn" : "fault"));
+    text(document.getElementById("alert-title"),title);
+    text(document.getElementById("alert-detail"),detail);
+    document.getElementById("connection-state").replaceChildren(icon("fault"),node("span","","连接中断"));
+    text(document.getElementById("global-counts"),"当前显示上次状态");
+    text(document.querySelector("[data-replay-status]"),"分析状态待同步");
+    document.querySelectorAll("[data-monitor-label]").forEach(function (label) { text(label,"状态待同步"); });
+    document.querySelectorAll("[data-monitor-detail]").forEach(function (detail) {
+      text(detail,"尚未取得监测状态，请先核查现场。");
+    });
+    document.title = "【连接中断】" + baseTitle;
+    retry.hidden = false;
+    frames.forEach(function (frame) {
+      clearTimeout(frame.timer); frame.timer = 0; frame.generation++; frame.suspended = true;
+      if (!frame.running) return;
+      text(frame.card.querySelector("[data-reason]"),"画面和检测结果为上次同步值。当前状态未知。");
+      frameUnavailable(frame,"stale","连接中断，画面仅供参考");
+      text(frame.shell.querySelector("[data-frame-age]"),"上次画面");
+      pill(frame.card.querySelector("[data-state-pill]"),"状态待同步","fault");
+    });
+  }
+  function syncRestored(data) {
+    lastSync = new Date().toLocaleTimeString("zh-CN",{hour12:false});
+    if (failures) {
+      failures = 0;
+      delete body.dataset.sync;
+      retry.hidden = true;
+      frames.forEach(function (frame) { frame.suspended = false; });
+      announce("本机服务已重新连接");
+    }
+    // A removed source must never keep polling or show a previous live status.
+    var registered = new Set(data.cameras.map(function (camera) { return String(camera.camera_id); }));
+    frames.forEach(function (frame,id) {
+      if (registered.has(id) || frame.suspended) return;
+      frame.suspended = true; frame.running = false; frame.generation++;
+      clearTimeout(frame.timer); frame.timer = 0;
+      frameUnavailable(frame,"off","视频源已移除，请刷新列表");
+      frame.card.dataset.running = "false";
+      pill(frame.card.querySelector("[data-state-pill]"),"已移除","muted");
+      text(frame.card.querySelector("[data-reason]"),"视频源已移除，请刷新列表");
+    });
+  }
+  if (retry) retry.addEventListener("click",function () {
+    if (!failures || stateRequest) return;
+    clearTimeout(pollTimer); refresh();
+  });
   // Requests have a finite timeout and are canceled when the document is hidden.
   async function request(url, options) {
     var controller = new AbortController(); controllers.add(controller);
-    var timeout = setTimeout(function () { controller.abort(); }, 12000);
+    var timeout = setTimeout(function () { controller.abort(); }, url === "/api/state" ? 6000 : 12000);
     try {
       var response = await fetch(url, Object.assign({ credentials:"same-origin", cache:"no-store" }, options || {}, { signal:controller.signal }));
-      if (response.status === 401 || (response.redirected && new URL(response.url).pathname === "/login")) throw Error("登录已过期，请重新登录");
+      if (response.status === 401 || (response.redirected && new URL(response.url).pathname === "/login")) {
+        loginAgain();
+        throw Error("登录已过期，请重新登录");
+      }
       if (!response.ok && response.status !== 304 && url.startsWith("/api/") &&
           response.headers.get("content-type")?.includes("application/json")) {
         var failure = await response.json().catch(function () { return {}; });
@@ -595,7 +673,7 @@
     var frame = { card:card,shell:shell,images:images,index:0,stamp:0,busy:false,urls:[null,null],generation:0,running:card.dataset.running === "true",healthy:false,hasFrame:false,timer:0,interval:200,camera:null,stateAt:0,clockOffset:0,etag:null };
     frames.set(card.dataset.camera,frame);
     images[0].addEventListener("load",function () {
-      if (!document.hidden) { frame.hasFrame = true; paintFrameStatus(frame); updateZoneOverlay(frame); }
+      if (!document.hidden && !frame.suspended && !frame.busy) { frame.hasFrame = true; paintFrameStatus(frame); updateZoneOverlay(frame); }
     });
     images[0].addEventListener("error",function () { if (!frame.hasFrame) frameUnavailable(frame,"error","首帧尚未到达，正在重试"); });
     if (images[0].complete && images[0].naturalWidth) images[0].dispatchEvent(new Event("load"));
@@ -668,10 +746,10 @@
   }
   function scheduleFrame(frame,delay) {
     clearTimeout(frame.timer); frame.timer = 0;
-    if (document.hidden || disposed || frame.card?.hidden || !frame.running || !frame.camera || (frame.camera.playback_paused && frame.hasFrame)) return;
+    if (document.hidden || disposed || frame.suspended || frame.card?.hidden || !frame.running || !frame.camera || (frame.camera.playback_paused && frame.hasFrame)) return;
     frame.timer = setTimeout(async function () {
       frame.timer = 0; var started = Date.now();
-      await loadFrame(frame); age(frame);
+      await loadFrame(frame); if (!frame.suspended) age(frame);
       scheduleFrame(frame,Math.max(8,frame.interval - (Date.now() - started)));
     },delay);
   }
@@ -687,7 +765,7 @@
       return stillStamp ? frame.camera?.preview_ts === stillStamp &&
         (frame.camera.playback_ended || frame.camera.playback_paused) : frame.running;
     };
-    if (frame.busy || document.hidden || disposed || !allowed() || !frame.camera) return;
+    if (frame.busy || frame.suspended || document.hidden || disposed || !allowed() || !frame.camera) return;
     frame.busy = true; var generation = frame.generation, url = null, image = null, committed = false;
     try {
       var headers = { Accept:"image/jpeg" }; if (frame.etag && frame.hasFrame) headers["If-None-Match"] = frame.etag;
@@ -712,7 +790,7 @@
           resolve();
         });
       });
-    } catch (_) { if (!document.hidden) { if (!frame.running) paintFrameStatus(frame); else frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); } }
+    } catch (_) { if (generation === frame.generation && !frame.suspended && !document.hidden) { if (!frame.running) paintFrameStatus(frame); else frameUnavailable(frame,"stale","画面请求失败，保留最后画面"); } }
     finally {
       if (url && !committed) { URL.revokeObjectURL(url); if (image && image.getAttribute("src") === url) image.removeAttribute("src"); }
       frame.busy = false;
@@ -756,6 +834,7 @@
   }
   function applyCamera(camera,serverTime) {
     var frame = frames.get(String(camera.camera_id)); if (!frame) return;
+    frame.suspended = false;
     if (sourceGroup && frame.card.dataset.kind === "video" && frame.card.hidden &&
         !frame.running && !camera.running && camera.state !== "fault") return;
     if (sourceGroup && camera.playback_ended && camera.state !== "fault") {
@@ -999,12 +1078,17 @@
     }).catch(function () { /* Retry on the next successful state poll. */ });
   }
   async function refresh() {
-    if (stateRequest || document.hidden || disposed || body.dataset.authenticated !== "true") return;
+    if (stateRequest || expired || document.hidden || disposed || body.dataset.authenticated !== "true") return;
     stateRequest = true;
+    if (retry && failures) { retry.disabled = true; text(retry,"正在重试"); }
     try {
       var response = await request("/api/state",{ headers:{ Accept:"application/json" } });
       if (!response.ok) throw Error("状态请求失败（HTTP " + response.status + "）");
-      var data = await response.json(); latestData = data;
+      var data = await response.json();
+      if (document.hidden || disposed || expired) return;
+      if (!data.monitor || !Array.isArray(data.cameras)) throw Error("无效的状态数据");
+      syncRestored(data);
+      latestData = data;
       updateMonitorControls(data.monitor);
       syncSources(data);
       if (body.dataset.page === "defense") {
@@ -1063,16 +1147,13 @@
         recentSignature = signature; partial(window.location.href,["recent-events","overview-metrics"],false).catch(function () { recentSignature = ""; });
       }
     } catch (e) {
-      if (!document.hidden) {
-        var connection = document.getElementById("connection-state"); if (connection) connection.replaceChildren(icon("warn"),node("span","","连接中断 · 正在重试"));
-        var banner = document.getElementById("alert-banner"); if (banner) { banner.dataset.level = "warning"; text(document.getElementById("alert-title"),"状态尚未同步"); text(document.getElementById("alert-detail"),(e.message || "连接中断") + " · 当前为上次同步状态"); }
-        frames.forEach(function (frame) { frameUnavailable(frame,"stale","连接中断，最后画面仅供参考"); }); announce(e.message || "连接中断，当前画面与状态可能已过期");
-      }
+      if (!expired && !document.hidden && !disposed) syncFailed();
     } finally {
       stateRequest = false;
+      if (retry) { retry.disabled = false; text(retry,"立即重试"); }
       var monitor = latestData?.monitor || {};
       var playing = ["running","paused","stopping"].includes(monitor.replay_state);
-      schedule(playing && body.dataset.page === "defense" ? 400 : !playing && monitor.state === "stopped" ? 3000 : ["overview","defense"].includes(body.dataset.page) ? 1000 : 2500);
+      schedule(failures ? Math.min(10000,1000 * Math.pow(2, failures-1)) : playing && body.dataset.page === "defense" ? 400 : !playing && monitor.state === "stopped" ? 3000 : ["overview","defense"].includes(body.dataset.page) ? 1000 : 2500);
     }
   }
   function updateMonitorControls(monitor) {
@@ -1089,13 +1170,16 @@
       if (stop) stop.hidden = !running && !stopping;
     });
   }
-  function schedule(delay) { clearTimeout(pollTimer); if (!document.hidden && !disposed && body.dataset.authenticated === "true") pollTimer = setTimeout(refresh,delay); }
+  function schedule(delay) { clearTimeout(pollTimer); if (!expired && !document.hidden && !disposed && body.dataset.authenticated === "true") pollTimer = setTimeout(refresh,delay); }
   document.addEventListener("visibilitychange",function () {
     clearTimeout(pollTimer);
     if (document.hidden) {
       controllers.forEach(function (controller) { controller.abort(); }); finishNumbers();
-      frames.forEach(function (frame) { clearTimeout(frame.timer); frame.timer = 0; frame.generation++; frameUnavailable(frame,"paused","页面已隐藏，预览已暂停"); });
-    } else { schedule(0); frames.forEach(function (frame) { scheduleFrame(frame,0); }); }
+      frames.forEach(function (frame) {
+        clearTimeout(frame.timer); frame.timer = 0; frame.generation++;
+        if (!frame.suspended) frameUnavailable(frame,"paused","页面已隐藏，预览已暂停");
+      });
+    } else { schedule(0); }
   });
   window.addEventListener("pagehide",function () {
     disposed = true; clearTimeout(pollTimer); controllers.forEach(function (controller) { controller.abort(); });
