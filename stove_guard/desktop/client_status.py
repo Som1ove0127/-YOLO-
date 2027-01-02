@@ -3,18 +3,18 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtWidgets import (QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QProgressBar, QVBoxLayout)
 
 from stove_guard import __version__
 from stove_guard.profiles import FLAME, FUSION_NAMES, model_key
-from stove_guard.telemetry import resources
+from stove_guard.diagnostics import report
 from stove_guard.source_kind import source_kind
 
-NOTES = ("新增三种火焰检测模式及分级判定依据。\n"
-         "改善三维拖动、后台提醒和页面恢复。\n"
-         "修复首次建库的推理设置，补齐离线资源。")
+NOTES = ("事件详情支持分阶段查看关键帧，统计页增加分时分布。\n"
+         "运行状态增加模型文件、磁盘与异常提示，可导出诊断。\n"
+         "管理员可在设置中备份及恢复本机数据库。")
 
 
 def detector_name(detector):
@@ -87,7 +87,7 @@ class StatusDialog(QDialog):
         self.owner = parent
         self.setWindowTitle("运行状态 · 灶安")
         self.setMinimumWidth(450)
-        self.resize(510, 392)
+        self.resize(570, 504)
         self.setStyleSheet("""
             QDialog {background:#f6f8f5}
             QLabel {color:#254036;font:14px 'Microsoft YaHei UI'}
@@ -137,6 +137,19 @@ class StatusDialog(QDialog):
             self.values[key] = bar, value
         grid.setColumnStretch(1, 1)
         layout.addLayout(grid)
+        self.summary = QLabel()
+        self.summary.setTextFormat(Qt.PlainText)
+        self.summary.setWordWrap(True)
+        layout.addWidget(self.summary)
+        if self.owner.admin:
+            actions = QHBoxLayout()
+            self.maintenance = QPushButton("数据库备份与恢复")
+            self.maintenance.clicked.connect(self.open_maintenance)
+            self.export = QPushButton("导出诊断报告")
+            self.export.clicked.connect(self.export_diagnostics)
+            actions.addWidget(self.maintenance)
+            actions.addWidget(self.export)
+            layout.addLayout(actions)
         footer = QHBoxLayout()
         self.timestamp = QLabel("正在读取本机信息")
         self.timestamp.setObjectName("muted")
@@ -153,6 +166,15 @@ class StatusDialog(QDialog):
         self.next_sample = 0
         self.tick()
 
+    def open_maintenance(self):
+        self.accept()
+        self.owner.web.setUrl(QUrl(self.owner.console.url + "settings#maintenance"))
+
+    def export_diagnostics(self):
+        self.accept()
+        self.owner.web.page().download(QUrl(self.owner.console.url + "api/export/diagnostics.json"),
+                                      "stoveguard-diagnostics.json")
+
     def tick(self):
         import time
         if not self.owner.signed_in:
@@ -162,13 +184,23 @@ class StatusDialog(QDialog):
         if self.details.text() != lines:
             self.details.setText(lines)
         if self.future is None and time.monotonic() >= self.next_sample:
-            self.future = self.owner.console.jobs.submit(resources)
+            self.future = self.owner.console.jobs.submit(report, self.owner.console.service)
             self.next_sample = time.monotonic()+5
         if not self.future or not self.future.done():
             return
         try:
-            data = self.future.result()
+            result = self.future.result()
+            data = result["resources"]
+            details = []
+            if result.get("managed"):
+                found, required = result["weights"]
+                free = result["free_gib"]
+                space = f"可用空间 {free:.1f} GiB" if free is not None else "可用空间未知"
+                details.append(f"全局权重文件 {found}/{required}    ·    {space}")
+            details.extend(result["suggestions"][:2])
+            self.summary.setText("\n".join(details))
         except Exception:
+            self.summary.setText("诊断采样未完成，稍后自动重试。")
             data = {}
         self.future = None
         for key, (bar, label) in self.values.items():

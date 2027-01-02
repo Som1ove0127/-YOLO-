@@ -11,7 +11,7 @@ from ..event_reporting import duration_basis, duration_seconds, event_outcome
 from ..state_machine import LEVEL_LABELS
 from ..storage import EVENT_SOURCES, LEVELS, StorageError
 from ..evaluator import snapshot_path
-from . import charts
+from . import charts, history
 from . import html as H
 from .pages import register_page
 from .http import HTTPError, Request, Response
@@ -223,7 +223,11 @@ def register_records(router, site, render):
         }
         action_items = []
         evidence = ""
-        for row in site.storage.event_actions(int(event_id)):
+        actions_rows = site.storage.event_actions(int(event_id))
+        shots = history.frames(actions_rows)
+        for row in actions_rows:
+            if row.get("action") == "keyframe":
+                continue
             if row.get("action") == "decision":
                 evidence = H.esc(row.get("detail"))
             label = action_labels.get(row.get("action"), row.get("action") or "处置")
@@ -258,7 +262,12 @@ def register_records(router, site, render):
         snapshot_title = {"video": "视频截图", "demo": "模拟截图", "live": "现场截图"}.get(event["source_kind"], "事件截图")
         enlarge = ""
         path = snapshot_path(site.service.snapshot_root, event.get("snapshot_path") or "")
-        if path and path.is_file():
+        if shots:
+            snapshot_title = "关键帧回顾" if event["source_kind"] != "demo" else "仿真关键帧"
+            snapshot, available = history.gallery(site.service.snapshot_root, event, shots)
+            if available:
+                enlarge = '<button type="button" class="btn btn-small" data-enlarge="event-snapshot">放大查看</button>'
+        elif path and path.is_file():
             snapshot = f'<img id="event-snapshot" class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
             snapshot += '<p class="muted">截图取自首次触发时刻。后续升级的置信度可能不同，分级依据见处置时间线。</p>'
             enlarge = '<button type="button" class="btn btn-small" data-enlarge="event-snapshot">放大查看</button>'
@@ -309,7 +318,7 @@ def register_records(router, site, render):
 <p id="record-status" {watch} class="muted record-status">{"事件已结束" if closed else "事件进行中"} · 持续 {_duration(event)} · 最高等级 {H.level_pill(peak, _level_label(peak))}</p></div>
 <div class="hero-actions">{H.link("返回列表", "/events")}</div></section>
 <div class="record-grid">
-{H.card(snapshot_title, snapshot, actions=enlarge, classes="record-shot")}
+<div id="record-frames">{H.card(snapshot_title, snapshot, actions=enlarge, classes="record-shot")}</div>
 <div id="record-info">{H.card("记录信息", info)}</div>
 <div id="record-timeline">{H.card("处置时间线", timeline)}</div>
 <div id="record-response">{H.card("处置", ack_form)}</div>
@@ -409,6 +418,7 @@ def register_records(router, site, render):
 {H.card("趋势", bar, subtitle="柱高为每个时间桶内的事件数")}
 {H.card("等级分布", donut)}
 </section>
+{H.card("预警高发时段", history.hourly_summary(summary["hourly"]), subtitle="按离人开始时刻统计 · 00 至 23 时")}
 {H.card("分时段明细", H.table(["时段", "事件数", "轻提示", "警示", "紧急", "确认率", "平均持续", "已计时", "含估算"], periods) if periods else '<p class="muted">暂无事件。</p>', subtitle="仅列出有事件的时段。平均时长只计已结束记录，旧记录按起止时间估算。")}
 {H.card("按摄像头", H.table(["摄像头", "事件数", "占比"], per_camera) if per_camera else '<p class="muted">该范围内没有事件。</p>')}
 {H.card("通知失败", H.table(["时间", "通道", "错误"], failed_rows) if failed_rows else '<p class="muted">最近没有投递失败。</p>')}
@@ -419,14 +429,24 @@ def register_records(router, site, render):
 
     def api_snapshot(req: Request, event_id: str) -> Response:
         event = site.storage.get_event(int(event_id))
-        if event is None or not event.get("snapshot_path"):
+        if event is None:
             raise HTTPError(404, "没有截图")
-        path = snapshot_path(site.service.snapshot_root, str(event["snapshot_path"]))
+        stage = req.param("stage")
+        relative = event.get("snapshot_path")
+        if stage:
+            linked = history.frames(site.storage.event_actions(int(event_id)))
+            relative = linked.get(stage, {}).get("path")
+        if not relative:
+            raise HTTPError(404, "没有截图")
+        path = snapshot_path(site.service.snapshot_root, relative)
         if path is None:
             raise HTTPError(403, "非法路径")
         if not path.is_file():
             raise HTTPError(404, "截图文件不存在")
-        return Response.file(path.read_bytes(), "image/jpeg")
+        try:
+            return Response.file(path.read_bytes(), "image/jpeg")
+        except OSError as exc:
+            raise HTTPError(404, "截图已不可用") from exc
 
     def api_ack(req: Request) -> Response:
         event_id = req.int_param("event_id", 0)

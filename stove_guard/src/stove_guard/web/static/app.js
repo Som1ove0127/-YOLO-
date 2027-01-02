@@ -432,9 +432,12 @@
           } else if (card) ackFeedback(id,card.dataset.level);
           else announce(result.querySelector(".toast-ok").textContent);
           if (!card) {
-            ["record-status","record-info","record-timeline","record-response","record-deliveries"].forEach(function (id) {
+            ["record-status","record-info","record-frames","record-timeline","record-response","record-deliveries"].forEach(function (id) {
               var target = document.getElementById(id), fresh = result.getElementById(id);
-              if (target && fresh) target.replaceWith(fresh);
+              if (target && fresh) {
+                if (id === "record-frames") replaceFrames(target,fresh);
+                else target.replaceWith(fresh);
+              }
             });
             var updated = document.getElementById("record-response");
             if (updated) { updated.tabIndex = -1; updated.focus({preventScroll:true}); }
@@ -468,6 +471,10 @@
       var parsed = new DOMParser().parseFromString(await response.text(),"text/html");
       targets.forEach(function (target) {
         var fresh = parsed.getElementById(target.id); if (!fresh) throw Error("响应缺少页面内容，请刷新页面");
+        if (target.id === "record-frames") {
+          replaceFrames(target,fresh);
+          return;
+        }
         if (!push && (target.contains(document.activeElement) ||
             (target.id === "record-response" && editingResponse(target)))) return;
         markRows(target); markRows(fresh);
@@ -979,7 +986,7 @@
     }
     var response = document.getElementById("record-response");
     var editing = response && editingResponse(response);
-    var ids = ["record-status","record-info","record-timeline","record-deliveries"];
+    var ids = ["record-status","record-info","record-frames","record-timeline","record-deliveries"];
     if (!editing) ids.push("record-response");
     else if (!current) {
       var exempt = response.querySelector(".exempt-form");
@@ -1099,29 +1106,55 @@
     if (card.dataset.acked === "true" && card.dataset.event) acknowledged[card.dataset.event] = card.dataset.level;
     initFrame(card);
   });
-  var snapshot = document.getElementById("event-snapshot");
-  if (snapshot) {
-    function missingSnapshot() {
-      var button = document.querySelector('[data-enlarge="event-snapshot"]');
-      if (button) button.hidden = true;
-      snapshot.replaceWith(node("p","muted","截图暂时无法读取，可能已过保留期。其他记录仍可查看。"));
-    }
-    snapshot.addEventListener("error",missingSnapshot,{once:true});
-    if (snapshot.complete && !snapshot.naturalWidth) missingSnapshot();
+  function replaceFrames(target,fresh) {
+    var selected = target.querySelector('[data-shot][aria-pressed="true"]');
+    var next = selected && fresh.querySelector('[data-shot="'+selected.dataset.shot+'"]:not(:disabled)');
+    var focused = target.contains(document.activeElement);
+    var zoom = focused && document.activeElement.matches("[data-enlarge]");
+    target.replaceWith(fresh);
+    if (next) selectShot(next);
+    var focusTarget = zoom ? fresh.querySelector("[data-enlarge]") : next;
+    if (focused && focusTarget) focusTarget.focus({preventScroll:true});
   }
-  // Share the viewer between a local selection and the stored event snapshot.
-  document.querySelectorAll("[data-enlarge]").forEach(function (button) {
-    button.addEventListener("click",function () {
-      var source = document.getElementById(button.dataset.enlarge);
-      if (!source || !source.naturalWidth) return;
-      var dialog = node("dialog","image-viewer"), full = node("img"), close = node("button","btn","关闭大图");
-      dialog.setAttribute("aria-label",source.alt);
-      full.src = source.src; full.alt = source.alt; close.type = "button";
-      close.addEventListener("click",function () { dialog.close(); });
-      dialog.addEventListener("click",function (e) { if (e.target === dialog) dialog.close(); });
-      dialog.addEventListener("close",function () { dialog.remove(); button.focus(); });
-      dialog.append(close,full); document.body.appendChild(dialog); dialog.showModal();
-    });
+  function selectShot(button) {
+    var area = button.closest("#record-frames"), photo = area.querySelector("#event-snapshot");
+    var thumb = button.querySelector("img");
+    if (!thumb || !photo) return;
+    area.querySelectorAll("[data-shot]").forEach(function (b) { b.setAttribute("aria-pressed",String(b===button)); });
+    photo.src = thumb.src; photo.alt = button.dataset.caption; photo.hidden = false;
+    area.querySelector("[data-enlarge]").hidden = false;
+    text(area.querySelector(".shot-caption"),button.dataset.caption);
+  }
+  function missingSnapshot(photo) {
+    var area = photo.closest("#record-frames");
+    if (!area) return;
+    var button = area.querySelector("[data-enlarge]");
+    if (button) button.hidden = true;
+    photo.hidden = true;
+    var caption = area.querySelector(".shot-caption");
+    var message = "截图暂时无法读取，可能已过保留期。其他记录仍可查看。";
+    if (caption) text(caption,message);
+    else photo.replaceWith(node("p","muted",message));
+  }
+  document.addEventListener("error",function (e) {
+    if (e.target.id === "event-snapshot") missingSnapshot(e.target);
+  },true);
+  var snapshot = document.getElementById("event-snapshot");
+  if (snapshot && snapshot.complete && !snapshot.naturalWidth) missingSnapshot(snapshot);
+  document.addEventListener("click",function (event) {
+    var shot = event.target.closest("[data-shot]");
+    if (shot && !shot.disabled) { selectShot(shot); return; }
+    var button = event.target.closest("[data-enlarge]");
+    if (!button) return;
+    var source = document.getElementById(button.dataset.enlarge);
+    if (!source || !source.naturalWidth) return;
+    var dialog = node("dialog","image-viewer"), full = node("img"), close = node("button","btn","关闭大图");
+    dialog.setAttribute("aria-label",source.alt);
+    full.src = source.src; full.alt = source.alt; close.type = "button";
+    close.addEventListener("click",function () { dialog.close(); });
+    dialog.addEventListener("click",function (e) { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener("close",function () { dialog.remove(); button.focus(); });
+    dialog.append(close,full); document.body.appendChild(dialog); dialog.showModal();
   });
   var imageFile = document.getElementById("detection-file"), imageURL = "";
   var compareButton = document.getElementById("image-compare"), annotatedURL = "";

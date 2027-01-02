@@ -19,8 +19,10 @@ def _safe_next(value: str) -> str:
 
 
 def register_accounts(router, site, render):
-    def _login_form(next_url: str, username: str = "", error: str = "") -> Response:
+    def _login_form(next_url: str, username: str = "", error: str = "", restored: bool = False) -> Response:
         message = f'<p class="login-error" role="alert">{H.esc(error)}</p>' if error else ""
+        if restored:
+            message = '<p role="status">数据库已恢复，恢复前的数据已留档。请使用备份时的账号重新登录。</p>'
         body = f"""
 <div class="login-shell">
   <div class="login-card">
@@ -48,7 +50,7 @@ def register_accounts(router, site, render):
         next_url = _safe_next(req.query.get("next", "/"))
         if req.user:
             return Response.redirect(next_url)
-        return _login_form(next_url)
+        return _login_form(next_url, restored=req.query.get("restored") == "1")
 
     def login_submit(req: Request) -> Response:
         next_url = _safe_next(req.param("next", default="/"))

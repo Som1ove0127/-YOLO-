@@ -269,12 +269,14 @@ class Events(Database):
 
         totals = {"events": 0, "notice": 0, "warning": 0, "emergency": 0, "acked": 0}
         cameras = {}
+        hourly = [0] * 24
         for event in events:
             started = parse_iso(event["started_at"])
             if started is None:
                 continue
             if started.astimezone() < begin.astimezone() or started.astimezone() > finish.astimezone():
                 continue
+            hourly[started.astimezone().hour] += 1
             key = bucket_key(started)
             bucket_row = buckets.setdefault(
                 key,
@@ -309,6 +311,7 @@ class Events(Database):
             "start": iso(begin),
             "end": iso(finish),
             "buckets": ordered,
+            "hourly": hourly,
             "cameras": cameras,
             "totals": totals,
         }

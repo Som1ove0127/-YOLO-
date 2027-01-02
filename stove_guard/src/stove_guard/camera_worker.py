@@ -195,7 +195,8 @@ class CameraWorker:
             # Cache every analysed demo frame, including the last one. Comparing
             # two unsynchronised 15 Hz clocks otherwise discards alternate frames.
             preview_due = demo or time.time() - last_preview >= preview_interval
-            jpeg = self._encode(packet.frame, observation, runtime) if preview_due or result.alert_triggered else b""
+            jpeg = self._encode(packet.frame, observation, runtime) if (preview_due or result.alert_triggered
+                    or result.level_up or result.alert_cleared) else b""
             if jpeg and preview_due:
                 runtime.preview.set(jpeg, packet.ts)
                 last_preview = time.time()
@@ -203,17 +204,18 @@ class CameraWorker:
                 break
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts,
                                              clock_rate=source.speed if simulation else 1.0) if runtime.recorder else {}
+            graded = effects.get("action") in {"opened", "escalated"} or effects.get("escalated")
             decision = ""
             if (result.state is RiskState.RISK_ALERT and observation.valid and not result.clearance_pending
                     and result.level.value != "none"):
                 decision = decision_note(result, observation, limits)
-                if not observation.simulated and effects.get("action") in {"opened", "escalated"}:
+                if not observation.simulated and graded:
                     try:
                         self.storage.add_event_action(effects["event_id"], action="decision", detail=decision)
                     except Exception:
                         # The alert was committed. A lost note should not stop the camera.
                         logging.exception("无法保存事件 %s 的分级依据", effects["event_id"])
-            if simulation and effects.get("action") in {"opened", "escalated"}:
+            if simulation and graded:
                 self.storage.add_event_action(effects["event_id"], action="simulation_position",
                     detail=f"仿真压缩计时 {limits.label()} · {source.speed:g} 倍速 · "
                            f"{result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")

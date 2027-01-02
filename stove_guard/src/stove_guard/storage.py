@@ -1,4 +1,5 @@
 """Public SQLite facade. All operations share one connection, lock and schema."""
+from .persistence import backups
 from .persistence.accounts import Accounts
 from .persistence.base import (
     CHANNELS, EVENT_SOURCES, HEALTH_FLUSH, HEALTH_GAP, LEVELS, ROLES, SCHEMA_VERSION,
@@ -19,6 +20,12 @@ __all__ = [
 
 class Storage(Accounts, Devices, Events, Preferences, Diagnostics):
     """Database.__init__ runs once. Only this facade owns the connection lifecycle."""
+
+    def maintain_database(self, selected: str | None = None) -> str:
+        return backups.maintain(self, selected)
+
+    def database_snapshots(self) -> list[tuple[str, str, str]]:
+        return backups.snapshots(self)
 
     def close(self) -> None:
         with self._lock:

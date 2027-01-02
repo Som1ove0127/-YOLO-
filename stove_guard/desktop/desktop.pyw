@@ -124,10 +124,10 @@ class Console:
             _ensure_default_target(self.storage)
             _ensure_synthetic_camera(self.storage, speed=1)
         if splash:
-            config = self.service.detector_profile({})
-            required = (config.weights, *config.flame_helpers, config.coco_model, config.cookware_weights)
-            present = sum(bool(file and Path(file).is_file()) for file in required)
-            splash.step(3, f"本地权重文件 {present}/{len(required)} · 开始检测时加载")
+            from stove_guard.diagnostics import readiness
+            info = readiness(self.service)
+            space = f" · 可用 {info['free_gib']:.1f} GiB" if info["free_gib"] is not None else ""
+            splash.step(3, f"本地权重文件 {info['found']}/{info['required']}{space} · 按需加载")
         site = create_app(storage=self.storage, service=self.service, auth=auth, notifier=notifier, root=root)
         self.server = run_server(site, HOST, port, before_start=self.service.prepare_console)
         return True

@@ -1394,8 +1394,28 @@ def test_overview_simulation_uses_own_clock_and_one_record(site, monkeypatch):
     assert db.count_events(source_kind="live") == 0
     actions = db.event_actions(event["id"])
     assert event["observed_seconds"] > 24
-    assert len(actions) == 3
-    for action, level in zip(actions, ("轻提示", "警示", "紧急")):
+    import cv2
+    import numpy as np
+    positions = [a for a in actions if a["action"] == "simulation_position"]
+    frames = [json.loads(a["detail"]) for a in actions if a["action"] == "keyframe"]
+    assert [f["stage"] for f in frames] == ["notice", "warning", "emergency", "cleared"]
+    assert len({f["path"] for f in frames}) == 4 and len(actions) == 7
+    api = f"/api/snapshot/{event['id']}"
+    for f in frames:
+        img = client.get(api + "?stage=" + f["stage"])
+        assert img.status == 200
+        assert cv2.imdecode(np.frombuffer(img.body, dtype=np.uint8), cv2.IMREAD_COLOR) is not None
+    assert client.get(api).body == client.get(api + "?stage=notice").body
+    assert client.get(api + "?stage=other").status == 404
+    assert client.get(f"/api/snapshot/{_open_event(db)}?stage=warning").status == 404
+    page = client.get(f"/events/{event['id']}").text
+    assert page.count("data-shot=") == 4 and frames[0]["path"] not in page
+    (service.snapshot_root / frames[0]["path"]).unlink()
+    assert client.get(api + "?stage=notice").status == 404
+    page = client.get(f"/events/{event['id']}").text
+    assert "已清理" in page and "?stage=warning" in page
+    assert len(positions) == 3
+    for action, level in zip(positions, ("轻提示", "警示", "紧急")):
         assert action["action"] == "simulation_position" and level in action["detail"]
     assert "仿真压缩计时" in client.get(f"/events/{event['id']}").text
 
@@ -1807,3 +1827,117 @@ def test_report_requires_original_artifact(tmp_path):
     (tmp_path / rel).parent.mkdir(parents=True)
     (tmp_path / rel).write_bytes((root / rel).read_bytes().replace(b"0.577", b"0.677"))
     assert not frozen_holdout(tmp_path)
+
+
+def test_local_maintenance_round_trip_and_rollback(site):
+    from stove_guard.persistence.backups import snapshots
+    c, db, service = site["client"], site["storage"], site["service"]
+    c.login("admin", "Admin12345")
+    viewer = Client(c.port)
+    viewer.login("viewer", "Viewer12345")
+    for route in ("/settings/backup", "/settings/restore"):
+        assert c.post(route, form={}).status == 403
+        assert viewer.post(route, form={"csrf": viewer.csrf}).status == 403
+    assert snapshots(db) == []
+    service.update_settings({"sound_volume": 37})
+    result = c.post("/settings/backup", form={"csrf": c.csrf})
+    assert result.headers["location"].endswith("#maintenance")
+    saved = snapshots(db)[0][1]
+    assert saved in c.get("/settings").text
+    service.update_settings({"sound_volume": 86})
+    event = _open_event(db)
+    form = {"csrf": c.csrf, "snapshot": saved, "confirmed": "yes"}
+    assert "err=" in c.post("/settings/restore", form=form).headers["location"]
+    db.close_event(event, ended_at=utc_now(), end_reason="test")
+    assert "err=" in c.post("/settings/restore", form={**form, "confirmed": ""}).headers["location"]
+    assert len(snapshots(db)) == 1
+    assert c.post("/settings/restore", form=form).headers["location"] == "/login?restored=1"
+    assert service.settings["sound_volume"] == 37 and not db.get_event(event)
+    assert viewer.get("/api/state").status == 401 and not db.query("SELECT * FROM sessions")
+    c.login("admin", "Admin12345")
+    before = snapshots(db)[0][1]
+    assert before.startswith("before-")
+    form.update(csrf=c.csrf, snapshot=before)
+    assert c.post("/settings/restore", form=form).headers["location"] == "/login?restored=1"
+    assert db.get_event(event) and service.settings["sound_volume"] == 86
+
+
+def test_local_maintenance_refuses_changed_or_busy(site):
+    c, db, service = site["client"], site["storage"], site["service"]
+    name = service.maintain_database()
+    service.update_settings({"sound_volume": 57})
+    with (db.path.parent / "backups" / name).open("ab") as f:
+        f.write(b"invalid")
+    with pytest.raises(ValueError, match="校验失败"):
+        service.maintain_database(name)
+    assert db.get_setting("sound_volume") == 57
+    with service.images.lock, pytest.raises(ValueError, match="正在检测"):
+        service.maintain_database()
+    service.start()
+    with pytest.raises(ValueError, match="停止监测"):
+        service.maintain_database()
+    service.pause()
+    with pytest.raises(ValueError, match="未找到"):
+        service.maintain_database("../" + name)
+    db.set_setting("notice_seconds", 0)
+    with pytest.raises(ValueError, match="范围"):
+        service.maintain_database()
+
+
+def test_diagnostics_admin_and_redaction(site, monkeypatch):
+    from stove_guard import diagnostics
+    c, service = site["client"], site["service"]
+    url = "/api/export/diagnostics.json"
+    assert c.get(url).status == 401
+    c.login("viewer", "Viewer12345")
+    assert c.get(url).status == 403
+    c.login("admin", "Admin12345")
+    monkeypatch.setattr(diagnostics, "resources", lambda: {"total": 8192, "used": 8100})
+    state = service.status()
+    state["cameras"] = [{"name":"private-camera", "source":"private-video", "error":"out of memory private-log"}]
+    monkeypatch.setattr(service, "status", lambda: state)
+    result = c.get(url)
+    assert result.status == 200 and "attachment" in result.headers["content-disposition"]
+    assert "private-" not in result.text and c.session_token not in result.text
+    assert "显存" in result.text and result.json()["sources"][0]["fault"]
+
+
+def test_local_hour_grouping_separates_sources(site):
+    db = site["storage"]
+    now = utc_now()
+    for kind in ("live", "demo", "demo"):
+        ident = db.open_event(camera_id="1", started_at=now, source_kind=kind)
+        db.escalate_event(ident, level="emergency")
+        db.close_event(ident, ended_at=now, end_reason="test")
+    for kind, count in (("live", 1), ("demo", 2), ("video", 0), (None, 3)):
+        hours = db.summarize_events(source_kind=kind)["hourly"]
+        assert len(hours) == 24 and sum(hours) == hours[now.astimezone().hour] == count
+
+
+def test_restore_serializes_other_web_requests(site, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    c, service = site["client"], site["service"]
+    c.login("admin", "Admin12345")
+    other = Client(c.port)
+    other.login("admin", "Admin12345")
+    name = service.maintain_database()
+    ready, release = threading.Event(), threading.Event()
+    original = service.maintain_database
+
+    def controlled(selected):
+        ready.set()
+        assert release.wait(5)
+        return original(selected)
+
+    monkeypatch.setattr(service, "maintain_database", controlled)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(c.post, "/settings/restore",
+                             form={"snapshot": name, "confirmed": "yes", "csrf": c.csrf})
+        try:
+            assert ready.wait(5)
+            assert other.post("/settings/backup", form={"csrf": other.csrf}).status == 409
+            assert other.get("/api/state").status == 409
+        finally:
+            release.set()
+        assert future.result().headers["location"] == "/login?restored=1"
+    assert other.get("/api/state").status == 401

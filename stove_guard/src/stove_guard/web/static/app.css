@@ -1082,6 +1082,29 @@ body[data-theme="dark"] .source-switch [aria-pressed="true"] { background:var(--
 .record-facts dt { color:var(--muted); flex:none; }
 .record-facts dd { margin:0; text-align:right; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .record-version { margin-top:6px; }
+#record-frames { min-width:0; }
+#maintenance { scroll-margin-top:130px; }
+#maintenance form.row { margin:14px 0 20px; }
+#maintenance form.stack { border-top:1px solid var(--line); padding-top:16px; }
+#maintenance label { line-height:1.6; }
+.shot-caption { margin:8px 0; color:var(--muted); font-size:14px; font-variant-numeric:tabular-nums; }
+.shot-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.shot-strip button { display:grid; min-width:0; gap:3px; background:transparent; font:inherit; padding:5px;
+  border:2px solid var(--line); border-radius:10px; color:var(--ink); cursor:pointer; text-align:left; }
+.shot-strip button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-bg); }
+.shot-strip button[aria-pressed=true] strong::before { content:"✓ "; }
+.shot-strip button:disabled { cursor:default; }
+.shot-strip button strong,.shot-strip button span { padding:0 3px; font-size:14px; }
+.shot-strip button span { color:var(--muted); font-size:13px; }
+.shot-strip img,.shot-gone { aspect-ratio:16/9; border-radius:5px; object-fit:contain; }
+.shot-gone { display:grid; place-items:center; background:var(--line); }
+.hour-grid { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); gap:5px; }
+.hour-slot { display:grid; gap:4px; text-align:center; color:var(--muted); font:13px/1.4 system-ui; font-variant-numeric:tabular-nums; }
+.hour-slot b { min-height:1.4em; overflow-wrap:anywhere; }
+.hour-slot > div { height:66px; display:flex; align-items:end; background:var(--accent-bg); border-radius:4px; }
+.hour-slot i { width:100%; background:var(--accent-2); border-radius:4px; }
+@media(max-width:850px) { .hour-grid { grid-template-columns:repeat(12,minmax(0,1fr)); } }
+@media(max-width:520px) { .shot-strip { grid-template-columns:repeat(2,minmax(0,1fr)); } .hour-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
 .record-shot img { width:100%; background:#17231e; }
 .record-grid .timeline { list-style:none; padding:0; gap:0; margin-left:6px; }
 .record-grid .timeline li { position:relative; padding:0 0 20px 22px; border-left:2px solid var(--accent-line); overflow-wrap:anywhere; }

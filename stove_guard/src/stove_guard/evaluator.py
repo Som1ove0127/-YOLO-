@@ -11,6 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+import json
+import logging
+import uuid
 import threading
 import time
 from typing import Any, Callable
@@ -206,8 +209,8 @@ class EpisodeRecorder:
             self.event_id = event_id
             self._checkpoint = self._elapsed
             self.current_level = level
-            if frame_jpeg and not snapshot and self.policy.snapshot_dir is not None:
-                self.storage.add_event_action(event_id, action="snapshot_failed", detail="截图写入失败，请检查存储目录和剩余空间")
+            if frame_jpeg:
+                self._record_frame(level, snapshot, now)
             self._last_notify = now
             effects.update({"event_id": event_id, "action": "opened", "level": level})
             self._notify(result, now, repeat=0)
@@ -235,6 +238,8 @@ class EpisodeRecorder:
         if result.alert_cleared:
             effects.update({"event_id": self.event_id, "action": "cleared", "level": self.current_level,
                             "elapsed_seconds": self._elapsed})
+            if frame_jpeg and observation.valid:
+                self._record_frame("cleared", self._save_snapshot(frame_jpeg, now), now)
             self._finish(now, f"cleared: {result.reason}")
             return effects
 
@@ -247,7 +252,9 @@ class EpisodeRecorder:
             if changed:
                 self.storage.escalate_event(self.event_id, level=level, confidence=result.flame_confidence or 0.0)
                 self.current_level = level
-                effects.update({"action": "escalated", "level": level})
+                effects.update({"action": "escalated", "level": level, "escalated": True})
+                if frame_jpeg and observation.valid:
+                    self._record_frame(level, self._save_snapshot(frame_jpeg, now), now)
             if suppression_reason(event, now):
                 return effects
             if event and event.get("exempt_until") and self.storage.consume_expired_exemption(
@@ -313,13 +320,28 @@ class EpisodeRecorder:
         except Exception:  # noqa: BLE001 - a notification failure must not stop monitoring
             pass
 
+    def _record_frame(self, stage: str, relative: str, now: float) -> None:
+        """Link the frame to this incident only. A full disk must not delay a notification."""
+        if self.policy.snapshot_dir is None or self.event_id is None:
+            return
+        try:
+            if relative:
+                data = {"stage": stage, "path": relative, "at": _wall_iso(now),
+                        "elapsed": round(self._elapsed, 2)}
+                self.storage.add_event_action(self.event_id, action="keyframe", detail=json.dumps(data))
+            else:
+                self.storage.add_event_action(self.event_id, action="snapshot_failed",
+                                              detail="截图写入失败，请检查存储目录和剩余空间")
+        except Exception:
+            logging.exception("无法登记事件 %s 的关键帧", self.event_id)
+
     def _save_snapshot(self, jpeg: bytes, now: float) -> str:
         base = self.policy.snapshot_dir
         if base is None:
             return ""
         stamp = datetime.fromtimestamp(now)
         folder = base / f"{stamp:%Y}" / f"{stamp:%m}" / f"{stamp:%d}"
-        name = f"{self.camera_id}_{int(now * 1000)}.jpg"
+        name = f"{int(now * 1000)}_{uuid.uuid4().hex}.jpg"
         path = folder / name
         try:
             folder.mkdir(parents=True, exist_ok=True)

@@ -146,7 +146,7 @@ class Router:
     def match(self, method: str, path: str) -> tuple[Route, re.Match[str]] | None:
         allowed = False
         for route in self.routes:
-            match = route.pattern.match(path)
+            match = route.pattern.fullmatch(path)
             if not match:
                 continue
             if route.method == method:
@@ -166,12 +166,15 @@ class App:
         self.router = router
         self.static_dir = Path(static_dir)
         self.load_user = load_user
+        self._gate = threading.Lock()
+        self._active = 0
+        self._restoring = False
 
     def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
         api = unquote(str(environ.get("PATH_INFO") or "")).startswith("/api/")
         try:
             request = self._build_request(environ)
-            response = self._dispatch(request)
+            response = self._guarded_dispatch(request)
         except HTTPError as exc:
             response = self._error_response(exc.status, exc.message, api=api)
         except Exception:
@@ -239,8 +242,25 @@ class App:
         token = cookies.get(SESSION_COOKIE, "")
         if token:
             request.session_token = token
-            request.user = self.load_user(token)
         return request
+
+    def _guarded_dispatch(self, request: Request) -> Response:
+        # Do not let requests authorized against the old database write into a restored one.
+        exclusive = request.method == "POST" and request.path == "/settings/restore"
+        with self._gate:
+            if self._restoring or (exclusive and self._active):
+                raise HTTPError(409, "有请求正在处理，请稍后重试。")
+            self._active += 1
+            self._restoring = exclusive
+        try:
+            if request.session_token:
+                request.user = self.load_user(request.session_token)
+            return self._dispatch(request)
+        finally:
+            with self._gate:
+                self._active -= 1
+                if exclusive:
+                    self._restoring = False
 
     # ----------------------------------------------------------------- dispatch
     def _dispatch(self, request: Request) -> Response:

@@ -113,7 +113,30 @@ def run():
         wait(lambda: "更新" in health.timestamp.text(), "asynchronous resource sample")
         assert "全局配置" in health.details.text()
         capture("status-panel", health)
-        health.accept()
+        assert "全局权重文件" in health.summary.text()
+        from PySide6.QtWidgets import QFileDialog
+        import json
+        diagnostic = root / "report.json"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(diagnostic), "")):
+            health.export.click()
+            wait(diagnostic.is_file, "download diagnostic")
+        assert json.loads(diagnostic.read_text("utf-8"))["managed"]
+        health = ui["StatusDialog"](win)
+        health.show()
+        health.maintenance.click()
+        wait(lambda: js("!!document.querySelector('#maintenance')"), "maintenance")
+        js("document.querySelector('#maintenance form').requestSubmit()")
+        wait(lambda: js("!!document.querySelector('[name=snapshot]')"), "first backup")
+        capture("maintenance")
+        assert js("document.documentElement.scrollWidth <= innerWidth")
+        js("""let restore=document.querySelector('[name=snapshot]').form;
+              restore.elements.snapshot.selectedIndex=1;restore.elements.confirmed.checked=true;
+              window.confirm=msg=>{window.confirmText=msg; return false};restore.requestSubmit()""")
+        assert js("window.confirmText.includes('退出全部登录') && !restore.dataset.submitting")
+        js("window.confirm=()=>true;restore.requestSubmit()")
+        wait(lambda: win.web.url().path()=="/login" and js("!!document.querySelector('[data-login]')"), "restore")
+        login("admin")
+        print("PASS diagnostics, maintenance, backup, restore and new session")
         assert not health.timer.isActive()
         win.resize(760,570)
         capture("compact")

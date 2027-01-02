@@ -61,5 +61,7 @@ def decision_note(result, observation, limits) -> str:
            else "未检出锅具" if not observation.pot else "检出锅具")
     if observation.pot and observation.pot_confidence > 0:
         pot += f" {observation.pot_confidence:.1%}"
+    advice = {"notice": "请回到灶台查看。", "warning": "请尽快核查火源和锅具。",
+              "emergency": "请立即核查现场，确保安全后关闭火源。"}[level]
     return (prefix + "。连续判定灶台有火、作业区未检出人员。"
-            + flame + "，" + pot + "。")
+            + flame + "，" + pot + "。" + advice)

@@ -212,3 +212,23 @@ def test_ack_is_first_writer_wins_and_restart_keeps_last_measurement(env):
     assert recorder.recover() == 1 and recorder.recover() == 0
     assert [a["action"] for a in db.event_actions(event_id)] == ["ack", "restart"]
     assert db.get_event(event_id)["observed_seconds"] == 245
+
+
+def test_expiry_during_escalation_keeps_evidence_and_notifies_once(env):
+    from datetime import datetime, timezone
+    from stove_guard.web.history import frames
+    db, recorder, payloads, tmp = env
+    now = time.time()
+    opening = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation(), b"one", now=now)
+    ident = opening["event_id"]
+    db.exempt_event(ident, user="test", minutes=10, now=datetime.fromtimestamp(now, timezone.utc))
+    recorder.apply(_alert(WarningLevel.WARNING, 120, level_up=True), _observation(), b"two", now=now+60)
+    effect = recorder.apply(_alert(WarningLevel.EMERGENCY, 661, level_up=True), _observation(), b"three", now=now+601)
+    assert effect["escalated"] and effect["action"] == "exemption_expired"
+    recorder.apply(_alert(WarningLevel.EMERGENCY, 662), _observation(), b"extra", now=now+602)
+    assert [p.level for p in payloads] == ["notice", "emergency"]
+    recorder.apply(RiskResult(state=RiskState.FAULT, fault_kind="stream"), _observation(valid=False), b"offline")
+    recorder.stop_observing("end", action="stopped", detail="停止")
+    shots = frames(db.event_actions(ident))
+    assert list(shots) == ["notice", "warning", "emergency"]
+    assert [(tmp / "snaps" / row["path"]).read_bytes() for row in shots.values()] == [b"one", b"two", b"three"]

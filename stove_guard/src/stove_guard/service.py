@@ -103,6 +103,23 @@ class MonitorService:
             return SIMULATION_LIMITS
         return self.thresholds()
 
+    def maintain_database(self, selected: str | None = None) -> str:
+        with self._lifecycle_lock:
+            if not self._stopped or self._pausing or self._runtimes or self._closing.is_set():
+                raise ValueError("请先停止监测和视频分析，结束的回放也请先退出。")
+            if not self.images.lock.acquire(blocking=False):
+                raise ValueError("正在检测图片，请稍后重试。")
+            try:
+                if not self.notifier.flush(1):
+                    raise ValueError("还有通知正在处理，请稍后重试。")
+                name = self.storage.maintain_database(selected)
+                if selected is not None:
+                    self.images.clear()
+                    self._settings = self.load_settings()
+                return name
+            finally:
+                self.images.lock.release()
+
     def select_models(self, changes):
         with self._lifecycle_lock:
             if not self._stopped or self._pausing or any(r.is_running() for r in self._runtimes.values()):

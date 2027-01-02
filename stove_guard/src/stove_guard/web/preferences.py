@@ -10,6 +10,7 @@ from ..alerts import AlertPayload
 from ..settings import DEFAULT_VOTES, SETTING_LABELS
 from ..storage import StorageError
 from . import html as H
+from .maintenance import maintenance_panel, register_maintenance
 from .pages import register_page
 from .http import HTTPError, Request, Response
 from .records import _level_label
@@ -27,6 +28,7 @@ FIELDS = tuple(key for keys in GROUPS.values() for key in keys)
 
 
 def register_preferences(router, site, render):
+    register_maintenance(router, site)
     def settings_page(req: Request, error: str = "") -> Response:
         settings = site.service.settings
         fields = "".join(
@@ -104,6 +106,7 @@ def register_preferences(router, site, render):
 </form>
 <p class="muted small">测试仅发给已启用且接收轻提示的对象，不写入预警事件。通道接受不代表收件人已读。若仍在等待，请稍后刷新本页。</p>''')}
 {H.card("最近测试结果", H.table(["时间", "对象", "通道", "投递状态", "原因"], test_rows) if test_rows else '<p class="muted">暂无测试记录</p>')}
+{maintenance_panel(site, req)}
 {H.card("数据维护", f'''
 <form method="post" action="/settings/cleanup" class="inline-form" data-confirm="将清理过期截图、健康日志和会话，保留预警事件。确定继续？">
   <input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">
