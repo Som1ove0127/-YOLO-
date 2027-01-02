@@ -7,9 +7,14 @@ const byId = id => document.getElementById('lab-'+id);
 const poses = {
   free: [[1.19,1.89,2.04],[.012,1.198,-.185]],
   close: [[.414,1.255,.618],[-.053,1.046,-.225]],
-  above: [[.095,3.25,.24],[.065,.94,-.194]],
+  above: [[.095,2.9,.20],[.065,.94,-.194]],
   wide: [[1.67,1.89,3.15],[0,1.107,-.12]]
 };
+
+// Walk along a circular turn into the aisle, then straight away from the
+// hob. Arc length sets stride and heading for both directions of travel.
+const bendRadius=1.45, bendAngle=1.25, walkLength=4.21;
+const aisleAngle=distance=>Math.max(0,bendAngle-distance*walkLength/bendRadius);
 
 // All vertices of the cook are exported in one forward-facing coordinate frame.
 // Make a joint at each pivot while preserving the original standing pose.
@@ -46,7 +51,10 @@ function attachCook(model, shadow) {
     cook.visible = distance < .999;
     for (const limb of limbs) limb.footprint.visible=cook.visible;
     if (!cook.visible) return;
-    cook.position.set(-.435-3.24*distance, 0, .347+1.06*distance);
+    const angle=aisleAngle(distance);
+    const straight=Math.max(0,distance*walkLength-bendRadius*bendAngle);
+    cook.position.set(-.435-bendRadius*(Math.cos(angle)-Math.cos(bendAngle)),0,
+      .347+bendRadius*(Math.sin(bendAngle)-Math.sin(angle))+straight);
     cook.rotation.y = heading;
     torso.rotation.z = .024*Math.sin(stride)*gait;
     for (const {side,thigh,calf,shoe,arm,forearm} of limbs) {
@@ -388,6 +396,14 @@ export async function kitchen({reduced, failed}) {
       controls.update();
       if (a>=1) transition=null;
     }
+    // Apply the same room boundary to gestures, keyboard and preset changes.
+    // Allow clearance below the 3 m wall tops and inside the left window sill.
+    const eyeX=clamp(camera.position.x,-1.78,1.91);
+    const eyeY=Math.min(camera.position.y,2.93);
+    if (eyeX!==camera.position.x || eyeY!==camera.position.y) {
+      camera.position.set(eyeX,eyeY,camera.position.z);
+      controls.update();
+    }
     let gait=0,heading=-.5;
     if(personMotion) {
       const t=clamp(((personMotion.hold ?? now)-personMotion.time)/personMotion.duration,0,1);
@@ -395,7 +411,7 @@ export async function kitchen({reduced, failed}) {
       const amount=leaving?clamp((t-.16)/.84,0,1):clamp(t/.84,0,1);
       travel=T.MathUtils.lerp(personMotion.start,leaving?1:0,amount);
       const turn=leaving?ease(clamp(t/.16,0,1)):ease(clamp((1-t)/.16,0,1));
-      heading=T.MathUtils.lerp(-.5,leaving?1.887:-1.255,turn);
+      heading=T.MathUtils.lerp(-.5,(leaving?Math.PI:0)-aisleAngle(travel),turn);
       gait=turn;
       if (t===1) personMotion=null;
       renderer.shadowMap.needsUpdate=true;
@@ -407,7 +423,7 @@ export async function kitchen({reduced, failed}) {
       renderer.shadowMap.needsUpdate=true;
     }
     if (personMotion || renderer.shadowMap.needsUpdate)
-      cook(travel,heading,travel*Math.PI*6,gait);
+      cook(travel,heading,travel*Math.PI*7,gait);
     dial.rotation.y=[0,.72,1.49,2.25][pos.heat];
     pot.position.set(-.11+pan*.39,.985+Math.sin(pan*Math.PI)*.14,-.248);
     contact.position.set(pot.position.x,.919,-.248);

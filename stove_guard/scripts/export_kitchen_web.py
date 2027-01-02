@@ -68,9 +68,34 @@ def range_top(g):
     g.part = 'room'
 
 
+# Interior wall planes. Blender +Y points toward the backsplash.
+HALF_WIDTH = 2.01
+BACK = .715
+FRONT = -4.6
+HEIGHT = 3.
+
+
+def shell(g):
+    depth = BACK-FRONT
+    mid = (BACK+FRONT)/2
+    g.box('limewash',(0,BACK+.06,HEIGHT/2),(2*HALF_WIDTH,.12,HEIGHT),0)
+    for side in (-1,1):
+        # Both returns reach past the camera. A skirting board covers the
+        # perimeter seam without extending the floor through the window wall.
+        g.box('limewash',(side*(HALF_WIDTH+.06),mid,HEIGHT/2),(.12,depth,HEIGHT),0)
+        g.box('china',(side*(HALF_WIDTH-.009),mid,.05),(.018,depth,.10),.002)
+    g.box('china',(0,BACK-.009,.05),(2*HALF_WIDTH,.018,.10),.002)
+    count = 13
+    width = 2*HALF_WIDTH/count
+    # Continuous subfloor under the narrow joints between individual boards.
+    g.box('walnut',(0,mid,-.025),(2*HALF_WIDTH,depth,.022),0,.38)
+    for i in range(count):
+        x = -HALF_WIDTH+(i+.5)*width
+        g.box('ash',(x,mid,-.008),(width-.001,depth,.016),.001,.55+.22*sin(28*i)**2)
+
+
 def cabinets(g):
-    g.box('limewash',(0,.775,1.49),(9.,.12,3.),0)
-    g.box('grout',(0,.745,1.27),(4.4,.06,.84),0)
+    g.box('grout',(0,.745,1.27),(2*HALF_WIDTH,.06,.84),0)
     g.box('pine',(0,.345,.356),(3.48,.67,.7),.003)
     g.box('pine',(.416,.345,.782),(2.642,.67,.17),0)
     g.box('pine',(-1.627,.345,.782),(.228,.67,.17),0)
@@ -84,8 +109,10 @@ def cabinets(g):
     for i in range(5):
         for j in range(17):
             x = (j-8)*.262+(.131 if i%2 else 0)
-            g.box('tile',(x,.705,.977+i*.155),(.259,.019,.152),.003,
-                  .86+.14*(cos(2*i+j*7)**2))
+            left, right = max(-HALF_WIDTH,x-.1295), min(HALF_WIDTH,x+.1295)
+            if right-left > .006:
+                g.box('tile',((left+right)/2,.705,.977+i*.155),(right-left,.019,.152),.003,
+                      .86+.14*(cos(2*i+j*7)**2))
     def door(x,z,w,h,depth,mat,vertical=False):
         g.box(mat,(x,depth+.017,z),(w,.033,h),.003,.83)
         for s in (-1,1):
@@ -144,7 +171,6 @@ def cabinets(g):
             a = (i-5)*.46
             g.box('iron',(x+.041*sin(a),-.039,.802+.041*cos(a)),(.002,.002,.004),0,rot=(0,a,0))
     # Side window, sill and casing at the end of the counter.
-    g.box('limewash',(-2.07,.20,1.38),(.12,1.3,2.8),0)
     g.box('daylight',(-2.004,.16,1.63),(.018,.94,1.34),0)
     for j in (-1,0,1):
         g.box('china',(-1.98,.16+.47*j,1.63),(.046,.033,1.4))
@@ -155,8 +181,7 @@ def cabinets(g):
         g.box('ash',(-1.939,.16,2.288-.041*j),(.069,1.012,.006),.002,rot=(0,.38,0))
     for y in (-.21,.53):
         g.tube('linen',[(-1.898,y,2.31),(-1.898,y,1.979)],.003)
-    for i in range(29):
-        g.box('ash',(-4.48+i*.32,-1.43,-.018),(.318,4.5,.036),.002,.55+.22*sin(28*i)**2)
+
 
 def furnishings(g):
     rng = Random(807)
@@ -253,6 +278,7 @@ def furnishings(g):
 
 def export_scene(output, bake=True):
     shapes = Shapes()
+    shell(shapes)
     cabinets(shapes)
     range_top(shapes)
     furnishings(shapes)

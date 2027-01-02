@@ -25,6 +25,29 @@ def test_kitchen_has_room_cookware_and_articulated_cook():
                      for p in meshes[name]["primitives"]]
         return min(a["min"][axis] for a in positions), max(a["max"][axis] for a in positions)
 
+    # The window wall, rear wall and floor share the same inside corners.
+    # Inspect the actual exported vertices, not just the overall bounding box.
+    binary = 20 + size + 8
+    def points(material):
+        for part in meshes["room"]["primitives"]:
+            if model["materials"][part["material"]]["name"] != material:
+                continue
+            positions = model["accessors"][part["attributes"]["POSITION"]]
+            view = model["bufferViews"][positions["bufferView"]]
+            offset = binary + view.get("byteOffset", 0) + positions.get("byteOffset", 0)
+            for i in range(positions["count"]):
+                xyz = struct.unpack_from("<3f", raw, offset + i * view.get("byteStride", 12))
+                yield tuple(round(v, 4) for v in xyz)
+
+    wall = set(points("limewash"))
+    for side in (-2.01, 2.01):
+        for depth in (-.715, 4.6):
+            for height in (0, 3):
+                assert (side, height, depth) in wall
+    assert all(abs(x) <= 2.13 for x, _, _ in wall)
+    boards = [(x, z) for x, y, z in points("ash") if y <= 0]
+    assert boards and all(abs(x) <= 2.01 and -.715 <= z <= 4.6 for x, z in boards)
+
     # Metres, glTF Y up. A misplaced clothing mesh must not follow a moving foot.
     assert bounds("pot", 1)[0] == pytest.approx(0)
     assert bounds("pot", 2) == pytest.approx((-.14, .14))
