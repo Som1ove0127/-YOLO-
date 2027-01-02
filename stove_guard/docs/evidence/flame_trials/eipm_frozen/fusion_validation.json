@@ -1,0 +1,839 @@
+{
+  "protocol": {
+    "snapshot": "eipm_20270102_144908_144728",
+    "sha256": "a08ca5aa2edb0f4cef1ff2fb2a1122df8009481659b1ee5333bb3546c965c2f0",
+    "split": "val",
+    "params": {
+      "batch": 8,
+      "conf": 0.001,
+      "iou": 0.7,
+      "max_det": 300,
+      "rect": false,
+      "half": false,
+      "device": 0
+    },
+    "views": {
+      "base": [
+        640,
+        false
+      ],
+      "flip": [
+        640,
+        true
+      ],
+      "large": [
+        800,
+        false
+      ]
+    },
+    "images": 754,
+    "targets": 374,
+    "weights": {
+      "E": {
+        "path": "extension/to80/E/weights/best.pt",
+        "sha256": "6dc88cc1ba22bff337286ec7244a4a69adde669f1c9decf3c613d20a187f9364"
+      },
+      "M": {
+        "path": "M/weights/best.pt",
+        "sha256": "03372aca64e458cac4dbf1b10db512297b58a1dce6adc567fe495f202b554de7"
+      },
+      "P": {
+        "path": "P/weights/best.pt",
+        "sha256": "0f8108bece44b740165b290daba3865f5e97edfa8e45cc8fc2cb6d4eefc36d6e"
+      },
+      "I": {
+        "path": "I/weights/best.pt",
+        "sha256": "207085a14c6942ab52024b5e8904a49a44ec84a646651de2f270db29da087d6b"
+      }
+    },
+    "torch": "2.14.1+cu130",
+    "ultralytics": "8.4.262",
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "passes": {
+      "E_base": {
+        "seconds": 7.451613799959887,
+        "peak_allocated_mib": 505.34033203125
+      },
+      "M_base": {
+        "seconds": 5.306436000042595,
+        "peak_allocated_mib": 407.2744140625
+      },
+      "P_base": {
+        "seconds": 5.294855399988592,
+        "peak_allocated_mib": 407.2744140625
+      },
+      "I_base": {
+        "seconds": 11.051772799983155,
+        "peak_allocated_mib": 747.5400390625
+      },
+      "E_flip": {
+        "seconds": 5.486068599973805,
+        "peak_allocated_mib": 407.2744140625
+      },
+      "M_flip": {
+        "seconds": 5.491071800002828,
+        "peak_allocated_mib": 407.2744140625
+      },
+      "P_flip": {
+        "seconds": 5.46851279999828,
+        "peak_allocated_mib": 407.2744140625
+      },
+      "I_flip": {
+        "seconds": 11.136657499999274,
+        "peak_allocated_mib": 747.53857421875
+      },
+      "E_large": {
+        "seconds": 8.958980199997313,
+        "peak_allocated_mib": 596.4306640625
+      },
+      "M_large": {
+        "seconds": 8.999980600026902,
+        "peak_allocated_mib": 596.4306640625
+      },
+      "P_large": {
+        "seconds": 8.986719499982428,
+        "peak_allocated_mib": 596.4306640625
+      },
+      "I_large": {
+        "seconds": 18.436105399974622,
+        "peak_allocated_mib": 1105.68896484375
+      }
+    }
+  },
+  "results": [
+    {
+      "name": "WBF-EM-TTA",
+      "method": "WBF",
+      "models": "EM",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.2359334999928251,
+      "map50": 0.8573626255386504,
+      "map50_95": 0.5770468725807206,
+      "precision": 0.8694912559953162,
+      "recall": 0.8155080213903744,
+      "f1": 0.8416348936281074
+    },
+    {
+      "name": "WBF-EMP-TTA",
+      "method": "WBF",
+      "models": "EMP",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.5096469999989495,
+      "map50": 0.8656567952229607,
+      "map50_95": 0.5766917517838961,
+      "precision": 0.8614106060031308,
+      "recall": 0.8288770053475936,
+      "f1": 0.8448307124584131
+    },
+    {
+      "name": "WBF-EMP-E2",
+      "method": "WBF",
+      "models": "EMP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        2,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.13728920003632084,
+      "map50": 0.8632524047044104,
+      "map50_95": 0.5755890309117598,
+      "precision": 0.8592603635700691,
+      "recall": 0.7998957588296425,
+      "f1": 0.8285160284446471
+    },
+    {
+      "name": "WBF-EMPI-E2",
+      "method": "WBF",
+      "models": "EMPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.2315070999902673,
+      "map50": 0.8653907101967585,
+      "map50_95": 0.5735136221037793,
+      "precision": 0.8686134631392791,
+      "recall": 0.7994652406417112,
+      "f1": 0.832606123151427
+    },
+    {
+      "name": "WBF-EMPI-TTA",
+      "method": "WBF",
+      "models": "EMPI",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.8122804000158794,
+      "map50": 0.8619507508270656,
+      "map50_95": 0.572565423354874,
+      "precision": 0.8602224277193148,
+      "recall": 0.8227586950318041,
+      "f1": 0.8410735836543278
+    },
+    {
+      "name": "WBF-EMP",
+      "method": "WBF",
+      "models": "EMP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.13747209997382015,
+      "map50": 0.8627743118729334,
+      "map50_95": 0.5704008403931671,
+      "precision": 0.8686656054287785,
+      "recall": 0.8074866310160428,
+      "f1": 0.8369596125647465
+    },
+    {
+      "name": "WBF-EM",
+      "method": "WBF",
+      "models": "EM",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.05678440001793206,
+      "map50": 0.8557842268551814,
+      "map50_95": 0.5691398035192139,
+      "precision": 0.8547553488888265,
+      "recall": 0.820855614973262,
+      "f1": 0.8374625646357022
+    },
+    {
+      "name": "WBF-EM-E2",
+      "method": "WBF",
+      "models": "EM",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        2,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.05533639999339357,
+      "map50": 0.8541097577780817,
+      "map50_95": 0.5689835624337561,
+      "precision": 0.8496944623957572,
+      "recall": 0.8074866310160428,
+      "f1": 0.8280530372457509
+    },
+    {
+      "name": "WBF-EMPI",
+      "method": "WBF",
+      "models": "EMPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.23336700000800192,
+      "map50": 0.8644627566405136,
+      "map50_95": 0.5684675217281272,
+      "precision": 0.8669817225703882,
+      "recall": 0.8021390374331551,
+      "f1": 0.8333008624412216
+    },
+    {
+      "name": "WBF-EMI",
+      "method": "WBF",
+      "models": "EMI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.13795180001761764,
+      "map50": 0.8605949794871443,
+      "map50_95": 0.5683731695772921,
+      "precision": 0.8819482556709085,
+      "recall": 0.7990237320377033,
+      "f1": 0.8384406068192823
+    },
+    {
+      "name": "WBF-E-TTA",
+      "method": "WBF",
+      "models": "E",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.06530930002918467,
+      "map50": 0.8485797866298187,
+      "map50_95": 0.5673445932148142,
+      "precision": 0.8384613766320319,
+      "recall": 0.8315508021390374,
+      "f1": 0.8349917912742902
+    },
+    {
+      "name": "WBF-EP",
+      "method": "WBF",
+      "models": "EP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.0718324999907054,
+      "map50": 0.8527040477970821,
+      "map50_95": 0.562897159091283,
+      "precision": 0.8373860772885999,
+      "recall": 0.7985926302214061,
+      "f1": 0.8175294053680079
+    },
+    {
+      "name": "WBF-EPI",
+      "method": "WBF",
+      "models": "EPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.17621370003325865,
+      "map50": 0.8565968176328201,
+      "map50_95": 0.5627512384177308,
+      "precision": 0.8571053635650717,
+      "recall": 0.7967914438502673,
+      "f1": 0.8258486467896279
+    },
+    {
+      "name": "WNMS-EMP",
+      "method": "WNMS",
+      "models": "EMP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.16105970001081005,
+      "map50": 0.8490472991526126,
+      "map50_95": 0.5603587462421717,
+      "precision": 0.8375838625984219,
+      "recall": 0.7859638577829126,
+      "f1": 0.8109532422119954
+    },
+    {
+      "name": "WNMS-EMPI",
+      "method": "WNMS",
+      "models": "EMPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.22170090000145137,
+      "map50": 0.8533129051036098,
+      "map50_95": 0.5598069832628372,
+      "precision": 0.80586113187859,
+      "recall": 0.8128342245989305,
+      "f1": 0.8093326587287912
+    },
+    {
+      "name": "WNMS-EMI",
+      "method": "WNMS",
+      "models": "EMI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.15735669998684898,
+      "map50": 0.8499394224014377,
+      "map50_95": 0.5591132386823071,
+      "precision": 0.815093426856131,
+      "recall": 0.8250540304913309,
+      "f1": 0.8200434833368457
+    },
+    {
+      "name": "WNMS-EM",
+      "method": "WNMS",
+      "models": "EM",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.14056829997571185,
+      "map50": 0.8486665565658551,
+      "map50_95": 0.5589422490137369,
+      "precision": 0.8391403249290099,
+      "recall": 0.7950447806468088,
+      "f1": 0.8164976333326687
+    },
+    {
+      "name": "WBF-EI",
+      "method": "WBF",
+      "models": "EI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.07750959997065365,
+      "map50": 0.8530245615191142,
+      "map50_95": 0.5561626446549989,
+      "precision": 0.849014492095624,
+      "recall": 0.7968640161133348,
+      "f1": 0.8221130472697663
+    },
+    {
+      "name": "WNMS-EP",
+      "method": "WNMS",
+      "models": "EP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.12333590001799166,
+      "map50": 0.8486406762250202,
+      "map50_95": 0.5555381366281049,
+      "precision": 0.8166014320339224,
+      "recall": 0.80956584520669,
+      "f1": 0.8130684189431253
+    },
+    {
+      "name": "WNMS-EPI",
+      "method": "WNMS",
+      "models": "EPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.1912222999962978,
+      "map50": 0.8496573415406209,
+      "map50_95": 0.5538191092567802,
+      "precision": 0.8150624270246508,
+      "recall": 0.8130992286597238,
+      "f1": 0.8140796442533812
+    },
+    {
+      "name": "WBF-MPI",
+      "method": "WBF",
+      "models": "MPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.20844640000723302,
+      "map50": 0.8509400083872923,
+      "map50_95": 0.5492843848112959,
+      "precision": 0.8296296905959634,
+      "recall": 0.7967914438502673,
+      "f1": 0.8128790570052227
+    },
+    {
+      "name": "WBF-M-TTA",
+      "method": "WBF",
+      "models": "M",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.1587693999754265,
+      "map50": 0.8457321728410913,
+      "map50_95": 0.5476900271523244,
+      "precision": 0.8196061880252653,
+      "recall": 0.8260780263037675,
+      "f1": 0.8228293815485268
+    },
+    {
+      "name": "WNMS-EI",
+      "method": "WNMS",
+      "models": "EI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.12182499998016283,
+      "map50": 0.8434533713444844,
+      "map50_95": 0.5472939742979547,
+      "precision": 0.8301921863405384,
+      "recall": 0.8074866310160428,
+      "f1": 0.8186820083879742
+    },
+    {
+      "name": "WBF-MP",
+      "method": "WBF",
+      "models": "MP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.11267880001105368,
+      "map50": 0.8486843448467438,
+      "map50_95": 0.5460356050421825,
+      "precision": 0.8290777198199504,
+      "recall": 0.8021390374331551,
+      "f1": 0.8153859395774473
+    },
+    {
+      "name": "single-E",
+      "method": "single",
+      "models": "E",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1
+      ],
+      "fusion_iou": null,
+      "fusion_seconds": 1.00000761449337e-06,
+      "map50": 0.8336474551888488,
+      "map50_95": 0.5447505985026968,
+      "precision": 0.8305380208174633,
+      "recall": 0.7993659073572784,
+      "f1": 0.814653878831922
+    },
+    {
+      "name": "WBF-MI",
+      "method": "WBF",
+      "models": "MI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.1161943000042811,
+      "map50": 0.8358485610808745,
+      "map50_95": 0.5383115747312661,
+      "precision": 0.8293027244282898,
+      "recall": 0.8048128342245989,
+      "f1": 0.8168742688277488
+    },
+    {
+      "name": "WNMS-MPI",
+      "method": "WNMS",
+      "models": "MPI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.20981620001839474,
+      "map50": 0.8402880872147237,
+      "map50_95": 0.5356257303051736,
+      "precision": 0.8039897853268582,
+      "recall": 0.8074866310160428,
+      "f1": 0.8057344141569525
+    },
+    {
+      "name": "WNMS-MP",
+      "method": "WNMS",
+      "models": "MP",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.15574489999562502,
+      "map50": 0.8410031925360688,
+      "map50_95": 0.5346838888650527,
+      "precision": 0.8098682451412187,
+      "recall": 0.7887700534759359,
+      "f1": 0.7991799265425737
+    },
+    {
+      "name": "single-M",
+      "method": "single",
+      "models": "M",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1
+      ],
+      "fusion_iou": null,
+      "fusion_seconds": 1.100008375942707e-06,
+      "map50": 0.8230963063698841,
+      "map50_95": 0.5302901132779116,
+      "precision": 0.7868358982765231,
+      "recall": 0.7887700534759359,
+      "f1": 0.7878017887277767
+    },
+    {
+      "name": "WNMS-MI",
+      "method": "WNMS",
+      "models": "MI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.15212119999341667,
+      "map50": 0.8339552148041887,
+      "map50_95": 0.5298654628178714,
+      "precision": 0.823736389823455,
+      "recall": 0.7994652406417112,
+      "f1": 0.8114193563578672
+    },
+    {
+      "name": "WBF-PI",
+      "method": "WBF",
+      "models": "PI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.14987169997766614,
+      "map50": 0.8300597839672903,
+      "map50_95": 0.5278015353372049,
+      "precision": 0.8151892991716176,
+      "recall": 0.7548152421934642,
+      "f1": 0.7838414374938573
+    },
+    {
+      "name": "WBF-P-TTA",
+      "method": "WBF",
+      "models": "P",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.24946730001829565,
+      "map50": 0.8303124415899237,
+      "map50_95": 0.5248822952681529,
+      "precision": 0.7931299455519291,
+      "recall": 0.7893443546428042,
+      "f1": 0.7912326221569983
+    },
+    {
+      "name": "WBF-I-TTA",
+      "method": "WBF",
+      "models": "I",
+      "views": [
+        "base",
+        "flip",
+        "large"
+      ],
+      "weights": [
+        1,
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.25838349998230115,
+      "map50": 0.8234198828882398,
+      "map50_95": 0.5172384619395871,
+      "precision": 0.8188070990813033,
+      "recall": 0.7780748663101604,
+      "f1": 0.7979214969658909
+    },
+    {
+      "name": "WNMS-PI",
+      "method": "WNMS",
+      "models": "PI",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1,
+        1
+      ],
+      "fusion_iou": 0.55,
+      "fusion_seconds": 0.1739477000082843,
+      "map50": 0.8233339205429318,
+      "map50_95": 0.5141466867601074,
+      "precision": 0.8269437376309918,
+      "recall": 0.7620320855614974,
+      "f1": 0.7931620504620187
+    },
+    {
+      "name": "single-P",
+      "method": "single",
+      "models": "P",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1
+      ],
+      "fusion_iou": null,
+      "fusion_seconds": 1.400010660290718e-06,
+      "map50": 0.8132470045227054,
+      "map50_95": 0.5041707819784248,
+      "precision": 0.8327113099558934,
+      "recall": 0.732620320855615,
+      "f1": 0.7794657886823824
+    },
+    {
+      "name": "single-I",
+      "method": "single",
+      "models": "I",
+      "views": [
+        "base"
+      ],
+      "weights": [
+        1
+      ],
+      "fusion_iou": null,
+      "fusion_seconds": 1.200009137392044e-06,
+      "map50": 0.8013328855272901,
+      "map50_95": 0.48986074698020854,
+      "precision": 0.7983691461728899,
+      "recall": 0.7459893048128342,
+      "f1": 0.771290944738108
+    }
+  ]
+}
