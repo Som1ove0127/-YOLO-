@@ -1741,3 +1741,29 @@ def test_interrupted_live_camera_recovers_through_web(site, monkeypatch):
     assert db.get_event(incident)["end_reason"] == "monitor_stopped"
     assert not db.live_checkpoint(key)
     assert state()["state"] == "init"
+
+
+def test_admin_pages_and_persisted_voting_config(site):
+    from stove_guard.web.pages import PAGES
+
+    client, service = site["client"], site["service"]
+    client.login("admin", "Admin12345")
+    for key, page in PAGES.items():
+        response = client.get(page.path)
+        assert response.status == 200, page.path
+        assert f'data-page="{key}"' in response.text
+    assert client.get("/account").status == 200
+    html = client.get("/settings").text
+    votes = {"flame_vote_window_seconds": "1.5", "person_vote_window_seconds": "2.5",
+             "flame_vote_ratio": "0.7", "person_vote_ratio": "0.8", "min_vote_samples": "4"}
+    assert all(f'name="{key}"' in html for key in votes)
+    assert client.post("/settings", form={**votes, "csrf": client.csrf, "flame_heuristic": "on"}).status == 303
+    runtime = service._create_runtime(site["storage"].get_camera(1))
+    assert runtime.temporal.config.flame_window == 1.5
+    assert runtime.temporal.config.person_window == 2.5
+    assert runtime.temporal.config.flame_ratio == .7
+    assert runtime.temporal.config.person_ratio == .8
+    assert runtime.temporal.config.min_samples == 4
+    assert service.load_settings()["min_vote_samples"] == 4
+    assert runtime.machine.thresholds.notice_seconds == 8
+    assert service.thresholds().notice_seconds == 60
