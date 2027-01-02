@@ -157,10 +157,7 @@ def register_records(router, site, render):
         total = site.storage.count_events(**filters)
         pages = max(1, (total + size - 1) // size)
         names = camera_names()
-        for old in site.storage.query(
-            "SELECT camera_id, camera_name FROM events WHERE id IN "
-            "(SELECT MAX(id) FROM events GROUP BY camera_id)"
-        ):
+        for old in site.storage.historical_cameras():
             cid = str(old["camera_id"])
             names.setdefault(cid, "三维仿真灶台" if cid == "simulation-3d" else f"{old['camera_name'] or cid}（已移除）")
         camera_options = [("", "全部摄像头"), *names.items()]
@@ -375,11 +372,7 @@ def register_records(router, site, render):
              row["duration_count"], row["estimated"]]
             for row in rows if row["events"]
         ]
-        failed = site.storage.query(
-            "SELECT d.* FROM notification_deliveries d JOIN events e ON e.id=d.event_id "
-            "WHERE e.started_at BETWEEN ? AND ? AND (? IS NULL OR e.source_kind=?) "
-            "AND d.status='failed' ORDER BY d.id DESC LIMIT 10", (start, summary["end"], source, source)
-        )
+        failed = site.storage.failed_deliveries(start, summary["end"], source)
         failed_rows = [
             [H.fmt_time(row.get("created_at")), row.get("channel"), row.get("error") or row.get("status")]
             for row in failed

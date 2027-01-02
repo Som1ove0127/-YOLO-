@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import time
 
-from ..notifier import suppression_reason
+from ..alerts import suppression_reason
 from ..runtime import SIMULATION_LIMITS
 from ..storage import EVENT_SOURCES, source_kind
 from .http import HTTPError, Request, Response
@@ -21,9 +21,7 @@ def register_live_api(router, site, render):
             dict(item, source_kind=kinds.get(str(item.get("camera_id")), "unknown"))
             for item in cameras
         ]
-        pending = {r["camera_id"]: r for r in site.storage.query(
-            "SELECT p.camera_id,p.elapsed,p.event_id,e.current_level FROM live_checkpoints p "
-            "LEFT JOIN events e ON e.id=p.event_id")}
+        pending = {r["camera_id"]: r for r in site.storage.pending_live()}
         for row in rows:
             if str(row["id"]) in known:
                 continue
@@ -51,8 +49,7 @@ def register_live_api(router, site, render):
                                    level=saved["current_level"] or "none", elapsed_seconds=saved["elapsed"],
                                    event_id=saved["event_id"], alert_active=bool(saved["event_id"]),
                                    flame=None, person=None, fault_detail="上次监测中断，请检查现场并重新启动监测")
-        active = site.storage.query("SELECT id, camera_id, source_kind, started_at, current_level, peak_level, acked_at, "
-                                    "quiet_until, exempt_until, repeat_count, observed_seconds FROM events WHERE ended_at IS NULL")
+        active = site.storage.active_alerts()
         for event in active:
             event["source_label"] = EVENT_SOURCES[event["source_kind"]]
             event["suppression_reason"] = suppression_reason(event, time.time())

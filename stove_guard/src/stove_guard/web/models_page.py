@@ -85,7 +85,7 @@ def models_body(req: Request, site, code_root: Path) -> str:
         prepared_status = '<p>尚未生成灶火状态训练准备集。</p><p class="muted">可运行 <code>python scripts/prepare_gc_kitchen.py</code> 生成带逐图映射清单的数据副本。</p>'
 
     settings = site.service.settings
-    config = site.service._detector_config({}, project_root=code_root)
+    config = site.service.detector_profile({}, project_root=code_root)
     configured_weights = config.weights or ""
     weights_path = Path(configured_weights) if configured_weights else None
     weights_exists = bool(weights_path and weights_path.is_file())

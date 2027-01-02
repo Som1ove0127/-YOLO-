@@ -226,7 +226,7 @@ def register_media_routes(router, site):
         if str(monitor.get("camera_id")) == camera_id:
             site.service.stop_replay(user=req.user["username"])
         site.storage.delete_camera(int(camera_id))
-        site.storage.execute("DELETE FROM settings WHERE key=?", (f"replay_flame_{row['id']}",))
+        site.storage.delete_setting(f"replay_flame_{row['id']}")
         if site.storage.get_setting("defense_featured_id") == int(camera_id):
             site.storage.set_setting("defense_featured_id", None)
         return Response.redirect(

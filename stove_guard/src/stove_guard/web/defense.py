@@ -13,7 +13,7 @@ from .pages import register_page
 from .http import HTTPError, Request, Response
 from .defense_media import library_markup, register_media_routes, video_path, parse_polygon
 from ..state_machine import Thresholds
-from ..service import SIMULATION_LIMITS
+from ..runtime import SIMULATION_LIMITS
 from ..profiles import REPLAY_NAMES
 
 

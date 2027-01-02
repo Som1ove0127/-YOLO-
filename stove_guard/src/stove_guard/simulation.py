@@ -1,9 +1,8 @@
 """Deterministic 3D scene schedules. No camera workers, inference or external alerts."""
 from __future__ import annotations
 
-from .service import SIMULATION_LIMITS
+from .runtime import SIMULATION_LIMITS
 from .state_machine import RiskStateMachine, Tick
-from .storage import iso, utc_now
 
 DURATION = 51
 # [time, burner (0..3), pan present, operator present]
@@ -73,31 +72,22 @@ def archive(storage, plan, until, acknowledgements, username):
         raise ValueError("确认时间无效")
     if not plan["episodes"]:
         raise ValueError("尚未触发预警，无需保存")
-    now = iso(utc_now())
-    ids = []
-    with storage.transaction() as connection:
-        for episode in plan["episodes"]:
-            start, end = episode["start"], episode["end"]
-            ack = min((t for t in acknowledgements if episode["trigger"] <= t <= end), default=None)
-            level = episode["milestones"][-1][1]
-            # This is a submitted timeline. Wall times identify submission, not a live capture.
-            cursor = connection.execute(
-                "INSERT INTO events(camera_id,camera_name,source_kind,model_version,rule_version,"
-                "started_at,triggered_at,ended_at,observed_seconds,end_reason,peak_level,current_level,"
-                "acked_by,acked_at,ack_note) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                ("simulation-3d", "三维仿真灶台", "demo", "synthetic", "interactive-3d-v1",
-                 now, now, now, end-start, episode["reason"], level, level, username if ack is not None else None,
-                 now if ack is not None else None, "仿真中已确认" if ack is not None else ""))
-            ids.append(cursor.lastrowid)
-            actions = [(start, "simulation_position", "", "灶台有火，作业区无人")]
-            actions += [(t, "simulation_position", "", LABELS[lv]) for t, lv in episode["milestones"]]
-            if ack is not None:
-                actions.append((ack, "ack", username, "仿真中已确认"))
-            reason = episode["reason"]
-            actions.append((end, "simulation_position", "", reason.removeprefix("cleared: ")
-                            if reason.startswith("cleared:") else "结束仿真，停止观察"))
-            connection.executemany(
-                "INSERT INTO event_actions(event_id,ts,action,user_id,detail) VALUES(?,?,?,?,?)",
-                [(ids[-1], now, kind, user, f"仿真 {t:.2f} 秒 · {text}") for t, kind, user, text
-                 in sorted(actions, key=lambda row: row[0])])
-    return ids
+    records = []
+    for episode in plan["episodes"]:
+        start, end = episode["start"], episode["end"]
+        ack = min((t for t in acknowledgements if episode["trigger"] <= t <= end), default=None)
+        level = episode["milestones"][-1][1]
+        actions = [(start, "simulation_position", "", "灶台有火，作业区无人")]
+        actions += [(t, "simulation_position", "", LABELS[lv]) for t, lv in episode["milestones"]]
+        if ack is not None:
+            actions.append((ack, "ack", username, "仿真中已确认"))
+        reason = episode["reason"]
+        actions.append((end, "simulation_position", "", reason.removeprefix("cleared: ")
+                        if reason.startswith("cleared:") else "结束仿真，停止观察"))
+        records.append({
+            "duration": end - start, "level": level, "reason": reason,
+            "acked_by": username if ack is not None else None,
+            "actions": [(kind, user, f"仿真 {t:.2f} 秒 · {text}") for t, kind, user, text
+                        in sorted(actions, key=lambda row: row[0])],
+        })
+    return storage.archive_simulation(records)

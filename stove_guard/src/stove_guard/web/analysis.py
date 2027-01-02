@@ -52,7 +52,7 @@ def register_analysis(router, site, render):
         available = installed_fusions(site.project_root)
         if available:
             choices[1:1] = [(k, FUSION_LABELS[k]) for k in available]
-            active = site.service._detector_config({}, project_root=site.project_root).flame_profile
+            active = site.service.detector_profile({}, project_root=site.project_root).flame_profile
             if active:
                 choices[0] = ("current", "当前监测配置 · " + FUSION_NAMES[active])
             hint = "四模型阈值 0.30，双模型 WBF 阈值约 0.4224。切换仅影响本次图片，不改变监测配置。"

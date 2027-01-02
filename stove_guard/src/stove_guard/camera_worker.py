@@ -7,7 +7,7 @@ from typing import Any, Callable
 from .interfaces import Detector, FrameSource, SourceFactory, Store
 from .runtime import CameraRuntime, DEMO_FPS, _now_iso
 from .state_machine import RiskResult, RiskState, Tick
-from .storage import source_kind
+from .source_kind import source_kind
 from .temporal import Observation, TemporalFilter, overlay
 
 

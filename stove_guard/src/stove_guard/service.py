@@ -26,14 +26,14 @@ from .settings import SETTING_DEFAULTS, SETTING_LABELS, temporal_for, thresholds
 from .health import HealthConfig
 from .profiles import FLAME, FUSIONS, POT, model_key, replay_models
 from .camera_worker import CameraWorker
-from .runtime import CameraRuntime, SIMULATION_LIMITS, _now_iso
-from .runtime import monitor_status
+from .runtime import CameraRuntime, SIMULATION_LIMITS, _now_iso, monitor_status
 from .model_runtime import ImageAnalyzer, detector_config
 from .interfaces import Detector, DetectorFactory, Notifier, SourceFactory, Store
 from .sources import source_from_spec
 from .state_machine import RiskState, RiskStateMachine, Thresholds
-from .storage import source_kind
+from .source_kind import source_kind
 from .temporal import TemporalConfig, TemporalFilter
+
 
 class MonitorService:
     """Owns camera workers, live preview, settings application and acknowledge."""
@@ -74,7 +74,7 @@ class MonitorService:
         self.source_factory = source_factory
         self.detector_factory = detector_factory
         self.recorder_factory = recorder_factory
-        self.images = ImageAnalyzer(detector_factory, self._detector_config, lambda: self.clock())
+        self.images = ImageAnalyzer(detector_factory, self.detector_profile, lambda: self.clock())
         self.worker = CameraWorker(
             storage, lambda: self._settings, lambda: self.clock(),
             lambda spec: self.source_factory(spec), self._new_pipeline,
@@ -133,7 +133,7 @@ class MonitorService:
                     runtime.recorder.policy = replace(runtime.recorder.policy, repeat_seconds=float(self._settings["repeat_seconds"]))
                 detector = runtime.detector
                 if detector is not None:
-                    detector.config = self._detector_config(runtime.row)
+                    detector.config = self.detector_profile(runtime.row)
             if changed & model_keys:
                 self.reload_cameras(force=True)
             return self.settings
@@ -395,7 +395,7 @@ class MonitorService:
 
     def _new_pipeline(self, row: dict[str, Any]) -> tuple[Detector, TemporalFilter]:
         stove, work = zones_from_camera(row)
-        detector = self.detector_factory(self._detector_config(row), stove_zone=stove, work_zone=work)
+        detector = self.detector_factory(self.detector_profile(row), stove_zone=stove, work_zone=work)
         return detector, TemporalFilter(detector, self._temporal_config(), self._health_config())
 
     def _create_runtime(self, row: dict[str, Any]) -> CameraRuntime:
@@ -515,8 +515,11 @@ class MonitorService:
                 self._release_idle_memory()
 
     # ---------------------------------------------------------------- detectors
-    def _detector_config(self, row: dict[str, Any], *, project_root: Path | None = None) -> DetectorConfig:
+    def detector_profile(self, row: dict[str, Any], *, project_root: Path | None = None) -> DetectorConfig:
+        """Inspect a profile without loading its weights or starting a worker."""
         return detector_config(self._settings, row, self._replay_camera_id, project_root=project_root)
+
+    _detector_config = detector_profile  # Compatibility for earlier experiment scripts.
 
     def _temporal_config(self) -> TemporalConfig:
         return temporal_for(self._settings)

@@ -97,7 +97,7 @@ def register_monitoring(router, site, render):
 
     def overview(req: Request) -> Response:
         status = site.service.status()
-        active_rows = site.storage.query("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC")
+        active_rows = site.storage.active_events()
         active_by_camera = {str(row["camera_id"]): row for row in active_rows}
         today = site.storage.summarize_events(start=_local_midnight(0), source_kind="live")
         recent = site.storage.list_events(limit=8)

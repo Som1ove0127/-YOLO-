@@ -6,7 +6,7 @@ import time
 from typing import Any
 from urllib.parse import quote
 
-from ..notifier import AlertPayload
+from ..alerts import AlertPayload
 from ..settings import DEFAULT_VOTES, SETTING_LABELS
 from ..storage import StorageError
 from . import html as H
@@ -43,9 +43,7 @@ def register_preferences(router, site, render):
             [H.fmt_time(row["created_at"]), names.get(row["target_id"], "已删除"),
              row["channel"], statuses.get(row["status"], "未知"),
              row["error"] or "—"]
-            for row in site.storage.query(
-                "SELECT * FROM notification_deliveries WHERE event_id < 0 ORDER BY id DESC LIMIT 10"
-            )
+            for row in site.storage.test_deliveries()
         ]
         for target in targets:
             target_rows.append(
@@ -191,7 +189,7 @@ def register_preferences(router, site, render):
         return Response.redirect("/settings?flash=" + quote("已添加通知对象"))
 
     def target_toggle(req: Request, target_id: str) -> Response:
-        row = site.storage.query_one("SELECT * FROM notification_targets WHERE id=?", (int(target_id),))
+        row = site.storage.get_target(int(target_id))
         if row is None:
             raise HTTPError(404, "通知对象不存在")
         site.storage.update_target(int(target_id), enabled=0 if row.get("enabled") else 1)

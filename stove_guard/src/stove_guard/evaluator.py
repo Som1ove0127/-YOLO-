@@ -15,7 +15,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from .notifier import AlertPayload, suppression_reason
+from .alerts import AlertPayload, suppression_reason
 from .state_machine import RiskResult, RiskState, RiskStateMachine, WarningLevel, parse_level
 from .interfaces import EpisodeStore
 from .temporal import Observation

@@ -15,6 +15,7 @@ from typing import Any, Mapping, Sequence
 import yaml
 
 from .filters import DEFAULT_VOTES
+from .state_machine import Thresholds
 
 DEFAULT_CLASSES: tuple[str, ...] = ("flame", "person")
 VALID_BACKENDS = ("pt", "onnx")
@@ -152,9 +153,9 @@ class ZoneConfig:
 
 @dataclass(frozen=True)
 class WarningConfig:
-    unattended_seconds: float = 60.0
-    warning_seconds: float = 120.0
-    emergency_seconds: float = 240.0
+    unattended_seconds: float = Thresholds.notice_seconds
+    warning_seconds: float = Thresholds.warning_seconds
+    emergency_seconds: float = Thresholds.emergency_seconds
     quiet_seconds: float = 300.0
     repeat_cooldown_seconds: float = 60.0
     flame_vote_window_seconds: float = DEFAULT_VOTES["flame_vote_window_seconds"]
@@ -311,7 +312,7 @@ def _parse_zones(raw: Mapping[str, Any]) -> ZoneConfig:
 
 def _parse_warning(raw: Mapping[str, Any], repeat_cooldown: float) -> WarningConfig:
     section = _require_mapping(raw.get("warning"), "warning")
-    unattended = _number(section.get("unattended_seconds", 60), "warning.unattended_seconds", minimum=1, maximum=7200)
+    unattended = _number(section.get("unattended_seconds", Thresholds.notice_seconds), "warning.unattended_seconds", minimum=1, maximum=7200)
     warning_seconds = _number(section.get("warning_seconds", max(unattended, unattended * 2)), "warning.warning_seconds", minimum=unattended)
     emergency_seconds = _number(
         section.get("emergency_seconds", max(warning_seconds, unattended * 4)),

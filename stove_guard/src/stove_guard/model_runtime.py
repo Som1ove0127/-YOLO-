@@ -10,7 +10,7 @@ import numpy as np
 
 from .detector import DetectorConfig
 from .interfaces import Detector, DetectorFactory
-from .storage import source_kind
+from .source_kind import source_kind
 from .profiles import FUSIONS, FUSION_LABELS, FUSION_THRESHOLDS, installed_fusions
 from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
 

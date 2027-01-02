@@ -13,10 +13,7 @@ from .temporal import TemporalConfig
 
 SETTING_DEFAULTS: dict[str, Any] = {
     **DEFAULT_VOTES,
-    "notice_seconds": 60.0,
-    "warning_seconds": 120.0,
-    "emergency_seconds": 240.0,
-    "recovery_healthy_seconds": 3.0,
+    **Thresholds().as_dict(),
     "flame_confidence": 0.45,
     "person_confidence": 0.40,
     "cookware_confidence": 0.35,

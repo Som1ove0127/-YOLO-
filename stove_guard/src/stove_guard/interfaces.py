@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     import numpy as np
 
     from .detector import Box, DetectorConfig, FrameDetection, Zone
-    from .notifier import AlertPayload
+    from .alerts import AlertPayload
     from .sources import FramePacket
 
 

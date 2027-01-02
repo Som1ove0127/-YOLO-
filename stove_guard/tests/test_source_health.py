@@ -6,6 +6,7 @@ import pytest
 
 from scripts.compact_health import compact
 from stove_guard import storage
+from stove_guard.persistence import diagnostics
 from stove_guard.runtime import CameraRuntime
 from stove_guard.camera_worker import CameraWorker
 from stove_guard.state_machine import RiskState
@@ -50,7 +51,7 @@ def test_legacy_migration_is_conservative_and_frozen(tmp_path):
 def test_fault_batches_transitions_and_expiry(tmp_path, monkeypatch):
     db = Storage(tmp_path / "health.db")
     now = utc_now()
-    monkeypatch.setattr(storage, "utc_now", lambda: now)
+    monkeypatch.setattr(diagnostics, "utc_now", lambda: now)
     for i in range(1000):
         db.record_health("1", "fault:black", str(i))
     assert db.health_logs()[0]["occurrences"] == 1  # no per-frame database writes
