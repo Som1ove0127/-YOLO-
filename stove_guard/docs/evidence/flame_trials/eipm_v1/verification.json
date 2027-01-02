@@ -1,0 +1,106 @@
+{
+  "models": {
+    "E": {
+      "config": "outputs/flame_focus_data/recover.yaml",
+      "train": [
+        1779,
+        1399,
+        2186,
+        "c3808c1aeb70f67cb3a4b6852024aea2f6d0f217a08b6ffc1d844d4092b9396d"
+      ],
+      "val": [
+        754,
+        273,
+        374,
+        "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+      ],
+      "test": [
+        206,
+        64,
+        102,
+        "70657838d58d4673a93353b2b00dc18d05827a8e901176c2bc097765dd8ebb25"
+      ],
+      "loaded": 206,
+      "test_path": "data/processed/eipm_v1/flame/test/images",
+      "val_path": "outputs/flame_ab_0101/dev/images"
+    },
+    "I": {
+      "config": "outputs/flame_extra_0101/extended.yaml",
+      "train": [
+        1779,
+        1399,
+        2186,
+        "c3808c1aeb70f67cb3a4b6852024aea2f6d0f217a08b6ffc1d844d4092b9396d"
+      ],
+      "val": [
+        754,
+        273,
+        374,
+        "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+      ],
+      "test": [
+        206,
+        64,
+        102,
+        "70657838d58d4673a93353b2b00dc18d05827a8e901176c2bc097765dd8ebb25"
+      ],
+      "loaded": 206,
+      "test_path": "data/processed/eipm_v1/flame/test/images",
+      "val_path": "outputs/flame_ab_0101/dev/images"
+    },
+    "P": {
+      "config": "outputs/flame_quality_0101/burner/burner.yaml",
+      "train": [
+        1779,
+        1399,
+        2186,
+        "c3808c1aeb70f67cb3a4b6852024aea2f6d0f217a08b6ffc1d844d4092b9396d"
+      ],
+      "val": [
+        754,
+        273,
+        374,
+        "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+      ],
+      "test": [
+        206,
+        64,
+        102,
+        "70657838d58d4673a93353b2b00dc18d05827a8e901176c2bc097765dd8ebb25"
+      ],
+      "loaded": 206,
+      "test_path": "data/processed/eipm_v1/flame/test/images",
+      "val_path": "outputs/flame_ab_0101/dev/images"
+    },
+    "M": {
+      "config": "outputs/flame_precision_next/oriented/oriented.yaml",
+      "train": [
+        1779,
+        1399,
+        2186,
+        "c3808c1aeb70f67cb3a4b6852024aea2f6d0f217a08b6ffc1d844d4092b9396d"
+      ],
+      "val": [
+        754,
+        273,
+        374,
+        "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+      ],
+      "test": [
+        206,
+        64,
+        102,
+        "70657838d58d4673a93353b2b00dc18d05827a8e901176c2bc097765dd8ebb25"
+      ],
+      "loaded": 206,
+      "test_path": "data/processed/eipm_v1/flame/test/images",
+      "val_path": "outputs/flame_ab_0101/dev/images"
+    }
+  },
+  "training": false,
+  "inference": false,
+  "previously_in_extra_eval": true,
+  "reference_unique": 5884,
+  "candidates": 385,
+  "excluded": 179
+}
