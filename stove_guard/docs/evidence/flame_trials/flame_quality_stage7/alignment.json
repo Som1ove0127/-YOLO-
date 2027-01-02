@@ -1,0 +1,353 @@
+{
+  "train": [
+    1722,
+    1112,
+    1598,
+    "f8a5c5e04fed72ee6c4d7ae449a0ff4188e39e8669acd27cab334b5216ccd0db"
+  ],
+  "groups": {
+    "all": {
+      "images": 24,
+      "original": 38,
+      "review": 37,
+      "same_count": 23,
+      "pairs": 37,
+      "median": 0.3745770461765377,
+      "at50": 15,
+      "at75": 7
+    },
+    "kitchen": {
+      "images": 16,
+      "original": 22,
+      "review": 22,
+      "same_count": 16,
+      "pairs": 22,
+      "median": 0.2964082164245284,
+      "at50": 1,
+      "at75": 0
+    },
+    "fyp": {
+      "images": 8,
+      "original": 16,
+      "review": 15,
+      "same_count": 7,
+      "pairs": 15,
+      "median": 0.7454183214156005,
+      "at50": 14,
+      "at75": 7
+    },
+    "clear": {
+      "images": 15,
+      "original": 22,
+      "review": 22,
+      "same_count": 15,
+      "pairs": 22,
+      "median": 0.35653082293093585,
+      "at50": 8,
+      "at75": 5
+    }
+  },
+  "rows": [
+    {
+      "index": 0,
+      "image_sha256": "5404cb7aa5c59c260c16344a0e6c09988b1573f0281a8f6ff4371af9916782ac",
+      "label_sha256": "1d56aaf8ebb8298894fc3d10774444231f018317505b26952871d4bd2b1b3994",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.2387261370589489,
+        0.3745770461765377
+      ]
+    },
+    {
+      "index": 1,
+      "image_sha256": "7903defe9cd1bc7ba0b312ace7c31bb9f215c1eeb949e0a728eceffd9715a1f6",
+      "label_sha256": "87e79565aa1b1b14bcdf7ac54e6b867d30a8d4c2d97e53e5a1d5aa94ea3c597c",
+      "source": "fyp",
+      "uncertain": true,
+      "original": 5,
+      "review": 4,
+      "ious": [
+        0.823925909739456,
+        0.7027104623895596,
+        0.22042161590574177,
+        0.5081257431494615
+      ]
+    },
+    {
+      "index": 2,
+      "image_sha256": "0a4d1e2e0c150e8ab1518a480289c37e064808c4651346ecb0d77f9de3fd5a33",
+      "label_sha256": "f029657c8d9c045598cf92905691029da65fdd9652ef4498c6c77edb10be47ec",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.3307902731254778
+      ]
+    },
+    {
+      "index": 3,
+      "image_sha256": "173d7dbb90275a13eca5fb572160efcb6148e0231e0f682a4b93deab1942d5e7",
+      "label_sha256": "49ee4d4c757337d0d909fb159a8229d23769d8187508a1ea64267576bdbc56ef",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.24736818782606562,
+        0.44290730962241226
+      ]
+    },
+    {
+      "index": 4,
+      "image_sha256": "fbff688982eb8de52e7490c0a6ba9f52560c505cc5d876bb6523a245532bf950",
+      "label_sha256": "f167a045e84805986b0af4bde71da806701d36daa48da8f7abf68d89b8276bbf",
+      "source": "fyp",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.6807910962629847
+      ]
+    },
+    {
+      "index": 5,
+      "image_sha256": "246c2c26c481940404e192f9a0e65c025df1f60c8fc2e883df604a2fd89fafaa",
+      "label_sha256": "2e822c7c3491eec462e8834425acd1cc24582d3a8b8ef14818733f5b0ac4cf01",
+      "source": "kitchen",
+      "uncertain": true,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.12645691601667747
+      ]
+    },
+    {
+      "index": 6,
+      "image_sha256": "2886c3a39512c7e47184e2260f0d95cdfc76af07fad3e1c4118e00353cb2fbb5",
+      "label_sha256": "802c9d5eeeae88d2d8b73e7bb127fda2a9fd7b1e08e0fc85ea1709a60df2a797",
+      "source": "fyp",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.7127866033917049
+      ]
+    },
+    {
+      "index": 7,
+      "image_sha256": "24a882da5187868341060234936ded756bdb65c2ce4fac42f81974df946c40e8",
+      "label_sha256": "a43e573f09616f6d12e31a1c33798edf148d1b804f47cf087b9284381a34853b",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.14991152533433919
+      ]
+    },
+    {
+      "index": 8,
+      "image_sha256": "30656b0f4fa9a84452a704023493125a8ea39b40ce35b1a85616685be65c5df4",
+      "label_sha256": "190c5ff8f401ec1ce5883b8501d8d084a07484a83ab37d30943c9c0565c7dc71",
+      "source": "fyp",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.7673568115760641
+      ]
+    },
+    {
+      "index": 9,
+      "image_sha256": "7b16ac7eab0ede2828a2c6adbe5d9b55fc9e8d7fff5656bd5ce51c3c776ed606",
+      "label_sha256": "058d6b9c9c8ef0dc9642b2f9c570dbc0205052e679c4a1e0828f0763d475f97f",
+      "source": "kitchen",
+      "uncertain": true,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.3019102750712899,
+        0.29441521582646113
+      ]
+    },
+    {
+      "index": 10,
+      "image_sha256": "6abb05e0e588cfa3a7603d6fecbafe009589046a0a21ce91a84d65ce5e04e8b5",
+      "label_sha256": "ecb7e563e3f6633a3e132cfcd0b4c9d1ca4272a31d9892e160f09d1cc9e4ea8f",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.29840121702259564
+      ]
+    },
+    {
+      "index": 11,
+      "image_sha256": "10c310847e21e6f069ef9a06cd66cc5034fd10942894781257c6c159899d81c7",
+      "label_sha256": "329cc3da6eacfcba0de1d90753a520b8ee4e3a8c34bdf1526565c1ee1ace410a",
+      "source": "fyp",
+      "uncertain": true,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.7454183214156005
+      ]
+    },
+    {
+      "index": 12,
+      "image_sha256": "506a9f378f61397e3c77e33d1fcdecef901a1c66a6047ffdaf2dd307afca7dee",
+      "label_sha256": "ed64998057156a0bfa2ef71cd5842a157f52a2e30d9784dbd2aeb20efb4471af",
+      "source": "kitchen",
+      "uncertain": true,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.11512019605232762,
+        0.2843335954809084
+      ]
+    },
+    {
+      "index": 13,
+      "image_sha256": "7be521e141018b545aca6f18c270e72f7aba9c46c0dd29c744bd76fd5ef4ee90",
+      "label_sha256": "b1a74b866230871fa0732504b1a780e7d5f9796541d275b9da9f2c6b9a7ff8ba",
+      "source": "fyp",
+      "uncertain": true,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.7222180560311627,
+        0.7081986340314742
+      ]
+    },
+    {
+      "index": 14,
+      "image_sha256": "550731f5ab2aec833f88d85516e7379fd029b743ab6a7e50bb6330876d61e365",
+      "label_sha256": "ff33551a7ec10e293a9635de938c8d7b8ac4a4d689a02bcd717aa75c903e7c74",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.6003592625087142,
+        0.42885756942912684
+      ]
+    },
+    {
+      "index": 15,
+      "image_sha256": "2474c5011f96188fee9ede8a6afe3278ae7b07b5c03fd1a20d3129fd25c2e2ba",
+      "label_sha256": "c4ea660f592af64b93d4f4a9f6824eaab8aef4d97a6c777b5f65412d8e510dc0",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.2555314554582015
+      ]
+    },
+    {
+      "index": 16,
+      "image_sha256": "d7c474bdc244df6cc5efd9b1572534610615511b8601efa0951307db6fe7a67f",
+      "label_sha256": "17b1ec946de63c5e0234451cf7e8d04f1abbf80ed6dbe71b627d26642c92b427",
+      "source": "fyp",
+      "uncertain": true,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.7873251050367238
+      ]
+    },
+    {
+      "index": 17,
+      "image_sha256": "4d6a4d59178aa1f5d3dc9aa02862688d9c0236cbd2ba0fc0e8d101c1d8a8f4f6",
+      "label_sha256": "fa9fbba2e31780a5b6aec40e799860a20f811a3b3f6f327260481f7d6e258dc6",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.21288648508362076
+      ]
+    },
+    {
+      "index": 18,
+      "image_sha256": "00b5044fd49552c02cc9592a81f11051a66715241c6ad75a284659fb92108462",
+      "label_sha256": "b10cd213bca71ed6a684b0faba6d9851b8aa218b720cbad62c317a32b4903e6c",
+      "source": "kitchen",
+      "uncertain": true,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.40454320982408964
+      ]
+    },
+    {
+      "index": 19,
+      "image_sha256": "859b9024c55cbceb59cc9a8becc6c8d83e6666432ae2df20f6490aed427ed949",
+      "label_sha256": "5693aeb8ad5103390ef85cea7dab83225e08cfdfc537eb08df64840a842f84b6",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.17808212540258703
+      ]
+    },
+    {
+      "index": 20,
+      "image_sha256": "2b4c8d8cd4e8316a9e67c07e9e7e122047cee22a1d64b2269db6318e1e556a4e",
+      "label_sha256": "9e25575ed0aa1b327c18ad7f3afe785c8ec4ba9dd83ee9e1dd8bdcc46a072315",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 2,
+      "review": 2,
+      "ious": [
+        0.23834937735504708,
+        0.32030389363073775
+      ]
+    },
+    {
+      "index": 21,
+      "image_sha256": "0b8b93f7f00939179205ab21e46e4e3e3e9c370eeaac410990e5bf527bf20af0",
+      "label_sha256": "9df875508b3cdc4a85610ed44c18a18319a52039efdba7b8e8e22fbf5b198bb4",
+      "source": "kitchen",
+      "uncertain": false,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.33848459968533395
+      ]
+    },
+    {
+      "index": 22,
+      "image_sha256": "ee3b6cb58805fc9868beec0a03dd1e6e5bc10ef5e2268bfc7e7951858e742100",
+      "label_sha256": "a98cd358ded7967616ec4cb38dbfcf43a9ca09fc9e15b9e4a49933ce0fa227bc",
+      "source": "fyp",
+      "uncertain": false,
+      "original": 4,
+      "review": 4,
+      "ious": [
+        0.7638926174340399,
+        0.9009661770621716,
+        0.8714473396312671,
+        0.7836346680271714
+      ]
+    },
+    {
+      "index": 23,
+      "image_sha256": "6971c906db0046d91b2c2a7b0710cd2d653bed70c1b17025b047caef14c1bfe0",
+      "label_sha256": "9410a330200eca47dd8a53ccb0f3c70c511def0430b81e1dcea2dec3575dab07",
+      "source": "kitchen",
+      "uncertain": true,
+      "original": 1,
+      "review": 1,
+      "ious": [
+        0.30279318794777094
+      ]
+    }
+  ]
+}

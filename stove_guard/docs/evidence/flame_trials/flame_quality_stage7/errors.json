@@ -1,0 +1,60 @@
+{
+  "dev": [
+    754,
+    273,
+    374,
+    "b8f297c3e9f1fc7f787620195f383fc2aef7b55abeaa6a8d0caaab454ea7e4bf"
+  ],
+  "minimum_score": 0.3,
+  "minimum_iou": 0.5,
+  "tight_iou": 0.75,
+  "branch_sha256": "fbc3bd917fa7b06d1628a9c25238abd73f7b5c18579091235726cc639bf61b1c",
+  "sources": {
+    "stove_with_fire": {
+      "tight": 65,
+      "missed": 0,
+      "height": 1,
+      "fp_on_positive": 1,
+      "width": 1
+    },
+    "kitchen_safety": {
+      "missed": 28,
+      "height": 25,
+      "tight": 40,
+      "center_y": 10,
+      "fp_on_positive": 17,
+      "width": 7,
+      "fp_on_empty": 14,
+      "center_x": 2
+    },
+    "kitchen_detection": {
+      "fp_on_positive": 8,
+      "width": 6,
+      "missed": 44,
+      "tight": 22,
+      "height": 10,
+      "center_x": 2,
+      "center_y": 1
+    },
+    "fyp_pot_fire": {
+      "tight": 55,
+      "missed": 32,
+      "width": 4,
+      "center_y": 10,
+      "fp_on_positive": 12,
+      "height": 8,
+      "fp_on_empty": 1,
+      "center_x": 1
+    }
+  },
+  "total": {
+    "tight": 182,
+    "missed": 104,
+    "width": 18,
+    "center_y": 21,
+    "fp_on_positive": 38,
+    "height": 44,
+    "fp_on_empty": 15,
+    "center_x": 5
+  }
+}
