@@ -5,14 +5,15 @@ const clamp = T.MathUtils.clamp;
 const ease = a => a*a*(3-2*a);
 const byId = id => document.getElementById('lab-'+id);
 const poses = {
-  free: [[1.46,2.28,2.82],[.076,1.155,-.26]],
-  above: [[.14,4.0,.78],[.14,1.05,-.23]],
-  wide: [[2.98,2.83,4.86],[0,1.04,-.04]]
+  free: [[1.19,1.89,2.04],[.012,1.198,-.185]],
+  close: [[.414,1.255,.618],[-.053,1.046,-.225]],
+  above: [[.095,3.25,.24],[.065,.94,-.194]],
+  wide: [[1.67,1.89,3.15],[0,1.107,-.12]]
 };
 
 // All vertices of the cook are exported in one forward-facing coordinate frame.
 // Make a joint at each pivot while preserving the original standing pose.
-function attachCook(model) {
+function attachCook(model, shadow) {
   const cook = new T.Group();
   model.add(cook);
   const limbs = [];
@@ -29,18 +30,23 @@ function attachCook(model) {
   for (const side of [-1,1]) {
     const suffix = side < 0 ? 'L' : 'R';
     const hip = v(side*.095,.87,0), knee = v(side*.11,.49,-.018), ankle = v(side*.12,.115,0);
-    const shoulder = v(side*.185,1.365,-.023), elbow = v(side*.25,1.14,-.10);
+    const shoulder = v(side*.171,1.342,-.043), elbow = v(side*.227,1.13,-.095);
     const thigh = joint('thigh'+suffix,cook,hip,v(0,0,0));
     const calf = joint('calf'+suffix,thigh,knee,hip);
     const shoe = joint('shoe'+suffix,calf,ankle,knee);
     const arm = joint('arm'+suffix,torso,shoulder,v(0,.86,0));
     const forearm = joint('forearm'+suffix,arm,elbow,shoulder);
-    limbs.push({side,thigh,calf,shoe,arm,forearm});
+    const footprint=shadow.clone();
+    footprint.material=shadow.material.clone();
+    footprint.scale.set(.57,1,1);
+    model.add(footprint);
+    limbs.push({side,thigh,calf,shoe,arm,forearm,footprint,ankle});
   }
   return (distance, heading, stride, gait) => {
     cook.visible = distance < .999;
+    for (const limb of limbs) limb.footprint.visible=cook.visible;
     if (!cook.visible) return;
-    cook.position.set(-.55-3.7*distance, -.003 + .026*gait*Math.sin(stride)**2, .48+1.54*distance);
+    cook.position.set(-.435-3.24*distance, 0, .347+1.06*distance);
     cook.rotation.y = heading;
     torso.rotation.z = .024*Math.sin(stride)*gait;
     for (const {side,thigh,calf,shoe,arm,forearm} of limbs) {
@@ -49,63 +55,177 @@ function attachCook(model) {
       thigh.rotation.x = .40*swing+.48*bend;
       calf.rotation.x = -bend;
       shoe.rotation.x = -thigh.rotation.x+bend;
-      arm.rotation.x = -.29*swing-.26*gait;
-      forearm.rotation.x = -1.31*gait-.12*swing;
+      arm.rotation.x = -.28*swing-.25*gait;
+      arm.rotation.z=.082*side*gait;
+      forearm.rotation.y = -.405*side*gait;
+      forearm.rotation.x = -.93*gait-.12*swing;
+    }
+    // The shoe is kept horizontal. Set the pelvis height from the lower sole,
+    // then place both contact shadows on the floor, even during a turn.
+    let base=Infinity;
+    for(const {shoe,footprint,ankle} of limbs) {
+      const sole=shoe.localToWorld(v(0,-ankle.y,-.049));
+      base=Math.min(base,sole.y);
+      footprint.position.copy(sole);
+      footprint.rotation.set(-Math.PI/2,heading,0,'YXZ');
+    }
+    cook.position.y-=base;
+    for(const {footprint} of limbs) {
+      footprint.material.opacity=.82*Math.exp(-19*(footprint.position.y-base));
+      footprint.position.y=.0013;
     }
   };
 }
 
+// Both rows of gas ports share a draw call per row. The translucent blue mantle
+// surrounds a narrow cyan reaction zone. Its tip bends independently at each port.
 function gas(scene) {
-  const burner = new T.Group();
-  burner.position.set(-.11,1.081,-.17);
+  const burner=new T.Group();
+  burner.position.set(-.11,.944,-.248);
   scene.add(burner);
-  const n = 35;
-  const outer = new T.InstancedMesh(new T.ConeGeometry(.014,1,10),
-    new T.MeshBasicMaterial({color:0x165cff,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}),n);
-  const inner = new T.InstancedMesh(new T.ConeGeometry(.008,1,8),
-    new T.MeshBasicMaterial({color:0x70ecff,toneMapped:false}),n);
-  const light = new T.PointLight(0x2682ff,.05,.38,1.7);
-  light.position.y=.038;
-  burner.add(outer,inner,light);
-  const dummy=new T.Object3D();
-  return (heat,time) => {
-    burner.visible = heat>0;
-    if (!heat) return;
-    light.intensity=.04*heat;
-    for (let i=0;i<n;i++) {
-      const a=i*Math.PI*2/n, x=Math.cos(a), z=Math.sin(a);
-      const h=(.023+.024*heat)*(1+.11*Math.sin(a*9+time*10)+.10*Math.cos(a*13-time*7));
-      const radius=.12+heat*.009;
-      dummy.position.set(radius*x,h/2,radius*z);
-      dummy.rotation.set(.23*z,0,-.23*x);
-      dummy.scale.set(.78+heat*.11,h,.78+heat*.11);
-      dummy.updateMatrix();
-      outer.setMatrixAt(i,dummy.matrix);
-      dummy.scale.y=h*.68;
-      dummy.position.set((radius+.003)*x,h*.34,(radius+.003)*z);
-      dummy.updateMatrix();
-      inner.setMatrixAt(i,dummy.matrix);
+  const light=new T.PointLight(0x327bff,0,.29,1.6);
+  light.position.y=.021;
+  burner.add(light);
+  const uniforms={clock:{value:0},strength:{value:0}};
+  const material=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:`
+      uniform float clock,strength;
+      varying vec2 flameUV;
+      void main(){
+        flameUV=uv;
+        float a=float(gl_InstanceID)*2.399;
+        float wave=sin(clock*9.+a)+.54*cos(clock*13.+a*2.);
+        vec3 p=position;
+        p.y+=.5;
+        p.xz*=1.+.33*sin(uv.y*3.);
+        p.x+=uv.y*uv.y*wave*.38;
+        p.z+=uv.y*(.55+strength*.31);
+        p.y*= (.48+strength*.34)*(1.+wave*.085);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 flameUV;
+      void main(){
+        float h=flameUV.y;
+        float hot=1.-smoothstep(.06,.59,h);
+        vec3 c=mix(vec3(.022,.105,1.),vec3(.075,.68,1.),hot);
+        gl_FragColor=vec4(c,(.58+.30*hot)*(1.-smoothstep(.54,1.,h)));
+      }`
+  });
+  for(const [count,radius,width,height] of [[36,.065,.005,.039],[18,.029,.004,.027]]) {
+    const row=new T.InstancedMesh(new T.ConeGeometry(1,1,8,6,true),material,count);
+    const dummy=new T.Object3D();
+    for(let j=0;j<count;j++){
+      const a=j*Math.PI*2/count;
+      dummy.position.set(radius*Math.sin(a),0,radius*Math.cos(a));
+      dummy.rotation.y=a;dummy.scale.set(width,height,width);dummy.updateMatrix();
+      row.setMatrixAt(j,dummy.matrix);
     }
-    outer.instanceMatrix.needsUpdate = inner.instanceMatrix.needsUpdate = true;
+    burner.add(row);
+  }
+  // A translucent mantle blends the individual jets without a fullscreen blur.
+  const halo=new T.Mesh(new T.ConeGeometry(.08,.044,48,1,true),
+    new T.ShaderMaterial({
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+      uniforms:{power:{value:0}},
+      vertexShader:`varying vec2 tc;void main(){tc=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform float power;varying vec2 tc;
+        void main(){gl_FragColor=vec4(.01,.13,1.,power*smoothstep(0.,.25,tc.y)*(1.-tc.y));}`
+    }));
+  halo.position.y=.024;
+  burner.add(halo);
+  return (heat,time)=>{
+    burner.visible=heat>0;
+    light.intensity=heat*.014;
+    halo.material.uniforms.power.value=.091*heat;
+    halo.scale.set(.91+.05*heat,1.,.91+.05*heat);
+    uniforms.clock.value=time;
+    uniforms.strength.value=heat;
   };
 }
 
-// A warm window pattern in room coordinates. It stays fixed as the camera moves.
-// Indirect light falls off at the counter/wall junction and around the cabinets.
-function windowLight(material) {
+// Small-scale detail is generated in local metres so cloth, timber and stone
+// keep their grain while the camera moves. The window pattern stays in the room.
+function daylight(material) {
+  const name=material.name;
+  if(['weave','linen','leather','herb'].includes(name)) material.side=T.DoubleSide;
+  if(name==='light') material.emissive.setHex(0xffebc9).multiplyScalar(1.7);
+  const grain={
+    daylight:`
+      vec2 leaf=vec2(localP.z*2.,localP.y*2.);
+      float hedge=grainNoise(leaf*3.)*.77+.23*grainNoise(leaf*10.);
+      float sky=smoothstep(1.16,2.04,localP.y+.66*(hedge-.5));
+      result=mix(vec3(.38,.56,.25)+hedge*vec3(.81,.91,.72),vec3(2.1,2.8,3.2),sky);
+    `,
+    stone:`
+      float marble=grainNoise(s.xy*4.+grainNoise(s.xy*10.)*.47);
+      float vein=1.-smoothstep(.003,.034,abs(.42-marble));
+      result*=.97-.13*vein+.075*(grainNoise(s.xy*285.)-.5);
+      float foot=min(length(s.xy-vec2(-.832,-.393))-.068,length(s.xy-vec2(1.443,-.476))-.092);
+      foot=min(foot,min(length(s.xy-vec2(.98,-.542))-.04,length(s.xy-vec2(1.106,-.551))-.049));
+      foot=min(foot,min(length(s.xy-vec2(-.41,-.55))-.055,length(s.xy-vec2(-.545,-.557))-.057));
+      foot=min(foot,length(s.xy-vec2(-.691,-.558))-.064);
+      foot=min(foot,length(max(abs(s.xy-vec2(.085,-.245))-vec2(.41,.238),vec2(0.))));
+      foot=min(foot,length(max(abs(s.xy-vec2(.803,-.21))-vec2(.224,.154),vec2(0.)))-.01);
+      result*=1.-.46*exp(-28.*max(0.,foot));
+    `,
+    timber:`
+      vec2 cut=vec2(s.x,s.y+s.z*.48);
+      float bend=grainNoise(cut*vec2(3.,12.))+.32*grainNoise(cut*vec2(11.,37.));
+      float rings=sin(510.*cut.y+12.*bend);
+      result*=.78+.26*bend+.10*rings+.12*grainNoise(cut*vec2(30.,490.));
+      if(localP.y<.05) result*=.40+.52*smoothstep(.00,.45,localP.z);
+      if(abs(localP.y-.926)<.005){
+        float fruit=min(length(s.xy-vec2(.688,-.201)),length(s.xy-vec2(.787,-.242)));
+        fruit=min(fruit,min(length(s.xy-vec2(.735,-.293)),length(s.xy-vec2(.862,-.316))));
+        result*=.37+.63*smoothstep(.005,.064,fruit);
+      }
+    `,
+    cloth:`
+      float yarn=grainNoise(vec2(localP.x+.45*localP.z,localP.y-localP.z)*510.);
+      result*=.87+.22*yarn;
+    `,
+    steel:`
+      result*=.92+.13*grainNoise(vec2(localP.x*22.,(localP.y+localP.z)*610.));
+    `,
+    enamel:`
+      result*=mix(vec3(.56,.32,.24),vec3(1.08,1.02,.98),smoothstep(.0,.116,localP.y));
+      result*=.96+.065*grainNoise(localP.xy*710.+localP.z*300.);
+    `
+  };
+  const key=({ash:'timber',walnut:'timber',denim:'cloth',linen:'cloth',weave:'cloth'})[name]||name;
+  material.customProgramCacheKey=()=>key in grain?key:'plain';
   material.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 roomPosition;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nroomPosition=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 roomPosition;\n'+shader.fragmentShader.replace(
-      '#include <opaque_fragment>', `
-        float stripe = dot(roomPosition,vec3(1.0,.62,.24));
-        float pane = abs(fract((stripe+.23)*.95)-.5);
-        float lightBand = smoothstep(.035,.125,pane);
-        float window = smoothstep(-.45,.4,stripe)*(1.-smoothstep(2.05,2.66,stripe));
-        float junction = min(abs(roomPosition.z+1.115),abs(roomPosition.y-1.01));
-        float wall = smoothstep(.82,1.08,-roomPosition.z);
-        float shadow = .2*wall*(1.-smoothstep(.015,.25,junction));
-        outgoingLight*=mix(vec3(.71,.75,.79),vec3(1.1,1.035,.95),lightBand*window)*(1.-shadow);
+    shader.vertexShader='varying vec3 worldP,localP;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nworldP=(modelMatrix*vec4(position,1.)).xyz;localP=position;');
+    shader.fragmentShader=`
+      varying vec3 worldP,localP;
+      float grainHash(vec2 p){
+        vec3 q=fract(p.xyx*vec3(.1031,.11369,.13787));
+        q+=dot(q,q.yzx+19.19);return fract((q.x+q.y)*q.z);
+      }
+      float grainNoise(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(grainHash(i),grainHash(i+vec2(1.,0.)),f.x),
+                   mix(grainHash(i+vec2(0.,1.)),grainHash(i+vec2(1.)),f.x),f.y);
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 s=localP.xzy;
+        vec3 result=outgoingLight;
+        ${grain[key]||''}
+        vec3 p=worldP;
+        float pane=p.x+.54*p.y+.82*p.z-.08;
+        float across=p.y+.48*p.z-.13*p.x;
+        float side=smoothstep(-.88,.10,pane)*(1.-smoothstep(1.67,2.37,pane));
+        float sun=side*smoothstep(.018,.081,abs(fract((pane+.18)*1.48)-.5));
+        sun*=smoothstep(.015,.068,abs(across-.903));
+        float seam=abs(p.z+.692);
+        float ao=.34*exp(-13.*(seam+abs(p.y-.904)))+.31*exp(-8.*(seam+abs(p.y-1.577)));
+        result*=mix(vec3(.59,.615,.68),vec3(1.19,1.08,.96),sun)*(1.-ao);
+        result+=vec3(.33,.19,.084)*exp(-8.*abs(p.y-1.57))*smoothstep(.45,.69,-p.z);
+        outgoingLight=result;
         #include <opaque_fragment>
       `);
   };
@@ -113,14 +233,14 @@ function windowLight(material) {
 
 export async function kitchen({reduced, failed}) {
   const canvas=byId('canvas'), root=byId('world');
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'low-power'});
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.13;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
-  const scene=new T.Scene(), camera=new T.PerspectiveCamera(28,1,.025,34);
+  const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.025,24);
   scene.background=new T.Color(0xdadace);
   const controls=new T.OrbitControls(camera,canvas);
   controls.enablePan=false;
@@ -128,21 +248,21 @@ export async function kitchen({reduced, failed}) {
   controls.maxPolarAngle=1.49;
   controls.minAzimuthAngle=-1.17;
   controls.maxAzimuthAngle=1.17;
-  controls.minDistance=1.42;
-  controls.maxDistance=7.9;
+  controls.minDistance=.58;
+  controls.maxDistance=4.4;
   controls.rotateSpeed=.58;
   controls.zoomSpeed=.75;
-  const sun=new T.DirectionalLight(0xffe6bd,2.15);
-  sun.position.set(-2.65,4.2,3.1);
+  const sun=new T.DirectionalLight(0xffe6bd,2.04);
+  sun.position.set(-1.93,4.18,2.9);
   sun.target.position.set(0,1,-.25);
   sun.castShadow=true;
-  sun.shadow.mapSize.set(1536,1536);
-  Object.assign(sun.shadow.camera,{left:-3.45,right:3.45,top:2.8,bottom:-2.8,near:.1,far:11});
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-2.37,right:2.37,top:2.06,bottom:-2.06,near:.1,far:11});
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias=-.00032;
   sun.shadow.normalBias=.005;
   sun.shadow.radius=2;
-  scene.add(sun,sun.target,new T.HemisphereLight(0xfffaf1,0xb1ac9f,1.15));
+  scene.add(sun,sun.target,new T.HemisphereLight(0xfffaf1,0xb1ac9f,1.03));
   const pmrem=new T.PMREMGenerator(renderer), room=new T.RoomEnvironment();
   const environment=pmrem.fromScene(room,.04);
   scene.environment=environment.texture;
@@ -150,19 +270,19 @@ export async function kitchen({reduced, failed}) {
   room.dispose();
   pmrem.dispose();
   const {scene:model}=await new T.GLTFLoader().loadAsync(document.getElementById('lab').dataset.model);
+  const treated=new Set();
   model.traverse(o=>{
     if (!o.isMesh) return;
     o.castShadow=o.receiveShadow=true;
-    const m=o.material;
-    if (['Warm porcelain','Honed light stone','Sage cabinet lacquer','Brushed stainless steel',
-         'Oak floor','Black ceramic hob','Paprika'].includes(m.name)) windowLight(m);
-    if (m.name==='Sage cabinet lacquer') m.color.setRGB(.125,.23,.19);
-    if (m.name==='Honed light stone') m.color.setRGB(.64,.62,.55);
-    if (m.name==='Brushed stainless steel') m.roughness=.30;
-    if (m.name==='Warm porcelain' || m.name==='Canvas apron') m.side=T.DoubleSide;
+    if(!treated.has(o.material)) {
+      daylight(o.material);
+      treated.add(o.material);
+    }
   });
   scene.add(model);
-  const cook=attachCook(model), animateGas=gas(scene);
+  const animateGas=gas(scene);
+  const dial=model.getObjectByName('dial');
+  dial.position.set(.047,0,-.066);
   const pot=model.getObjectByName('pot');
   // Soft contact directly under the pan, in addition to the directional shadows.
   const mat=document.createElement('canvas');mat.width=mat.height=128;
@@ -170,10 +290,11 @@ export async function kitchen({reduced, failed}) {
   gradient.addColorStop(0,'rgba(12,10,6,.7)');gradient.addColorStop(.62,'rgba(14,10,8,.3)');
   gradient.addColorStop(1,'rgba(14,10,8,0)');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
-  const contact=new T.Mesh(new T.PlaneGeometry(.69,.69),
+  const contact=new T.Mesh(new T.PlaneGeometry(.40,.40),
     new T.MeshBasicMaterial({map:new T.CanvasTexture(mat),transparent:true,depthWrite:false}));
   contact.rotation.x=-Math.PI/2;
   scene.add(contact);
+  const cook=attachCook(model,contact);
   let dirty=true,view='free',transition=null,frame=0,lastDraw=-Infinity,flameTime=0;
   let pan=0, travel=0, prior=null, pos={person:true,heat:2,pot:true};
   let personMotion=null,panMotion=null;
@@ -230,12 +351,14 @@ export async function kitchen({reduced, failed}) {
   byId('tags').onchange=requestDraw;
   const paths=byId('lines').querySelectorAll('path'),dots=byId('lines').querySelectorAll('circle');
   const tags=[byId('pan'),byId('burner')];
+  const burnerLabel=v(0,0,0);
   function label(i,point,show) {
     const tag=tags[i],line=paths[i];
     point.project(camera);
     const w=root.clientWidth,h=root.clientHeight, x=(point.x+1)*w/2, y=(1-point.y)*h/2;
     tag.hidden=!show || !byId('tags').checked || point.z>1 || x<4 || x>w-4 || y<4 || y>h-4;
     dots[i].style.display=tag.hidden?'none':'';
+    dots[i].setAttribute('r',w<480?3:4);
     if (tag.hidden) {line.setAttribute('d','');return;}
     dots[i].setAttribute('cx',x);dots[i].setAttribute('cy',y);
     const side=i===0?1:-1, tw=tag.offsetWidth;
@@ -253,9 +376,10 @@ export async function kitchen({reduced, failed}) {
     frame=0;
     if (document.hidden || renderer.getContext().isContextLost()) return;
     const move=pos.playing && !reduced();
-    if (!dirty && !transition && !personMotion && !panMotion && now-lastDraw<40) {
+    if (!dirty && !transition && !personMotion && !panMotion && now-lastDraw<32) {
       frame=requestAnimationFrame(draw);return;
     }
+    const updateTags=dirty || !!transition || !!panMotion;
     dirty=false;lastDraw=now;
     if (transition) {
       const a=ease(clamp((now-transition.time)/450,0,1));
@@ -264,14 +388,14 @@ export async function kitchen({reduced, failed}) {
       controls.update();
       if (a>=1) transition=null;
     }
-    let gait=0,heading=-.595;
+    let gait=0,heading=-.5;
     if(personMotion) {
       const t=clamp(((personMotion.hold ?? now)-personMotion.time)/personMotion.duration,0,1);
       const leaving=!pos.person;
       const amount=leaving?clamp((t-.16)/.84,0,1):clamp(t/.84,0,1);
       travel=T.MathUtils.lerp(personMotion.start,leaving?1:0,amount);
       const turn=leaving?ease(clamp(t/.16,0,1)):ease(clamp((1-t)/.16,0,1));
-      heading=T.MathUtils.lerp(-.595,leaving?1.97:-1.176,turn);
+      heading=T.MathUtils.lerp(-.5,leaving?1.887:-1.255,turn);
       gait=turn;
       if (t===1) personMotion=null;
       renderer.shadowMap.needsUpdate=true;
@@ -282,15 +406,23 @@ export async function kitchen({reduced, failed}) {
       if (t===1) panMotion=null;
       renderer.shadowMap.needsUpdate=true;
     }
-    cook(travel,heading,travel*Math.PI*8,gait);
-    pot.position.set(-.11+pan*.65,1.156+Math.sin(pan*Math.PI)*.24,-.17);
-    contact.position.set(pot.position.x,1.037,-.17);
+    if (personMotion || renderer.shadowMap.needsUpdate)
+      cook(travel,heading,travel*Math.PI*6,gait);
+    dial.rotation.y=[0,.72,1.49,2.25][pos.heat];
+    pot.position.set(-.11+pan*.39,.985+Math.sin(pan*Math.PI)*.14,-.248);
+    contact.position.set(pot.position.x,.919,-.248);
     contact.material.opacity=1-Math.sin(pan*Math.PI)*.84;
     if (move) flameTime=now*.001;
     animateGas(pos.heat,flameTime);
     renderer.render(scene,camera);
-    label(0,pot.position.clone().add(v(.12,.17,.17)),pos.pot);
-    label(1,v(-.11,1.103,-.03),!!pos.heat);
+    if (updateTags) {
+      label(0,pot.position.clone().add(v(.075,.098,.108)),pos.pot);
+      // Position the marker just outside the flame, leaving the jets visible
+      // even when the operator rotates the scene or uses a narrow display.
+      const angle=controls.getAzimuthalAngle()-.98;
+      burnerLabel.set(-.11+.114*Math.sin(angle),.943,-.248+.114*Math.cos(angle));
+      label(1,burnerLabel,!!pos.heat);
+    }
     const moving = [personMotion, panMotion].some(motion=>motion && motion.hold==null);
     if ((move && pos.heat || transition || moving) && !frame) frame=requestAnimationFrame(draw);
   }

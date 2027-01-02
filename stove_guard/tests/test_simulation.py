@@ -15,8 +15,23 @@ def test_kitchen_has_room_cookware_and_articulated_cook():
     assert magic == b"glTF" and version == 2 and total == len(raw)
     model = json.loads(raw[20:20+size])
     names = {node["name"] for node in model["nodes"]}
-    assert {"pot", "body", "room"} <= names
+    assert {"pot", "body", "room", "dial"} <= names
+    meshes = {mesh["name"]: mesh for mesh in model["meshes"]}
+    for mesh in meshes.values():
+        assert all("COLOR_0" in part["attributes"] for part in mesh["primitives"])
+
+    def bounds(name, axis):
+        positions = [model["accessors"][p["attributes"]["POSITION"]]
+                     for p in meshes[name]["primitives"]]
+        return min(a["min"][axis] for a in positions), max(a["max"][axis] for a in positions)
+
+    # Metres, glTF Y up. A misplaced clothing mesh must not follow a moving foot.
+    assert bounds("pot", 1)[0] == pytest.approx(0)
+    assert bounds("pot", 2) == pytest.approx((-.14, .14))
+    assert 1.65 < bounds("body", 1)[1] < 1.85
     for suffix in "LR":
+        bottom, top = bounds("shoe" + suffix, 1)
+        assert 0 <= bottom < .005 and top < .16
         assert all(group+suffix in names for group in ("thigh", "calf", "shoe", "arm", "forearm"))
     assert not any("uri" in buf for buf in model["buffers"])
     assert "MIT" in (root / "THREE-LICENSE.txt").read_text(encoding="utf8")

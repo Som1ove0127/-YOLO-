@@ -34,6 +34,14 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     scene = bpy.context.scene
+    if args.web:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from export_kitchen_web import export_scene
+        export_scene(args.output, bake=not args.preview)
+        if args.blend:
+            args.blend.parent.mkdir(parents=True, exist_ok=True)
+            bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()))
+        return
     scene.render.engine = "CYCLES"
     scene.cycles.samples = args.samples
     scene.cycles.use_denoising = True
@@ -126,7 +134,7 @@ def main():
         return finish(obj, name, mat, group)
 
     def cylinder(name, loc, radius, depth, mat, group=None):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=32 if args.web else 64, radius=radius, depth=depth, location=loc)
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=radius, depth=depth, location=loc)
         obj = bpy.context.object
         mod = obj.modifiers.new("Rounded rim", "BEVEL")
         mod.width, mod.segments = .006, 3
@@ -134,14 +142,14 @@ def main():
         return finish(obj, name, mat, group, True)
 
     def sphere(name, loc, size, mat, group=None):
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=16 if args.web else 32, ring_count=10 if args.web else 16, radius=1, location=loc)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1, location=loc)
         obj = bpy.context.object
         obj.scale = size
         return finish(obj, name, mat, group, True)
 
     def tube(name, points, radius, mat, group=None):
         curve = bpy.data.curves.new(name, "CURVE")
-        curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", radius, 2 if args.web else 4
+        curve.dimensions, curve.bevel_depth, curve.bevel_resolution = "3D", radius, 4
         spline = curve.splines.new("POLY")
         spline.points.add(len(points) - 1)
         for p, xyz in zip(spline.points, points):
@@ -409,12 +417,6 @@ def main():
     if args.blend:
         args.blend.parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(args.blend.resolve()))
-
-    if args.web:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from export_kitchen_web import export_scene
-        export_scene(args.output, groups, rig, sphere, cylinder, material)
-        return
 
     if args.motion:
         # This camera move is exclusively a cover. Rule playback uses the

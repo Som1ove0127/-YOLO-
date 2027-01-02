@@ -1670,6 +1670,7 @@ def test_interactive_simulation_routes_and_isolated_archive(site):
     client.login("viewer", "Viewer12345")
     page = client.get("/simulation")
     assert page.status == 200 and 'id="lab-save"' not in page.text
+    assert all(f'data-view="{view}"' in page.text for view in ("free", "close", "above", "wide"))
     headers = {"X-Csrf": client.csrf}
     data = {"run": "a"*32, "changes": SCRIPT, "until": 51, "acks": [22]}
     assert client.post("/api/simulation/plan", payload=data).status == 403

@@ -33,6 +33,7 @@ def register_simulation(router, site, render):
       <canvas id="lab-canvas" tabindex="0" aria-label="三维灶台。方向键旋转，加减号缩放，Home 复位"></canvas>
       <div class="lab-views" role="group" aria-label="场景视角">
         <button data-view="free" aria-pressed="true" data-icon="cube">自由视角</button>
+        <button data-view="close" aria-pressed="false">灶眼特写</button>
         <button data-view="above" aria-pressed="false">俯视</button>
         <button data-view="wide" aria-pressed="false">全景</button>
       </div>
