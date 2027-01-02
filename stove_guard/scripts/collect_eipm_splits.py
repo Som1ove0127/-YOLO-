@@ -1,78 +1,59 @@
-"""Collect the verified E/I/P/M splits without changing the experiment directories."""
+"""Freeze the current E/I/P/M folders as-is, without split selection or deduplication."""
 import hashlib
 import json
-from pathlib import Path
 import shutil
-import tempfile
+import stat
+from datetime import datetime
+from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data/processed/eipm_v1/flame"
-EVIDENCE = ROOT / "docs/evidence/flame_trials/eipm_v1/verification.json"
+SOURCE = ROOT / "data/processed/eipm_v1/flame"
+FROZEN = ROOT / "data/frozen"
 SPLITS = ("train", "val", "test")
 
 
-def verify(folder, split, expected):
-    """Compare filenames, image bytes and label bytes to the frozen evidence."""
-    images = list((folder / "images").iterdir())
-    labels = {p.name for p in (folder / "labels").iterdir()}
-    if len(images) != len(labels) or labels != {p.stem + ".txt" for p in images}:
-        raise ValueError(f"Unpaired labels in {folder}")
-    digest = hashlib.sha256()
-    positives = boxes = 0
-    hashes = set()
-    for p in sorted(images, key=lambda p: p.name.casefold() if split == "val" else p.name):
-        h = hashlib.sha256(p.read_bytes()).hexdigest()
-        hashes.add(h)
-        raw = (folder / "labels" / (p.stem + ".txt")).read_bytes()
-        count = sum(bool(line.strip()) for line in raw.decode("utf-8-sig").splitlines())
-        positives += count > 0
-        boxes += count
-        digest.update(f"{p.name}\t{h}\t{hashlib.sha256(raw).hexdigest()}\n".encode())
-    actual = [len(images), positives, boxes, digest.hexdigest()]
-    if actual != expected:
-        raise ValueError(f"Unexpected {split} content in {folder}: {actual}")
-    return hashes
+def readonly(path):
+    path.chmod(stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH)
 
 
-def collect():
-    models = json.loads(EVIDENCE.read_bytes())["models"]
-    expected = models["E"]
-    if any(m[k] != expected[k] for m in models.values() for k in SPLITS):
-        raise ValueError("The four original split records disagree")
-    config = dict(path=DATA.as_posix(), names=["flame"], **{s: f"{s}/images" for s in SPLITS})
-    target = DATA / "data.yaml"
-    if target.exists() and yaml.safe_load(target.read_bytes()) != config:
-        raise ValueError(f"Refusing to overwrite {target}")
-    # The test directory already exists from the held-out split preparation.
-    seen = verify(DATA / "test", "test", expected["test"])
-    with tempfile.TemporaryDirectory(dir=DATA.parent) as scratch:
-        pending = {}
-        for split in ("train", "val"):
-            dest = DATA / split
-            if not dest.exists():
-                cfg = yaml.safe_load((ROOT / expected["config"]).read_bytes())
-                source = Path(cfg["path"]) / cfg[split]
-                if source.name != "images":
-                    raise ValueError(f"Expected images directory: {source}")
-                dest = Path(scratch) / split
-                for part in ("images", "labels"):
-                    shutil.copytree(source.parent / part, dest / part)
-                pending[split] = dest
-            hashes = verify(dest, split, expected[split])
-            if seen & hashes:
-                raise ValueError(f"Cross-split image overlap in {split}")
-            seen.update(hashes)
-        for split, folder in pending.items():
-            folder.rename(DATA / split)
-        if not target.exists():
-            with target.open("x", encoding="utf-8") as stream:
-                yaml.safe_dump(config, stream, allow_unicode=True, sort_keys=False)
-    for split in SPLITS:
-        print(split, *expected[split])
-    print(target)
+def freeze(source=SOURCE, parent=FROZEN):
+    tag = datetime.now().strftime("eipm_%Y%m%d_%H%M%S_%f")
+    dest = parent / tag
+    dest.mkdir(parents=True)
+    cfg = yaml.safe_load((source / "data.yaml").read_bytes())
+    cfg["path"] = dest.resolve().as_posix()
+    files = []
+    for key in SPLITS:
+        cfg[key] = f"{key}/images"
+        for kind in ("images", "labels"):
+            directory = source / key / kind
+            (dest / key / kind).mkdir(parents=True)
+            for src in sorted(directory.rglob("*")):
+                if not src.is_file() or src.suffix.lower() in {".cache", ".npy"}:
+                    continue
+                rel = src.relative_to(source)
+                dst = dest / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+                readonly(dst)
+                files.append([rel.as_posix(), hashlib.sha256(dst.read_bytes()).hexdigest()])
+    config = dest / "data.yaml"
+    config.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf8")
+    readonly(config)
+    # Fingerprint paths relative to this snapshot so a new timestamp does not change it.
+    payload = json.dumps({"config": dict(cfg, path="."), "files": files},
+                         ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    manifest = dest / "manifest.json"
+    manifest.write_bytes(payload)
+    readonly(manifest)
+    digest = hashlib.sha256(payload).hexdigest()
+    stamp = dest / "SHA256.txt"
+    stamp.write_bytes(f"{digest}  manifest.json\n".encode())
+    readonly(stamp)
+    return config, digest
 
 
 if __name__ == "__main__":
-    collect()
+    print(*freeze(), sep="\n")

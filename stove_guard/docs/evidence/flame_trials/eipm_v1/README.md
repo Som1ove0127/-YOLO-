@@ -10,7 +10,7 @@
 
 ## 统一目录
 
-在已有本机统一训练副本、原验证集和固定测试集的环境中，从 `stove_guard` 运行 `python scripts/collect_eipm_splits.py`。脚本在 `data/processed/eipm_v1/flame/` 下生成共用的 `data.yaml`。每个分区内的 `images` 和 `labels` 一一对应。原实验目录及配置仍保留，修改副本不会同步到原目录。再次运行脚本会核对清单指纹和分区间的精确重复，不覆盖已有分区。
+本页表格及核验文件记录原始 v1，集中存放于 `data/processed/eipm_v1/flame/`。此后工作目录经过调整，旧记录不适用于新快照。当前入口只复制并冻结工作目录，见[新训练说明](../eipm_frozen/README.md)。
 
 已用 Ultralytics 加载新配置的全部三个分区，图片数、正图数和框数均与上表一致。仓库不含本地数据文件。
 

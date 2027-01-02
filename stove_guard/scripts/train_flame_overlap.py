@@ -20,6 +20,11 @@ def overlap_score(ciou, iou):
 
 
 def install(trainer, *, train_split):
+    ab.verify_training_inputs(trainer, train_split=train_split)
+    install_overlap_loss(trainer)
+
+
+def install_overlap_loss(trainer):
     from ultralytics.utils.loss import BboxLoss
     from ultralytics.utils.metrics import bbox_iou
 
@@ -31,7 +36,6 @@ def install(trainer, *, train_split):
             self.calls += 1
             return overlap_score(ciou, bbox_iou(pred, target, xywh=False)), distances
 
-    ab.verify_training_inputs(trainer, train_split=train_split)
     criterion = trainer.model.init_criterion()
     if type(criterion.bbox_loss) is not BboxLoss:
         raise TypeError("Unsupported training loss")
