@@ -23,3 +23,6 @@ stove_guard = ["web/static/*", "demo_assets/*.webp", "demo_assets/*.json", "demo
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# %TEMP%\pytest-of-<user> 在本机被一个无 ACL 权限的残留目录占住（WinError 5），
+# 固定用仓库内的临时目录，避免 pytest 起不来。
+addopts = "--basetemp=.pytest_tmp"

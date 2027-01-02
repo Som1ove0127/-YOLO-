@@ -88,3 +88,5 @@ snapshots/
 .taste-skill/
 Thumbs.db
 .DS_Store
+.stove_guard_pytest_tmp/
+.pytest_tmp/
