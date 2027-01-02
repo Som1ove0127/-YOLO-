@@ -105,6 +105,27 @@ def _build(args: argparse.Namespace) -> tuple[Path, Storage, AuthService, Notifi
 
 
 # ------------------------------------------------------------------- commands
+def cmd_import_warning(args: argparse.Namespace) -> int:
+    """Explicit one-shot import. Normal starts always respect the SQLite settings."""
+    from .config import read_warning_settings
+
+    try:
+        changes = read_warning_settings(args.path)
+        with ExitStack() as cleanup:
+            _, storage, _, notifier, service = _build(args)
+            cleanup.callback(storage.close)
+            cleanup.callback(notifier.close)
+            service.update_settings(changes)
+            storage.log("settings", "从 YAML 导入预警参数 " + ", ".join(changes))
+    except (ValueError, OSError) as exc:
+        print(f"导入失败，{exc}", file=sys.stderr)
+        return 1
+    print("已保存至 SQLite，下次启动生效")
+    for key, value in changes.items():
+        print(f"  {key} = {value}")
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     base, storage, auth, notifier, service = _build(args)
     username, password = auth.ensure_default_admin()
@@ -440,6 +461,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     selftest = sub.add_parser("selftest", help="离线自检（数据库、登录、状态机、出帧）")
     selftest.set_defaults(func=cmd_selftest)
+
+    warning = sub.add_parser("import-warning", help="停止服务后，从 YAML 的 warning 节导入明确指定的预警参数")
+    add_common(warning)
+    warning.add_argument("path", type=Path)
+    warning.set_defaults(func=cmd_import_warning)
 
     init = sub.add_parser("init", help="初始化数据库与初始管理员")
     add_common(init)

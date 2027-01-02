@@ -11,6 +11,16 @@ from collections import deque
 import math
 
 
+# Shared by YAML validation, SQLite settings and the per-frame pipeline.
+DEFAULT_VOTES = {
+    "flame_vote_window_seconds": 1.0,
+    "flame_vote_ratio": 0.6,
+    "person_vote_window_seconds": 2.0,
+    "person_vote_ratio": 0.5,
+    "min_vote_samples": 3,
+}
+
+
 class VoteWindow:
     """Sliding-window majority vote over boolean detections.
 

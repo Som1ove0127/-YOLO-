@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from .detector import Box, FrameDetection, StoveDetector
-from .filters import VoteWindow
+from .filters import DEFAULT_VOTES, VoteWindow
 from .health import FrameHealthMonitor, HealthConfig
 from .sources import FramePacket
 from .state_machine import Tick
@@ -21,11 +21,11 @@ from .state_machine import Tick
 
 @dataclass(frozen=True)
 class TemporalConfig:
-    flame_window: float = 1.0
-    flame_ratio: float = 0.60
-    person_window: float = 2.0
-    person_ratio: float = 0.50
-    min_samples: int = 3
+    flame_window: float = DEFAULT_VOTES["flame_vote_window_seconds"]
+    flame_ratio: float = DEFAULT_VOTES["flame_vote_ratio"]
+    person_window: float = DEFAULT_VOTES["person_vote_window_seconds"]
+    person_ratio: float = DEFAULT_VOTES["person_vote_ratio"]
+    min_samples: int = DEFAULT_VOTES["min_vote_samples"]
     max_frame_age: float = 5.0
     sample_interval: float = 0.2
 

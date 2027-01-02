@@ -22,6 +22,7 @@ from ..detector import Zone, default_zones
 from ..notifier import AlertPayload, suppression_reason
 from ..state_machine import STATE_LABELS
 from ..service import SIMULATION_LIMITS
+from ..settings import DEFAULT_VOTES, SETTING_LABELS
 from ..storage import EVENT_SOURCES, StorageError, source_kind
 from .records import (_ack_rate, _events_table, _exemption_form, _level_label,
                       _local_midnight, register_records)
@@ -792,7 +793,7 @@ def build_router(site: Site) -> Router:
     def settings_page(req: Request, error: str = "") -> Response:
         settings = site.service.settings
         setting_keys = _settings_order()
-        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 9), ("提醒与保留", 9, 14), ("模型与设备", 14, 19), ("版本追踪", 19, 23))
+        groups = (("预警与恢复", 0, 4), ("检测与画面", 4, 9), ("提醒与保留", 9, 14), ("模型与设备", 14, 19), ("版本追踪", 19, 23), ("时序投票", 23, 28))
         fields = "".join(
             f'<fieldset class="settings-group"><legend>{H.esc(label)}</legend><div class="grid grid-3">'
             + "".join(_setting_field(key, settings.get(key, "")) for key in setting_keys[start:end])
@@ -842,7 +843,7 @@ def build_router(site: Site) -> Router:
         banner = f'<div class="toast toast-error">{H.esc(error)}</div>' if error else ""
         body = f"""
 {banner}
-<section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急；修改后立即作用于所有正在运行的摄像头。</p></div></section>
+<section class="hero"><div><h1>阈值与通知</h1><p class="muted">阈值链必须满足 轻提示 ≤ 警示 ≤ 紧急。设置保存在本机数据库，仿真与回放单独计时。调整投票参数前请先停止监测和回放，窗口为 0 时按当前帧判断。</p></div></section>
 <p class="toast toast-warn">本机声音发送{'已启用，仍需音频输出可用' if site.notifier.sound_enabled else '已关闭，本次启动使用了静音设置'}。浏览器仅显示提醒，避免多个页面重复发声。</p>
 {H.card("预警阈值与检测参数", f'<form method="post" action="/settings" class="stack settings-form"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{fields}<div class="save-bar"><span class="hint">实时摄像头立即生效。仿真压缩计时独立，回放沿用本段开始时的阈值。</span>{H.submit("保存设置")}</div></form>')}
 <section class="card stack" id="voice-preview"><h2>离线语音预警</h2>
@@ -880,6 +881,12 @@ def build_router(site: Site) -> Router:
 
     def _setting_field(key: str, value: Any) -> str:
         label = _SETTING_LABELS.get(key, key)
+        if key == "min_vote_samples":
+            return H.field(label, key, value, kind="number", step="1", minimum="1", maximum="120")
+        if key in DEFAULT_VOTES:
+            ratio = key.endswith("_ratio")
+            return H.field(label, key, value, kind="number", step="any",
+                           minimum="0.001" if ratio else "0", maximum="1" if ratio else "60")
         if key == "flame_heuristic":
             return f'<label class="field checkbox"><span>{H.esc(label)}</span><input type="checkbox" name="{key}" {"checked" if value else ""}></label>'
         if key in {"device", "weights_path", "cookware_weights_path", "coco_model", "rule_version", "model_version", "zone_version"}:
@@ -887,7 +894,8 @@ def build_router(site: Site) -> Router:
         if key in {"imgsz"}:
             return H.field(label, key, value, kind="number", minimum="320", maximum="1280")
         if key in {"notice_seconds", "warning_seconds", "emergency_seconds", "repeat_seconds", "recovery_healthy_seconds"}:
-            return H.field(label, key, value, kind="number", step="1", minimum="1")
+            minimum = {"repeat_seconds": "30", "recovery_healthy_seconds": "0"}.get(key, "1")
+            return H.field(label, key, value, kind="number", step="any", minimum=minimum)
         if key in {"flame_confidence", "person_confidence", "cookware_confidence"}:
             return H.field(label, key, value, kind="number", step="0.01", minimum="0.05", maximum="0.99")
         if key in {"inference_fps", "preview_fps"}:
@@ -898,7 +906,7 @@ def build_router(site: Site) -> Router:
         if key == "sound_volume":
             return H.field(label, key, value, kind="number", step="1", minimum="0", maximum="100")
         if key in {"quiet_minutes"}:
-            return H.field(label, key, value, kind="number", step="1", minimum="0", maximum="1440")
+            return H.field(label, key, value, kind="number", step="any", minimum="0", maximum="1440")
         if key in {"retention_days"}:
             return H.field(label, key, value, kind="number", step="1", minimum="1", maximum="3650")
         return H.field(label, key, value)
@@ -1322,6 +1330,7 @@ def build_router(site: Site) -> Router:
 
 
 _SETTING_LABELS = {
+    **SETTING_LABELS,
     "notice_seconds": "轻提示时长（秒）",
     "warning_seconds": "警示时长（秒）",
     "emergency_seconds": "紧急时长（秒）",
@@ -1372,6 +1381,7 @@ def _settings_order() -> tuple[str, ...]:
         "rule_version",
         "model_version",
         "zone_version",
+        *DEFAULT_VOTES,
     )
 
 

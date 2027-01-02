@@ -14,6 +14,8 @@ from typing import Any, Mapping, Sequence
 
 import yaml
 
+from .filters import DEFAULT_VOTES
+
 DEFAULT_CLASSES: tuple[str, ...] = ("flame", "person")
 VALID_BACKENDS = ("pt", "onnx")
 
@@ -155,11 +157,11 @@ class WarningConfig:
     emergency_seconds: float = 240.0
     quiet_seconds: float = 300.0
     repeat_cooldown_seconds: float = 60.0
-    flame_vote_window_seconds: float = 1.0
-    flame_vote_ratio: float = 0.6
-    person_vote_window_seconds: float = 2.0
-    person_vote_ratio: float = 0.5
-    min_vote_samples: int = 3
+    flame_vote_window_seconds: float = DEFAULT_VOTES["flame_vote_window_seconds"]
+    flame_vote_ratio: float = DEFAULT_VOTES["flame_vote_ratio"]
+    person_vote_window_seconds: float = DEFAULT_VOTES["person_vote_window_seconds"]
+    person_vote_ratio: float = DEFAULT_VOTES["person_vote_ratio"]
+    min_vote_samples: int = DEFAULT_VOTES["min_vote_samples"]
     min_person_height_ratio: float = 0.08
     sound_enabled: bool = True
 
@@ -322,11 +324,11 @@ def _parse_warning(raw: Mapping[str, Any], repeat_cooldown: float) -> WarningCon
         emergency_seconds=emergency_seconds,
         quiet_seconds=_number(section.get("quiet_seconds", 300), "warning.quiet_seconds", minimum=0),
         repeat_cooldown_seconds=_number(section.get("repeat_cooldown_seconds", repeat_cooldown), "warning.repeat_cooldown_seconds", minimum=0),
-        flame_vote_window_seconds=_number(section.get("flame_vote_window_seconds", 1.0), "warning.flame_vote_window_seconds", minimum=0),
-        flame_vote_ratio=_number(section.get("flame_vote_ratio", 0.6), "warning.flame_vote_ratio", minimum=0, maximum=1),
-        person_vote_window_seconds=_number(section.get("person_vote_window_seconds", 2.0), "warning.person_vote_window_seconds", minimum=0),
-        person_vote_ratio=_number(section.get("person_vote_ratio", 0.5), "warning.person_vote_ratio", minimum=0, maximum=1),
-        min_vote_samples=_positive_int(section.get("min_vote_samples", 3), "warning.min_vote_samples", minimum=1),
+        flame_vote_window_seconds=_number(section.get("flame_vote_window_seconds", DEFAULT_VOTES["flame_vote_window_seconds"]), "warning.flame_vote_window_seconds", minimum=0),
+        flame_vote_ratio=_number(section.get("flame_vote_ratio", DEFAULT_VOTES["flame_vote_ratio"]), "warning.flame_vote_ratio", minimum=0, maximum=1),
+        person_vote_window_seconds=_number(section.get("person_vote_window_seconds", DEFAULT_VOTES["person_vote_window_seconds"]), "warning.person_vote_window_seconds", minimum=0),
+        person_vote_ratio=_number(section.get("person_vote_ratio", DEFAULT_VOTES["person_vote_ratio"]), "warning.person_vote_ratio", minimum=0, maximum=1),
+        min_vote_samples=_positive_int(section.get("min_vote_samples", DEFAULT_VOTES["min_vote_samples"]), "warning.min_vote_samples", minimum=1),
         min_person_height_ratio=_number(
             section.get("min_person_height_ratio", 0.08), "warning.min_person_height_ratio", minimum=0, maximum=1
         ),
@@ -334,8 +336,7 @@ def _parse_warning(raw: Mapping[str, Any], repeat_cooldown: float) -> WarningCon
     )
 
 
-def load_config(path: str | Path) -> AppConfig:
-    """Read and validate a project YAML file. Raises ConfigError with Chinese text."""
+def _read_yaml(path: str | Path) -> Mapping[str, Any]:
     config_path = Path(path)
     if not config_path.is_file():
         raise ConfigError(f"配置文件不存在：{config_path}")
@@ -345,7 +346,30 @@ def load_config(path: str | Path) -> AppConfig:
         raise ConfigError(f"配置文件不是 UTF-8 编码：{config_path}") from exc
     except yaml.YAMLError as exc:
         raise ConfigError(f"配置文件 YAML 语法错误：{exc}") from exc
-    raw = _require_mapping(raw_data, "根节点")
+    return _require_mapping(raw_data, "根节点")
+
+
+def read_warning_settings(path: str | Path) -> dict[str, float | int]:
+    """Translate only explicitly supplied warning keys, never inferred YAML defaults."""
+    section = _require_mapping(_read_yaml(path).get("warning"), "warning")
+    aliases = {"unattended_seconds": "notice_seconds", "repeat_cooldown_seconds": "repeat_seconds",
+               "quiet_seconds": "quiet_minutes"}
+    keys = (*DEFAULT_VOTES, *aliases, "warning_seconds", "emergency_seconds", "recovery_healthy_seconds")
+    values = {}
+    for key in keys:
+        if key not in section:
+            continue
+        value = (_positive_int if key == "min_vote_samples" else _number)(section[key], "warning." + key)
+        values[aliases.get(key, key)] = value / 60 if key == "quiet_seconds" else value
+    if not values:
+        raise ConfigError("warning 中没有可导入的预警或投票参数")
+    return values
+
+
+def load_config(path: str | Path) -> AppConfig:
+    """Read and validate a project YAML file. Raises ConfigError with Chinese text."""
+    config_path = Path(path)
+    raw = _read_yaml(path)
 
     project = _require_mapping(raw.get("project"), "project")
     detection_raw = _require_mapping(raw.get("detection"), "detection")
