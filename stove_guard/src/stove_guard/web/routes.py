@@ -291,7 +291,7 @@ def build_router(site: Site) -> Router:
         stopping = state == "stopping"
         label = "监测运行中" if running else "正在停止监测" if stopping else "监测已停止 · 待机"
         detail = ("正在采集已启用的视频源并执行检测。" if running else
-                  "仍有任务正在退出，请稍后再次点击停止，完成前不能重新启动。" if stopping else
+                  "正在释放视频源，完成后会自动恢复启动按钮。" if stopping else
                   "摄像头待机，视频分析可独立运行。")
         controls = f'<p class="muted">普通用户可查看状态，由管理员控制监测启停。</p>'
         if req.is_admin:
@@ -325,6 +325,7 @@ def build_router(site: Site) -> Router:
 <li>开始监测后运行设备管理中已启用的视频源，包含真实摄像头与三维仿真。</li>
 <li>实时摄像头按当前设置计时（{site.service.thresholds().label()}）。场景仿真使用压缩计时，离人 {SIMULATION_LIMITS.label()} 依次触发轻提示、警示和紧急。仿真记录单独标记，不计入实时统计。</li>
 <li>停止监测只结束对应设备的事件，保留截图和处置记录。视频分析在独立页面启停。</li>
+<li>实时摄像头异常中断后保留已观测时长，恢复画面确认后续计。若已有离人用火风险，断流达到轻提示时长会单独提醒核查。断流时间不计入离人时长。</li>
 <li>本地图片检测按点击执行，可在监测停止时单独使用。</li>
 <li>网页服务保持待机以便再次开启。桌面端可从托盘退出，命令行启动时按 Ctrl+C 退出。</li>
 </ul></section>'''
@@ -634,7 +635,7 @@ def build_router(site: Site) -> Router:
             logs = site.storage.health_logs(camera_id=cid, limit=5)
             health_rows = [
                 [H.fmt_time(log["ts"]), H.fmt_time(log["last_seen"] or log["ts"]),
-                 H.esc(log["kind"]), log["occurrences"], H.esc(log.get("detail") or "—")] for log in logs
+                 log["kind"], log["occurrences"], log.get("detail") or "—"] for log in logs
             ]
             enabled = bool(row.get("enabled"))
             cards.append(
@@ -803,9 +804,9 @@ def build_router(site: Site) -> Router:
         names = {t["id"]: t["name"] for t in targets}
         statuses = {"sent": "通道已接受", "failed": "失败", "skipped": "已跳过"}
         test_rows = [
-            [H.fmt_time(row["created_at"]), H.esc(names.get(row["target_id"], "已删除")),
-             H.esc(row["channel"]), H.esc(statuses.get(row["status"], "未知")),
-             H.esc(row["error"] or "—")]
+            [H.fmt_time(row["created_at"]), names.get(row["target_id"], "已删除"),
+             row["channel"], statuses.get(row["status"], "未知"),
+             row["error"] or "—"]
             for row in site.storage.query(
                 "SELECT * FROM notification_deliveries WHERE event_id < 0 ORDER BY id DESC LIMIT 10"
             )
@@ -813,14 +814,14 @@ def build_router(site: Site) -> Router:
         for target in targets:
             target_rows.append(
                 [
-                    H.esc("本机语音预警" if target.get("channel") == "local" and target.get("name") == "本机提示音" else target.get("name")),
-                    H.esc(target.get("relation") or "—"),
-                    H.esc(target.get("channel")),
-                    H.esc(target.get("contact") or "—"),
-                    H.esc(_level_label(str(target.get("min_level")))),
-                    H.esc(target.get("priority")),
+                    "本机语音预警" if target.get("channel") == "local" and target.get("name") == "本机提示音" else target.get("name"),
+                    target.get("relation") or "—",
+                    target.get("channel"),
+                    target.get("contact") or "—",
+                    _level_label(str(target.get("min_level"))),
+                    target.get("priority"),
                     H.pill("启用" if target.get("enabled") else "停用", "ok" if target.get("enabled") else "muted"),
-                    _target_controls(req, target),
+                    H.TrustedHTML(_target_controls(req, target)),
                 ]
             )
         add_target = f"""
@@ -1000,14 +1001,14 @@ def build_router(site: Site) -> Router:
         rows = site.storage.list_users()
         table_rows = [
             [
-                H.esc(row.get("username")),
-                H.esc(row.get("display_name") or "—"),
-                H.esc(row.get("role")),
-                H.esc(row.get("email") or "—"),
-                H.esc(row.get("phone") or "—"),
+                row.get("username"),
+                row.get("display_name") or "—",
+                row.get("role"),
+                row.get("email") or "—",
+                row.get("phone") or "—",
                 H.fmt_time(row.get("last_login_at")),
                 H.pill("已禁用" if row.get("disabled") else "正常", "muted" if row.get("disabled") else "ok"),
-                _user_controls(req, row),
+                H.TrustedHTML(_user_controls(req, row)),
             ]
             for row in rows
         ]
@@ -1193,6 +1194,9 @@ def build_router(site: Site) -> Router:
             dict(item, source_kind=kinds.get(str(item.get("camera_id")), "unknown"))
             for item in cameras
         ]
+        pending = {r["camera_id"]: r for r in site.storage.query(
+            "SELECT p.camera_id,p.elapsed,p.event_id,e.current_level FROM live_checkpoints p "
+            "LEFT JOIN events e ON e.id=p.event_id")}
         for row in rows:
             if str(row["id"]) in known:
                 continue
@@ -1214,6 +1218,12 @@ def build_router(site: Site) -> Router:
                     "error": "等待监测服务启动" if row.get("enabled") else "设备已停用",
                 }
             )
+            saved = pending.get(str(row["id"]))
+            if saved and kinds[str(row["id"])] == "live" and row["enabled"]:
+                cameras[-1].update(state="fault", state_label="监测中断", recovery_pending=True,
+                                   level=saved["current_level"] or "none", elapsed_seconds=saved["elapsed"],
+                                   event_id=saved["event_id"], alert_active=bool(saved["event_id"]),
+                                   flame=None, person=None, fault_detail="上次监测中断，请检查现场并重新启动监测")
         active = site.storage.query("SELECT id, camera_id, source_kind, started_at, current_level, peak_level, acked_at, "
                                     "quiet_until, exempt_until, repeat_count, observed_seconds FROM events WHERE ended_at IS NULL")
         for event in active:

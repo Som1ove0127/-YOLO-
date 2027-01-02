@@ -84,8 +84,12 @@ def icon(tone: str = "muted") -> str:
     return '<svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths.get(tone, paths["muted"]) + '</svg>'
 
 
+class TrustedHTML(str):
+    """Explicit rendered component. Never wrap database or request text."""
+
+
 def pill(text: Any, tone: str = "muted") -> str:
-    return f'<span class="pill pill-{esc(tone)}">{icon(tone)}<span>{esc(text)}</span></span>'
+    return TrustedHTML(f'<span class="pill pill-{esc(tone)}">{icon(tone)}<span>{esc(text)}</span></span>')
 
 
 def state_pill(state: str, label: str | None = None) -> str:
@@ -113,15 +117,11 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[Any]], classes: str = 
     head = "".join(f'<th scope="col">{esc(h or "操作")}</th>' for h in headers)
     body_rows = []
     for row in rows:
-        cells = "".join(f"<td>{cell if _is_html(cell) else esc(cell)}</td>" for cell in row)
+        cells = "".join(f"<td>{cell if isinstance(cell, TrustedHTML) else esc(cell)}</td>" for cell in row)
         body_rows.append(f"<tr>{cells}</tr>")
     if not body_rows:
         body_rows.append(f'<tr><td colspan="{len(headers)}" class="empty">暂无数据</td></tr>')
     return f'<div class="table-wrap"><table class="{esc(classes)}"><thead><tr>{head}</tr></thead><tbody>{"".join(body_rows)}</tbody></table></div>'
-
-
-def _is_html(value: Any) -> bool:
-    return hasattr(value, "__html__") or (isinstance(value, str) and value.startswith("<"))
 
 
 def field(
@@ -167,8 +167,8 @@ def submit(text: str = "保存", tone: str = "primary") -> str:
 
 
 def link(text: str, href: str, tone: str = "") -> str:
-    css = f"btn btn-{tone}" if tone else "link"
-    return f'<a class="{css}" href="{esc(href)}">{esc(text)}</a>'
+    css = f"btn btn-{esc(tone)}" if tone else "link"
+    return TrustedHTML(f'<a class="{css}" href="{esc(href)}">{esc(text)}</a>')
 
 
 def page(

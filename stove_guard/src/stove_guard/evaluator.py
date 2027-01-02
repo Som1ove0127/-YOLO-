@@ -16,7 +16,7 @@ import time
 from typing import Any, Callable
 
 from .notifier import AlertPayload, suppression_reason
-from .state_machine import RiskResult, RiskState, WarningLevel
+from .state_machine import RiskResult, RiskState, RiskStateMachine, WarningLevel, parse_level
 from .storage import Storage
 from .temporal import Observation
 
@@ -78,11 +78,68 @@ class EpisodeRecorder:
         self._elapsed = 0.0
         self._checkpoint = 0.0
         self._episode_start = None
+        self._saved_at: float | None = None
+        self.outage_since: float | None = None
+        self.outage_warned = False
 
     # ------------------------------------------------------------------ lifecycle
     def recover(self) -> int:
         """Close events left open by a crash/restart; returns how many were closed."""
         return self.storage.close_orphan_events(reason="restart")
+
+    def resume_live(self, machine: RiskStateMachine) -> bool:
+        if self.policy.source_kind != "live":
+            return False
+        saved = self.storage.live_checkpoint(self.camera_id)
+        if not saved:
+            return False
+        self.event_id = saved["event_id"]
+        level = parse_level(saved["current_level"])
+        self.current_level = level.value
+        self._elapsed = self._checkpoint = max(saved["elapsed"], saved["observed_seconds"] or 0)
+        self._episode_start = saved["started"]
+        self._saved_at = saved["saved"]
+        self._last_notify = saved["last_notify"]
+        self.outage_since = saved["outage_since"] if saved["outage_since"] is not None else saved["saved"]
+        self.outage_warned = bool(saved["warned"])
+        machine.resume(self._elapsed, level, self.clock())
+        return True
+
+    def _persist(self, now: float) -> None:
+        if self._episode_start is None:
+            if self._saved_at is not None:
+                self.storage.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (self.camera_id,))
+                self._saved_at = None
+            return
+        self.storage.save_live(self.camera_id, self._episode_start, now, self._elapsed,
+                               self.event_id, self._last_notify, self.outage_since, self.outage_warned)
+        self._saved_at = now
+
+    def begin_outage(self, now: float) -> None:
+        with self._lock:
+            if self.outage_since is None:
+                self.outage_since = now
+                self._persist(now)
+
+    def check_outage(self, now: float, delay: float) -> None:
+        """One separate fault reminder per interruption, without changing risk level."""
+        with self._lock:
+            if (self.outage_since is None or self.outage_warned or self._episode_start is None
+                    or now - self.outage_since < delay):
+                return
+            if self.event_id and suppression_reason(self.storage.get_event(self.event_id), now):
+                return
+            detail = (f"监测中断 {int(now-self.outage_since)} 秒，离人用火风险未解除，"
+                      f"中断前已观测 {self._elapsed:.1f} 秒，请立即核查现场")
+            if self.event_id:
+                self.storage.add_event_action(self.event_id, action="outage_alert", detail=detail)
+            self.storage.record_health(self.camera_id, "fault:outage_alert", detail)
+            if self.on_alert:
+                self.on_alert(AlertPayload(self.event_id or 0, self.camera_id, self.camera_name,
+                                           "emergency", "fault", self._elapsed, detail, _wall_iso(now),
+                                           outage_since=self.outage_since))
+            self.outage_warned = True
+            self._persist(now)
 
     def apply(
         self,
@@ -94,7 +151,23 @@ class EpisodeRecorder:
     ) -> dict[str, Any]:
         now = self.clock() if now is None else now
         with self._lock:
-            return self._apply(result, observation, frame_jpeg, now, clock_rate)
+            effects = self._apply(result, observation, frame_jpeg, now, clock_rate)
+            if self.policy.source_kind == "live" and not observation.simulated:
+                previous = self.outage_since
+                if result.state is RiskState.FAULT:
+                    if previous is None:
+                        self.outage_since = now
+                elif not result.clearance_pending:
+                    if previous is not None and self.event_id:
+                        self.storage.add_event_action(self.event_id, action="stream_restored",
+                            detail=f"连续健康画面已确认，中断 {max(0, now-previous):.1f} 秒未计入离人时长")
+                    self.outage_since = None
+                    self.outage_warned = False
+                if (self._saved_at is None or self._episode_start is None or previous != self.outage_since
+                        or effects["action"] != "none"
+                        or (result.state is not RiskState.FAULT and now - self._saved_at >= 1)):
+                    self._persist(now)
+            return effects
 
     def _apply(self, result: RiskResult, observation: Observation, frame_jpeg: bytes | None, now: float, clock_rate: float) -> dict[str, Any]:
         effects: dict[str, Any] = {"event_id": self.event_id, "action": "none"}
@@ -218,6 +291,8 @@ class EpisodeRecorder:
         """End an observation without claiming the actual risk has cleared."""
         with self._lock:
             self._finish(self.clock(), reason, action=action, detail=detail, user=user)
+            if self.policy.source_kind == "live":
+                self._persist(self.clock())
 
     def _notify(self, result: RiskResult, now: float, repeat: int) -> None:
         if self.on_alert is None or suppression_reason(self.storage.get_event(int(self.event_id or 0)), now):

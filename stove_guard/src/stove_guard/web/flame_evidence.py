@@ -127,7 +127,7 @@ def _curves(root: Path, accepted: dict) -> str:
             f'<svg width="228" height="64" viewBox="0 0 228 64" role="img" aria-label="第 1 至 {len(values)} 轮 {numbers}">'
             f'<title>{numbers}</title><polyline fill="none" stroke="currentColor" stroke-width="2" points="{coords}"/>'
             f'<circle cx="{points[best][0]}" cy="{points[best][1]:.2f}" r="4" fill="currentColor"/></svg>')
-        lines.append([f"{label} · {len(values)} 轮", chart, f"{values[0]:.2%}", f"第 {best + 1} 轮 · {values[best]:.2%}", f"{values[-1]:.2%}"])
+        lines.append([f"{label} · {len(values)} 轮", H.TrustedHTML(chart), f"{values[0]:.2%}", f"第 {best + 1} 轮 · {values[best]:.2%}", f"{values[-1]:.2%}"])
     return (
         '<details class="model-notes" data-flame-curves><summary>微调曲线 · 各组逐轮表现</summary>'
         f'<p>纵轴统一为 {low}% 至 {high}%，圆点标出最高值。曲线取自训练日志，每轮验证的批量与上表独立复测不同。</p>'
@@ -184,7 +184,7 @@ def _views(root: Path, accepted: dict, *, ring=False, external=False) -> str:
                 hits.append(f'{group["hits"]}/{n}')
             best = max(best, item["map50_95"])
             rows.append([label, f'{item["map50"]:.2%}', f'{item["map75"]:.2%}',
-                         f'<strong>{item["map50_95"]:.2%}</strong>', *hits,
+                         H.TrustedHTML(f'<strong>{item["map50_95"]:.2%}</strong>'), *hits,
                          f'{point["fp"]} / {point["fn"]}'])
         except (OSError, ValueError, TypeError, KeyError, IndexError, OverflowError):
             continue
@@ -528,7 +528,7 @@ def render(root: Path) -> str:
     for label, data in rows:
         point = data["operating_point"]
         lines.append([label, f'{data["map50"]:.2%}', f'{data["map75"]:.2%}',
-                      f'<strong>{data["map50_95"]:.2%}</strong>', str(point["fp"]), str(point["fn"]),
+                      H.TrustedHTML(f'<strong>{data["map50_95"]:.2%}</strong>'), str(point["fp"]), str(point["fn"]),
                       f'{point["false_positive_images"]} / {point["negative_images"]}', data["sha256"][:10]])
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (

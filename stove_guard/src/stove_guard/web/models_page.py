@@ -51,7 +51,7 @@ def models_body(req: Request, site, code_root: Path) -> str:
             dataset_ready = False
 
     runtime = site.service.status()
-    class_rows = [[str(index), H.esc(name)] for index, name in enumerate(class_names)]
+    class_rows = [[str(index), name] for index, name in enumerate(class_names)]
     split_table = H.table(["数据划分", "图像数", "状态"], split_rows) if dataset_ready else H.empty_state("尚未在 data/raw 中发现已审计的 gc_kitchen_annotation v6 数据集。")
     classes_table = H.table(["类别编号", "原始类别"], class_rows) if class_rows else H.empty_state("没有可读取的类别定义。")
     dataset_status = H.pill("本地数据已就位", "ok") if dataset_ready else H.pill("未就绪", "warn")
@@ -160,7 +160,7 @@ def models_body(req: Request, site, code_root: Path) -> str:
     detector_rows = []
     for camera in runtime.get("cameras", []):
         if source_kind(camera.get("source")) == "demo":
-            detector_rows.append([H.esc(camera["name"]), "场景仿真 · 无模型推理", "脚本", "脚本", "—"])
+            detector_rows.append([camera["name"], "场景仿真 · 无模型推理", "脚本", "脚本", "—"])
             continue
         detector = camera.get("detector") or {}
         names = {str(name).casefold() for name in detector.get("class_names", [])}
@@ -189,14 +189,14 @@ def models_body(req: Request, site, code_root: Path) -> str:
             if detector.get("blue_failed"):
                 zoom_info += " · V9 异常，已停用辅助模型"
         detector_rows.append([
-            H.esc(camera.get("name") or camera.get("camera_id")),
-            H.esc(flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "") + zoom_info),
-            H.esc(person_state),
-            H.esc(model_key(detector["cookware_weights"], POT).upper() + " · " + pot_state if detector.get("cookware_weights") else pot_state),
-            H.esc(detector.get("cookware_weights") or "—"),
+            camera.get("name") or camera.get("camera_id"),
+            flame_state + (f" · {detector['flame_input_size']} px" if detector.get("flame_input_size") else "") + zoom_info,
+            person_state,
+            model_key(detector["cookware_weights"], POT).upper() + " · " + pot_state if detector.get("cookware_weights") else pot_state,
+            detector.get("cookware_weights") or "—",
         ])
     if not detector_rows:
-        detector_rows = [["当前无运行摄像头", "—", "—", "—", H.esc(str(cookware_path) if cookware_exists else "—")]]
+        detector_rows = [["当前无运行摄像头", "—", "—", "—", str(cookware_path) if cookware_exists else "—"]]
     try:
         training_html = render_training_view(code_root)
     except (OSError, ValueError, KeyError, TypeError):

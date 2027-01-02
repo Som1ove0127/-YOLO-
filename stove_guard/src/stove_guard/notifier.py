@@ -52,9 +52,12 @@ class AlertPayload:
     triggered_at: str
     snapshot_path: str = ""
     repeat: int = 0
+    outage_since: float | None = None
 
     @property
     def title(self) -> str:
+        if self.state == "fault":
+            return f"【紧急核查】{self.camera_name} 监测中断"
         return f"【{LEVEL_LABELS.get(self.level, self.level)}】{self.camera_name} 灶台离人预警"
 
     def text(self) -> str:
@@ -289,7 +292,7 @@ class Notifier:
         self._worker: threading.Thread | None = None
         self._lock = threading.Lock()
         self._smtp_factory = smtp_factory
-        self._sent_keys: set[tuple[int, str, int, int]] = set()
+        self._sent_keys: set[tuple[int, str, int, int, str, float | None]] = set()
         self._start_worker()
 
     # ------------------------------------------------------------------ worker
@@ -353,6 +356,8 @@ class Notifier:
         fresh = []
         local_selected = False
         for target in targets:
+            if payload.state == "fault" and target.get("channel") not in {"local", "web"}:
+                continue
             if target.get("channel") == "local":
                 if local_selected:
                     continue
@@ -361,7 +366,8 @@ class Notifier:
                 # Manual tests have unique IDs and never repeat as an episode.
                 fresh.append(target)
                 continue
-            key = (payload.event_id, payload.level, int(target["id"]), payload.repeat)
+            key = (payload.event_id, payload.level, int(target["id"]), payload.repeat,
+                   payload.camera_id, payload.outage_since)
             with self._lock:
                 if key in self._sent_keys:
                     continue
@@ -384,10 +390,18 @@ class Notifier:
                     )
         return queued
 
+    def _fault_current(self, payload: AlertPayload) -> bool:
+        if payload.state != "fault":
+            return True
+        checkpoint = self.storage.live_checkpoint(payload.camera_id)
+        return bool(checkpoint and checkpoint["outage_since"] == payload.outage_since)
+
     def _deliver(self, payload: AlertPayload, target: dict[str, Any]) -> None:
         channel = str(target.get("channel") or "")
         event = self.storage.get_event(payload.event_id) or {}
         reason = suppression_reason(event, self.clock())
+        if not self._fault_current(payload):
+            reason = "监测中断状态已更新"
         if not reason and event.get("source_kind") in {"video", "demo"} and channel not in {"web", "local"}:
             reason = "录像和仿真仅作本机提醒，不向外部发送"
         if not reason and channel == "local" and payload.event_id >= 0:
@@ -513,7 +527,7 @@ class Notifier:
             if source in {"video", "demo"} and self._live_alert_active():
                 return False  # Leave the speaker available for real incidents.
             latest = self.storage.get_event(payload.event_id)
-            return (self.sound_enabled and not self._closing.is_set()
+            return (self.sound_enabled and not self._closing.is_set() and self._fault_current(payload)
                     and int(self.storage.get_setting("sound_volume", 60)) > 0
                     and (source not in {"video", "demo"} or self.storage.get_setting("replay_voice", False))
                     and not suppression_reason(latest, self.clock())
@@ -522,7 +536,8 @@ class Notifier:
         with self._speaker:
             if not allowed():
                 return False, "当前来源已静音或预警状态已更新"
-            phrases = voice_text(payload.level, payload.elapsed_seconds, source)
+            phrases = (("紧急提醒，灶台用火风险尚未解除。", "摄像头监测中断，请立即检查厨房。")
+                       if payload.state == "fault" else voice_text(payload.level, payload.elapsed_seconds, source))
             ok, reason = speak_local_warning(volume, phrases, allowed)
             if ok or not allowed():
                 return ok, reason

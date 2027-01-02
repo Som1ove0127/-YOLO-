@@ -65,8 +65,8 @@ function failed(reason) {
 async function send(endpoint,payload) {
   const res=await fetch('/api/simulation/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Csrf':csrf},
       body:JSON.stringify(payload),signal:AbortSignal.timeout(8000)});
-  if(res.redirected || res.status===403) throw Error('请检查登录状态与操作权限');
-  if(!res.ok) throw Error('请求未完成，请重试或重置场景');
+  if(res.redirected || res.status===401 || res.status===403) throw Error('请检查登录状态与操作权限');
+  if(!res.ok) throw Error((await res.json().catch(()=>({}))).error || '请求未完成，请重试或重置场景');
   return res.json();
 }
 function speak(level) {

@@ -163,7 +163,7 @@ def test_anonymous_requests_are_redirected_to_login(site):
     assert page.headers["location"].startswith("/login")
 
     api = client.get("/api/state")
-    assert api.status == 303, "未登录时 API 也不能泄露画面与状态"
+    assert api.status == 401, "未登录时 API 也不能泄露画面与状态"
 
     css = client.get("/static/app.css")
     assert css.status == 200
@@ -601,7 +601,7 @@ def test_csv_export_uses_bom_and_headers(site):
 
 def test_preview_conditional_requests_and_real_capture_age(site):
     client, service = site["client"], site["service"]
-    assert client.get("/api/frame/1").status == 303
+    assert client.get("/api/frame/1").status == 401
     client.login("admin", "Admin12345")
     runtime = CameraRuntime("1", "厨房 1", site["storage"].get_camera(1))
     runtime.latest = {"state": "fault", "fault_detail": "恢复确认中"}
@@ -646,7 +646,7 @@ def test_all_pages_render_for_admin(site):
 def test_image_detection_requires_auth_and_csrf(site):
     client = site["client"]
     assert client.get("/images").status == 303
-    assert client.post("/api/detect-image", payload={}).status == 303
+    assert client.post("/api/detect-image", payload={}).status == 401
     client.login("viewer", "Viewer12345")
     assert client.get("/images").status == 200
     assert client.post("/api/detect-image", payload={}).status == 403
@@ -1704,3 +1704,40 @@ def test_interactive_simulation_routes_and_isolated_archive(site):
     assert [a["action"] for a in db.event_actions(event_id)].count("ack") == 1
     assert "仿真结果保存时刻" in client.get(f"/events/{event_id}").text
     assert "三维仿真灶台（已移除）" not in client.get("/events").text
+
+
+def test_interrupted_live_camera_recovers_through_web(site, monkeypatch):
+    import time
+    from stove_guard.storage import iso
+    from unittest.mock import Mock
+
+    db, service, client = site["storage"], site["service"], site["client"]
+    db.update_camera(1, enabled=False)
+    key = str(db.add_camera(name="厨房 A & B", source="0"))
+    incident = db.open_event(camera_id=key, started_at=iso(), level="warning",
+                             source_kind="live", observed_seconds=180)
+    service.prepare_console()
+    client.login("admin", "Admin12345")
+
+    def state():
+        return next(c for c in client.get("/api/state").json()["cameras"] if c["camera_id"] == key)
+
+    assert state()["recovery_pending"] and state()["elapsed_seconds"] == 180
+    unavailable = Mock()
+    unavailable.open.side_effect = OSError("offline")
+    monkeypatch.setattr("stove_guard.service.source_from_spec", lambda _: unavailable)
+    monkeypatch.setattr(service, "clock", lambda: time.time() + 65)
+    client.post("/monitor/start", form={"csrf": client.csrf})
+    deadline = time.monotonic() + 4
+    while not state().get("outage_alert") and time.monotonic() < deadline:
+        time.sleep(.05)
+    current = state()
+    assert current["state"] == "fault" and current["outage_alert"]
+    assert current["outage_seconds"] >= 60 and current["elapsed_seconds"] == 180
+    assert current["level"] == "warning" and current["event_id"] == incident
+    assert db.count_events() == 1
+    assert "中断核查提醒" in client.get(f"/events/{incident}").text
+    client.post("/monitor/stop", form={"csrf": client.csrf})
+    assert db.get_event(incident)["end_reason"] == "monitor_stopped"
+    assert not db.live_checkpoint(key)
+    assert state()["state"] == "init"

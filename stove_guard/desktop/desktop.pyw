@@ -119,20 +119,22 @@ class Console:
             _ensure_synthetic_camera(self.storage, speed=1)
         if splash:
             splash.step(3, "正在启动本机服务")
-        self.storage.close_orphan_events(reason="console_started_standby")
         site = create_app(storage=self.storage, service=self.service, auth=auth, notifier=notifier, root=root)
-        self.server = run_server(site, HOST, port)
+        self.server = run_server(site, HOST, port, before_start=self.service.prepare_console)
         return True
 
     def close(self):
-        if self.server:
-            self.server.shutdown()
-            self.server.server_close()
-        if self.service:
-            self.service.stop()
-            self.service.notifier.flush(3)
-        if self.storage:
-            self.storage.close()
+        from contextlib import ExitStack
+
+        with ExitStack() as cleanup:
+            if self.storage:
+                cleanup.callback(self.storage.close)
+            if self.service:
+                cleanup.callback(self.service.notifier.flush, 5)
+                cleanup.callback(self.service.stop)
+            if self.server:
+                cleanup.callback(self.server.server_close)
+                cleanup.callback(self.server.shutdown)
 
 
 class OnlyLocal(QWebEngineUrlRequestInterceptor):
@@ -153,6 +155,7 @@ class Window(QMainWindow):
         super().__init__()
         self.console = console
         self.notified = {}
+        self.outages = set()
         self.last_event = None
         self.prefs = Preferences(USER, port)
         self.force_exit = self.admin = False
@@ -353,12 +356,22 @@ class Window(QMainWindow):
             "SELECT id,source_kind,current_level,repeat_count,quiet_until,exempt_until FROM events "
             "WHERE source_kind='live' AND ended_at IS NULL")
         self.notified, pending = new_alerts(rows, self.notified)
+        faults = {(r["camera_id"], r["outage_since"]): r["event_id"] for r in self.console.storage.query(
+            "SELECT camera_id,outage_since,event_id FROM live_checkpoints WHERE warned=1 AND outage_since IS NOT NULL"
+        ) if not r["event_id"] or r["event_id"] in self.notified}
+        fresh = faults.keys() - self.outages
+        self.outages = set(faults)
         if self.isActiveWindow() or not self.prefs.notify() or not self.tray.isVisible():
             return
         for event, level in pending:
             self.last_event = event
             self.tray.showMessage("灶安 · " + level, "检测到灶台离人用火风险，请及时核查。",
                                   QSystemTrayIcon.MessageIcon.Warning)
+
+        for key in fresh:
+            self.last_event = faults[key]
+            self.tray.showMessage("灶安 · 监测中断", "灶台用火风险尚未解除，请立即核查现场。",
+                                  QSystemTrayIcon.MessageIcon.Critical)
 
     def open_alert(self):
         self.restore()
@@ -422,6 +435,11 @@ class Window(QMainWindow):
 
 
 def main():
+    import logging
+    from logging.handlers import RotatingFileHandler
+    logging.basicConfig(level=logging.WARNING, handlers=[
+        RotatingFileHandler(USER / "runtime.log", maxBytes=1_000_000, backupCount=2, encoding="utf8")
+    ])
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path)
     parser.add_argument("--port", type=int, default=8765)

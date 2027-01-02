@@ -88,7 +88,7 @@ def _duration(event: dict[str, Any]) -> str:
     prefix = "估算 " if event.get("observed_seconds") is None else ""
     label = f"{prefix}{seconds:.1f} 秒"
     if not prefix and not event.get("ended_at"):
-        return f'<span data-record-clock="{int(event["id"])}">{label}</span>'
+        return H.TrustedHTML(f'<span data-record-clock="{int(event["id"])}">{label}</span>')
     return label
 
 
@@ -129,7 +129,7 @@ def _events_table(
         table_rows.append(
             [
                 H.fmt_time(event.get("started_at")),
-                "<span>" + H.esc(_camera_name(event, camera_names or {})) + "</span>",
+                _camera_name(event, camera_names or {}),
                 H.pill(EVENT_SOURCES[event["source_kind"]], "muted"),
                 H.level_pill(str(event.get("peak_level")), _level_label(str(event.get("peak_level")))),
                 _duration(event),
@@ -221,7 +221,7 @@ def register_records(router, site, render):
             "ack": "已确认", "exempt": "限时豁免", "exemption_expired": "豁免到期",
             "monitor_stop": "停止监测", "fault": "监测故障", "replay_position": "回放节点",
             "video_ended": "回放结束", "simulation_position": "仿真节点",
-            "restart": "服务重启", "snapshot_failed": "截图未保存",
+            "outage_alert": "中断核查提醒", "stream_restored": "监测恢复", "restart": "服务重启", "snapshot_failed": "截图未保存",
         }
         action_items = []
         for row in site.storage.event_actions(int(event_id)):
@@ -236,10 +236,10 @@ def register_records(router, site, render):
         delivery_rows = [
             [
                 H.fmt_time(row.get("created_at")),
-                H.esc(row.get("channel")),
-                H.esc(_level_label(str(row.get("level")))),
-                H.esc(row.get("status")),
-                H.esc(row.get("error") or "—"),
+                row.get("channel"),
+                _level_label(str(row.get("level"))),
+                row.get("status"),
+                row.get("error") or "—",
             ]
             for row in deliveries
         ]
@@ -268,7 +268,7 @@ def register_records(router, site, render):
             snapshot = '<p class="muted">该记录没有保存截图，可能已关闭截图或写入失败。</p>'
         closed = bool(event.get("ended_at"))
         reason = str(event.get("end_reason") or "—")
-        reason = {"monitor_stopped": "手动停止监测", "video_ended": "视频播放结束"}.get(
+        reason = {"camera_changed": "设备配置变更，未确认风险解除", "monitor_stopped": "手动停止监测", "video_ended": "视频播放结束"}.get(
             reason, reason.replace("cleared: ", "预警解除 · "))
         if event_outcome(event) == "服务重启":
             reason = "服务重启"
@@ -364,12 +364,12 @@ def register_records(router, site, render):
         )
         names = camera_names()
         per_camera = [
-            [H.esc(names.get(cid) or entry["name"] or cid), entry["count"],
+            [names.get(cid) or entry["name"] or cid, entry["count"],
              f"{entry['count'] / max(1, totals['events']) * 100:.0f}%"]
             for cid, entry in sorted(summary["cameras"].items(), key=lambda item: -item[1]["count"])
         ]
         periods = [
-            [H.esc(row["bucket"]), row["events"], row["notice"], row["warning"], row["emergency"],
+            [row["bucket"], row["events"], row["notice"], row["warning"], row["emergency"],
              _ack_rate(row), f"{row['avg_duration_seconds']:.1f} 秒" if row["duration_count"] else "—",
              row["duration_count"], row["estimated"]]
             for row in rows if row["events"]
@@ -380,7 +380,7 @@ def register_records(router, site, render):
             "AND d.status='failed' ORDER BY d.id DESC LIMIT 10", (start, summary["end"], source, source)
         )
         failed_rows = [
-            [H.fmt_time(row.get("created_at")), H.esc(row.get("channel")), H.esc(row.get("error") or row.get("status"))]
+            [H.fmt_time(row.get("created_at")), row.get("channel"), row.get("error") or row.get("status")]
             for row in failed
         ]
         selector = f"""

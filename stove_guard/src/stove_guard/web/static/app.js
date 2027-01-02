@@ -306,7 +306,12 @@
     var timeout = setTimeout(function () { controller.abort(); }, 12000);
     try {
       var response = await fetch(url, Object.assign({ credentials:"same-origin", cache:"no-store" }, options || {}, { signal:controller.signal }));
-      if (response.redirected && new URL(response.url).pathname === "/login") throw Error("登录已过期，请重新登录");
+      if (response.status === 401 || (response.redirected && new URL(response.url).pathname === "/login")) throw Error("登录已过期，请重新登录");
+      if (!response.ok && response.status !== 304 && url.startsWith("/api/") &&
+          response.headers.get("content-type")?.includes("application/json")) {
+        var failure = await response.json().catch(function () { return {}; });
+        throw Error(failure.error || "请求失败（HTTP " + response.status + "）");
+      }
       return response;
     } finally { clearTimeout(timeout); controllers.delete(controller); }
   }
@@ -361,6 +366,7 @@
       });
     }
     host.appendChild(box);
+    return box;
   }
   function reconcileEventToasts(events) {
     var host = document.getElementById("sg-toasts"); if (!host) return;
@@ -810,8 +816,9 @@
     pill(card.querySelector("[data-level-pill]"),level === "none" ? "无预警" : LABEL[level] || "待核对",level === "emergency" ? "danger" : RANK[level] ? "warn" : "muted");
     var limits = cameraLimits(latestData,camera,replay);
     if (limits.emergency_seconds) card.dataset.threshold = limits.emergency_seconds;
-    var elapsed = camera.running || ended ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
-    text(card.querySelector("[data-elapsed]"),camera.running || ended ? (replay ? elapsed.toFixed(1)+" 秒" : seconds(elapsed)) : "—");
+    var hasClock = camera.running || ended || camera.recovery_pending;
+    var elapsed = hasClock ? Math.max(0,Number(camera.elapsed_seconds) || 0) : 0, threshold = Math.max(1,Number(card.dataset.threshold) || 240), ratio = Math.min(1,elapsed / threshold);
+    text(card.querySelector("[data-elapsed]"),hasClock ? (replay ? elapsed.toFixed(1)+" 秒" : seconds(elapsed)) : "—");
     var heading=card.querySelector(".camera-inspector h3");
     if (replay) text(heading,ended ? "末帧判定 · 已停止检测" : "持续状态与处置");
     var progress = card.querySelector(".threshold-track"); progress.setAttribute("aria-valuemax",String(threshold)); progress.setAttribute("aria-valuenow",String(Math.min(elapsed,threshold))); progress.setAttribute("aria-valuetext",seconds(elapsed) + "，紧急阈值 " + seconds(threshold));
@@ -823,6 +830,11 @@
       card.dataset.heating = String(!!(healthy && camera.simulated && camera.flame && camera.pot && !camera.playback_paused));
     }
     updateReadout(card,elapsed,healthy,limits);
+    if (state === "fault" && (camera.recovery_pending || elapsed > 0)) {
+      text(card.querySelector("[data-clock]"),String(Math.floor(elapsed / 60)).padStart(2,"0") + ":" +
+        String(Math.floor(elapsed % 60)).padStart(2,"0"));
+      text(card.querySelector("[data-next]"),camera.recovery_pending ? "待恢复监测" : "计时已暂停");
+    }
     text(card.querySelector("[data-threshold-label]"),threshold + " 秒");
     var thresholdMode = card.querySelector("[data-threshold-mode]");
     if (thresholdMode) {
@@ -858,6 +870,10 @@
     text(card.querySelector("[data-demo-time]"),Number.isFinite(meta.virtual_t) ? "脚本进度 " + meta.virtual_t.toFixed(1) + " / " + Number(meta.timeline_end || 0).toFixed(1) + " 秒" : "等待场景");
     updateZoneOverlay(frame);
     var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
+    if (camera.outage_seconds != null) {
+      text(reason, "监测中断 " + camera.outage_seconds + " 秒 · 已观测离人 " +
+        Math.floor(camera.elapsed_seconds || 0) + " 秒 · " + (camera.fault_detail || "等待恢复"));
+    }
     paintFrameStatus(frame); age(frame);
     if (ended || camera.playback_paused) syncStill(frame);
     else if (!frame.timer && !frame.busy && (!replay || camera.preview_ts)) scheduleFrame(frame,0);
@@ -907,6 +923,16 @@
     }
     if (urgent.length && acknowledged[String(urgent[0].id)]) detail += " · 已记录确认，风险仍需处理";
     if (urgent.length && urgent[0].suppression_reason) detail += " · " + urgent[0].suppression_reason + "中，继续计时";
+    var outage = cameras.find(function (c) { return c.outage_alert; });
+    var pending = cameras.filter(function (c) { return c.recovery_pending; });
+    if (outage) {
+      level = "emergency"; title = "监测中断 · 请立即核查现场";
+      detail = outage.name + " · 中断 " + outage.outage_seconds + " 秒 · 用火风险尚未解除";
+      if (urgent.length) detail += " · 共 " + urgent.length + " 条警示及以上事件待核查";
+    } else if (pending.length) {
+      if (!urgent.length) { title = "监测中断 · 风险待核查"; level = "fault"; }
+      detail = pending.length + " 台设备保留上次计时，请核查现场并重新启动监测";
+    }
     var changed = banner.dataset.level !== level || banner.querySelector("strong").textContent !== title;
     banner.dataset.level = level; text(document.getElementById("alert-title"),title); text(document.getElementById("alert-detail"),detail);
     var tone = level === "emergency" ? "danger" : level === "fault" ? "fault" : level === "ok" ? "ok" : level === "none" ? "muted" : "warn";
@@ -921,7 +947,7 @@
     text(document.getElementById("global-counts"),count + (simulations ? " · 仿真压缩计时 " + simulations + " 路" : "") +
       (other > simulations ? " · 其他监测源 " + (other - simulations) + " 路" : "") +
       (data.monitor?.replay_state === "running" ? " · 视频分析中" : data.monitor?.replay_state === "paused" ? " · 视频已暂停" : "") + " · 故障 " + faults);
-    document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
+    document.title = outage ? "【监测中断】" + baseTitle : urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
   }
   function editingResponse(response) {
     var note = response.querySelector('[name="note"]');
@@ -967,7 +993,8 @@
     if (stateRequest || document.hidden || disposed || body.dataset.authenticated !== "true") return;
     stateRequest = true;
     try {
-      var response = await request("/api/state",{ headers:{ Accept:"application/json" } }); if (!response.ok) throw Error("状态请求失败");
+      var response = await request("/api/state",{ headers:{ Accept:"application/json" } });
+      if (!response.ok) throw Error("状态请求失败（HTTP " + response.status + "）");
       var data = await response.json(); latestData = data;
       updateMonitorControls(data.monitor);
       syncSources(data);
@@ -1001,6 +1028,22 @@
         seen[id] = revision;
         toast(level,(event.source_label || "预警") + " · " + LABEL[level] + " · 灶台离人超时",(cameraNames.get(String(event.camera_id)) || "设备") + (event.source_kind === "live" ? " 的离人计时已达阈值，请核对画面并到现场处置。" : " 的离人计时已达阈值，请核对画面。"),event.id);
       });
+      document.querySelectorAll("[data-outage-key]").forEach(function (box) {
+        if (!(data.cameras || []).some(function (c) {
+          return c.outage_alert && box.dataset.outageKey === c.camera_id + ":" + c.outage_since &&
+            !(data.active_events || []).some(function (e) { return e.id === c.event_id && e.suppression_reason; });
+        })) closeToast(box);
+      });
+      (data.cameras || []).forEach(function (c) {
+        if (!c.outage_alert || (data.active_events || []).some(function (e) {
+          return e.id === c.event_id && e.suppression_reason;
+        })) return;
+        var key = "fault-" + c.camera_id;
+        if (seen[key] === c.outage_since) return;
+        seen[key] = c.outage_since;
+        var box = toast("emergency","监测中断 · 请立即核查",c.name + " 的用火风险尚未解除，请到现场检查。");
+        if (box) box.dataset.outageKey = c.camera_id + ":" + c.outage_since;
+      });
       store("sg-seen",seen,sessionStorage); store("sg-acknowledged",acknowledged,sessionStorage);
       var signature = JSON.stringify([data.recent_events,data.active_events]);
       if (!hasInitialState) {
@@ -1013,7 +1056,7 @@
     } catch (e) {
       if (!document.hidden) {
         var connection = document.getElementById("connection-state"); if (connection) connection.replaceChildren(icon("warn"),node("span","","连接中断 · 正在重试"));
-        var banner = document.getElementById("alert-banner"); if (banner) { banner.dataset.level = "warning"; text(document.getElementById("alert-title"),"状态尚未同步"); text(document.getElementById("alert-detail"),"当前为最后一次状态，请检查服务或登录状态"); }
+        var banner = document.getElementById("alert-banner"); if (banner) { banner.dataset.level = "warning"; text(document.getElementById("alert-title"),"状态尚未同步"); text(document.getElementById("alert-detail"),(e.message || "连接中断") + " · 当前为上次同步状态"); }
         frames.forEach(function (frame) { frameUnavailable(frame,"stale","连接中断，最后画面仅供参考"); }); announce(e.message || "连接中断，当前画面与状态可能已过期");
       }
     } finally {
@@ -1031,7 +1074,7 @@
     document.querySelectorAll("[data-monitor-control]").forEach(function (panel) {
       panel.dataset.monitorState = state;
       text(panel.querySelector("[data-monitor-label]"),running ? "监测运行中" : stopping ? "正在停止监测" : "监测已停止 · 待机");
-      text(panel.querySelector("[data-monitor-detail]"),running ? "正在采集已启用的视频源并执行检测。" : stopping ? "仍有任务正在退出，请稍后再次点击停止，完成前不能重新启动。" : "摄像头待机，视频分析可独立运行。");
+      text(panel.querySelector("[data-monitor-detail]"),running ? "正在采集已启用的视频源并执行检测。" : stopping ? "正在释放视频源，完成后会自动恢复启动按钮。" : "摄像头待机，视频分析可独立运行。");
       var start = panel.querySelector("[data-monitor-start]"), stop = panel.querySelector("[data-monitor-stop]");
       if (start) start.hidden = running || stopping;
       if (stop) stop.hidden = !running && !stopping;

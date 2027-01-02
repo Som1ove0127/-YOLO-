@@ -16,7 +16,7 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from .event_reporting import duration_seconds
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 EVENT_SOURCES = {"live": "实时摄像头", "video": "本地视频", "demo": "场景仿真", "unknown": "来源待核实"}
 HEALTH_GAP = 45
 HEALTH_FLUSH = 15
@@ -236,7 +236,11 @@ class Storage:
         self._lock = __import__("threading").RLock()
         self._health: dict[str, dict[str, Any]] = {}
         self._next_prune = 0.0
-        self._migrate()
+        try:
+            self._migrate()
+        except BaseException:
+            self._conn.close()
+            raise
 
     # ------------------------------------------------------------------ plumbing
     def _migrate(self) -> None:
@@ -271,6 +275,18 @@ class Storage:
                     self._conn.execute("ALTER TABLE events ADD COLUMN observed_seconds REAL CHECK(observed_seconds>=0)")
                     self._conn.execute("ALTER TABLE events ADD COLUMN camera_name TEXT")
                     self._conn.execute("CREATE INDEX idx_open_events ON events(camera_id) WHERE ended_at IS NULL")
+                if version < 5:
+                    self._conn.execute(
+                        "CREATE TABLE live_checkpoints (camera_id TEXT PRIMARY KEY, started REAL NOT NULL, "
+                        "saved REAL NOT NULL, elapsed REAL NOT NULL CHECK(elapsed>=0), "
+                        "event_id INTEGER REFERENCES events(id) ON DELETE CASCADE, "
+                        "last_notify REAL NOT NULL, outage_since REAL, warned INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    self._conn.execute(
+                        "CREATE TRIGGER end_live_checkpoint AFTER UPDATE OF ended_at ON events "
+                        "WHEN NEW.ended_at IS NOT NULL BEGIN DELETE FROM live_checkpoints "
+                        "WHERE event_id=NEW.id; END"
+                    )
                 self._conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._conn.commit()
             except sqlite3.Error as exc:
@@ -303,8 +319,10 @@ class Storage:
 
     def close(self) -> None:
         with self._lock:
-            self.flush_health()
-            self._conn.close()
+            try:
+                self.flush_health()
+            finally:
+                self._conn.close()
 
     # --------------------------------------------------------------------- users
     def count_users(self) -> int:
@@ -493,10 +511,69 @@ class Storage:
         changes["updated_at"] = iso()
         assignments = ", ".join(f"{key}=?" for key in changes)
         with self.transaction() as conn:
+            previous = conn.execute("SELECT * FROM cameras WHERE id=?", (camera_id,)).fetchone()
+            if previous and (changes.get("enabled") == 0 or any(
+                    key in changes and changes[key] != previous[key] for key in ("source", "zone_stove", "zone_work"))):
+                self._forget_camera(conn, camera_id)
             conn.execute(f"UPDATE cameras SET {assignments} WHERE id=?", (*changes.values(), camera_id))
 
     def delete_camera(self, camera_id: int) -> None:
-        self.execute("DELETE FROM cameras WHERE id=?", (camera_id,))
+        with self.transaction() as conn:
+            self._forget_camera(conn, camera_id)
+            conn.execute("DELETE FROM cameras WHERE id=?", (camera_id,))
+
+    @staticmethod
+    def _forget_camera(conn, camera_id):
+        # A replacement source or a different work area cannot inherit the old observation.
+        key = str(camera_id)
+        conn.execute("UPDATE events SET ended_at=?,end_reason='camera_changed' WHERE camera_id=? "
+                     "AND source_kind='live' AND ended_at IS NULL", (iso(), key))
+        conn.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (key,))
+
+    def save_live(self, camera_id, started, now, elapsed, event_id, last_notify, outage_since, warned):
+        self.execute("INSERT OR REPLACE INTO live_checkpoints "
+                     "(camera_id,started,saved,elapsed,event_id,last_notify,outage_since,warned) VALUES(?,?,?,?,?,?,?,?)",
+                     (camera_id, started, now, elapsed, event_id, last_notify, outage_since, int(warned)))
+
+    def live_checkpoint(self, camera_id: str):
+        return self.query_one(
+            "SELECT p.*, e.current_level, e.observed_seconds FROM live_checkpoints p "
+            "LEFT JOIN events e ON p.event_id=e.id WHERE p.camera_id=? AND "
+            "(p.event_id IS NULL OR (e.ended_at IS NULL AND e.source_kind='live' AND e.camera_id=p.camera_id))",
+            (camera_id,))
+
+    def prepare_restart(self, reason: str) -> None:
+        """Keep one recoverable live incident per enabled camera, never resume file/demo time."""
+        now = utc_now()
+        with self.transaction() as conn:
+            enabled = {str(c["id"]) for c in conn.execute("SELECT id,source FROM cameras WHERE enabled=1")
+                       if source_kind(c["source"]) == "live"}
+            for row in conn.execute("SELECT camera_id FROM live_checkpoints").fetchall():
+                if row["camera_id"] not in enabled:
+                    conn.execute("DELETE FROM live_checkpoints WHERE camera_id=?", (row["camera_id"],))
+            kept = set()
+            for row in conn.execute("SELECT * FROM events WHERE ended_at IS NULL ORDER BY id DESC").fetchall():
+                key = row["camera_id"]
+                keep = (key in enabled and key not in kept and row["source_kind"] == "live"
+                        and row["observed_seconds"] is not None)
+                if keep:
+                    kept.add(key)
+                    # Older databases, or an exit between event creation and checkpoint.
+                    saved = conn.execute("SELECT event_id FROM live_checkpoints WHERE camera_id=?", (key,)).fetchone()
+                    if not saved or saved["event_id"] != row["id"]:
+                        started = parse_iso(row["started_at"]) or now
+                        conn.execute("INSERT OR REPLACE INTO live_checkpoints "
+                                     "(camera_id,started,saved,elapsed,event_id,last_notify) VALUES(?,?,?,?,?,?)",
+                                     (key, started.timestamp(), now.timestamp(), row["observed_seconds"],
+                                      row["id"], now.timestamp()))
+                    detail = "监测中断，保留已观测时长和预警等级，等待恢复画面"
+                else:
+                    conn.execute("UPDATE events SET ended_at=?, end_reason=? WHERE id=?", (iso(now), reason, row["id"]))
+                    detail = "监测中断，未确认风险解除"
+                conn.execute("INSERT INTO event_actions(event_id,ts,action,user_id,detail) VALUES(?,?,'restart','',?)",
+                             (row["id"], iso(now), detail))
+            conn.execute("UPDATE live_checkpoints SET outage_since=saved WHERE outage_since IS NULL")
+
 
     # -------------------------------------------------------------------- events
     def open_event(

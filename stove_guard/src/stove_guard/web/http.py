@@ -14,6 +14,8 @@ import json
 import mimetypes
 from pathlib import Path
 import re
+import logging
+import socket
 import threading
 from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
@@ -47,6 +49,8 @@ class Response:
 
     @classmethod
     def json(cls, data: Any, status: int = 200) -> "Response":
+        if status >= 400 and isinstance(data, dict) and "error" in data:
+            data = {**data, "status": status}
         return cls(
             status=status,
             body=json.dumps(data, ensure_ascii=False, default=str).encode("utf-8"),
@@ -164,13 +168,15 @@ class App:
         self.load_user = load_user
 
     def __call__(self, environ: dict[str, Any], start_response: Callable[..., Any]) -> Iterable[bytes]:
+        api = unquote(str(environ.get("PATH_INFO") or "")).startswith("/api/")
         try:
             request = self._build_request(environ)
             response = self._dispatch(request)
         except HTTPError as exc:
-            response = self._error_response(exc.status, exc.message)
-        except Exception as exc:  # noqa: BLE001 - never leak a traceback to the browser
-            response = self._error_response(500, f"服务器内部错误：{type(exc).__name__}: {exc}")
+            response = self._error_response(exc.status, exc.message, api=api)
+        except Exception:
+            logging.getLogger(__name__).exception("处理请求失败")
+            response = self._error_response(500, "服务器内部错误，请稍后重试", api=api)
         payload = response.body
         start_response(
             f"{response.status} {_reason(response.status)}",
@@ -248,6 +254,8 @@ class App:
         route, groups = match
         if not route.public:
             if request.user is None:
+                if request.path.startswith("/api/"):
+                    raise HTTPError(401, "登录已过期，请重新登录")
                 target = "/login?next=" + request.path
                 return Response.redirect(target)
             if route.admin and not request.is_admin:
@@ -274,7 +282,9 @@ class App:
         response = Response.file(candidate.read_bytes(), content_type)
         return response
 
-    def _error_response(self, status: int, message: str) -> Response:
+    def _error_response(self, status: int, message: str, *, api: bool = False) -> Response:
+        if api:
+            return Response.json({"error": message}, status=status)
         from .html import page
 
         body = page(
@@ -319,7 +329,13 @@ def _reason(status: int) -> str:
 
 class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
-    allow_reuse_address = True
+    # Windows SO_REUSEADDR permits two servers to bind the same address.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+
+    def server_bind(self) -> None:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -332,8 +348,17 @@ def serve(app: App, host: str = "127.0.0.1", port: int = 8080) -> ThreadingWSGIS
     return server
 
 
-def run_server(app: App, host: str = "127.0.0.1", port: int = 8080) -> None:
+def run_server(app: App, host: str = "127.0.0.1", port: int = 8080, *,
+               before_start: Callable[[], None] | None = None) -> ThreadingWSGIServer:
+    # Reserve the address before changing monitoring state. Do not process requests
+    # until recovery and optional autostart have both succeeded.
     server = serve(app, host, port)
-    thread = threading.Thread(target=server.serve_forever, name="web", daemon=True)
-    thread.start()
+    try:
+        if before_start:
+            before_start()
+        thread = threading.Thread(target=server.serve_forever, name="web", daemon=True)
+        thread.start()
+    except BaseException:
+        server.server_close()
+        raise
     return server

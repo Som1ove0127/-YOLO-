@@ -230,6 +230,17 @@ class RiskStateMachine:
     def reset(self) -> None:
         self.__init__(thresholds=self.thresholds, confirm_clear=self.confirm_clear)
 
+    def resume(self, elapsed: float, level: WarningLevel, ts: float) -> None:
+        """Resume in FAULT until fresh evidence passes the normal recovery gate."""
+        if not math.isfinite(elapsed) or elapsed < 0:
+            raise ValueError("已观测时长无效")
+        self.reset()
+        self._elapsed = elapsed
+        self._away_since = ts - elapsed
+        self._level = level
+        self._alert_latched = level is not WarningLevel.NONE
+        self._update_fault(Tick(ts, False, False, healthy=False, fault_kind="restart"))
+
     def snapshot(self) -> dict[str, object]:
         return {
             "state": self.state.value,
@@ -337,6 +348,9 @@ class RiskStateMachine:
         self._elapsed = max(0.0, ts - self._away_since)
         level = self.thresholds.level_for(self._elapsed)
         previous_level = self._level
+        # A threshold change must not undo the level of an unresolved incident.
+        if self._alert_latched and LEVEL_ORDER[level] < LEVEL_ORDER[previous_level]:
+            level = previous_level
         was_latched = self._alert_latched
         level_up = False
         triggered = False

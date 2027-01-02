@@ -82,6 +82,9 @@ def monitor_summary(status):
         return "分析结束", "已停止检测"
     if state == "stopped":
         return "监测待机", "监测模型按需加载"
+    outage = next((c for c in cameras if c.get("outage_alert")), None)
+    if outage:
+        return "监测中断 · 请立即核查", f"中断 {outage['outage_seconds']} 秒，之前的用火风险未解除"
     title = "视频分析" if replay else "监测中"
     if any(c.get("playback_paused") for c in cameras):
         title = "分析暂停"

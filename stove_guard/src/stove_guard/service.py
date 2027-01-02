@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 import math
+import logging
 import gc
 import sys
 import threading
@@ -112,6 +113,9 @@ class CameraRuntime:
     started_at: float = 0.0
     frames: int = 0
     last_frame_ts: float = 0.0
+    heartbeat: float = 0.0
+    watchdog: threading.Thread | None = None
+    startup_aborted: bool = False
     replay: bool = False
     reconnects: int = 0
     replay_lock: Any = field(default_factory=threading.RLock)
@@ -144,6 +148,9 @@ class MonitorService:
         self._runtimes: dict[str, CameraRuntime] = {}
         self._stopped = True
         self._pausing = False
+        self._closing = threading.Event()
+        self._reaper: threading.Thread | None = None
+        self._pending_stop = ()
         self._replay_compressed = False
         self._replay_camera_id: str | None = None
         self._replay_thresholds: Thresholds | None = None
@@ -218,17 +225,43 @@ class MonitorService:
             return self.settings
 
     # ---------------------------------------------------------------- lifecycle
+    def prepare_console(self, autostart: bool = False) -> None:
+        self.storage.prepare_restart("console_started" if autostart else "console_started_standby")
+        if autostart:
+            self.start()
+
+    @staticmethod
+    def _stopping_workers(workers: Iterable[CameraRuntime]) -> bool:
+        return any(not r.replay and (r.is_running() or (r.watchdog and r.watchdog.is_alive()))
+                   for r in workers)
+
+    def _stopping(self) -> bool:
+        with self._lock:
+            return self._pausing or (self._stopped and self._stopping_workers(self._runtimes.values()))
+
     def start(self) -> None:
         with self._lifecycle_lock:
             if not self._stopped:
                 return
-            if self._pausing or any(r.is_running() and not r.replay for r in self._runtimes.values()):
+            if self._stopping():
                 raise RuntimeError("上次监测仍在停止中，请稍后重试")
             previous = self._runtimes.get(self._replay_camera_id)
             if previous and previous.latest.get("playback_ended") and previous.row.get("enabled"):
                 self._drop_replay("")
             self._stopped = False
-            self.reload_cameras()
+            try:
+                self.reload_cameras()
+            except BaseException:
+                self._stopped = True
+                workers = [r for r in self._runtimes.values() if not r.replay]
+                for runtime in workers:
+                    runtime.startup_aborted = True
+                    runtime.stop.set()
+                try:
+                    self.pause_monitor()
+                except Exception:
+                    logging.getLogger(__name__).exception("等待启动回滚完成")
+                raise
 
     def start_replay(self, camera_id: int, *, compressed: bool, user: str = "",
                      thresholds: Thresholds | None = None, start_seconds: float = 0) -> None:
@@ -245,7 +278,7 @@ class MonitorService:
                     row["weights"] = "@" + choice if choice in FUSIONS else FLAME[choice]
             if not math.isfinite(start_seconds) or start_seconds < 0:
                 raise ValueError("跳转时间无效")
-            if self._pausing:
+            if self._stopping():
                 raise RuntimeError("监测正在停止，请稍后重试")
             key = str(camera_id)
             old = self._runtimes.get(key)
@@ -309,8 +342,13 @@ class MonitorService:
             self._stop_runtime(runtime)
         pending = False
         for runtime in runtimes:
-            if runtime.is_running():
+            if runtime.is_running() or (runtime.watchdog and runtime.watchdog.is_alive()):
                 pending = True
+                continue
+            if runtime.startup_aborted:
+                # A failed launch isn't an operator's decision to end a live incident.
+                with self._lock:
+                    self._runtimes.pop(runtime.camera_id, None)
                 continue
             detail = ("停止回放，结束本段观察" if runtime.replay else "停止监测，重新启动后重新计时") + "，未证明现场风险解除"
             if runtime.recorder:
@@ -323,7 +361,7 @@ class MonitorService:
             with self._lock:
                 self._runtimes.pop(runtime.camera_id, None)
         if pending:
-            raise RuntimeError("正在等待视频源或推理任务退出，请稍后再次停止；当前不允许重新启动")
+            raise RuntimeError("正在等待视频源或推理任务退出，退出后将自动完成停止")
 
     def _drop_replay(self, user: str) -> None:
         runtime = self._runtimes.get(self._replay_camera_id)
@@ -349,11 +387,36 @@ class MonitorService:
             if self._stopped:
                 self._release_idle_memory()
 
+    def _finish_pending_stop(self, pending: list[CameraRuntime], user: str) -> None:
+        while not self._closing.wait(0.15):
+            with self._lifecycle_lock:
+                remaining = [r for r in pending if self._runtimes.get(r.camera_id) is r]
+                if not remaining or not self._stopped:
+                    return
+                if self._stopping_workers(remaining):
+                    continue
+                try:
+                    self.pause_monitor(user)
+                except Exception:
+                    logging.getLogger(__name__).exception("停止监测收尾失败")
+                return
+
     def pause_monitor(self, user: str = "") -> None:
         with self._lifecycle_lock:
             self._stopped = self._pausing = True
-            self._retire([r for r in self._runtimes.values() if not r.replay], user)
-            self._pausing = False
+            workers = [r for r in self._runtimes.values() if not r.replay]
+            try:
+                self._retire(workers, user)
+            except Exception:
+                if (not self._closing.is_set() and self._stopping_workers(workers)
+                        and not (self._reaper and self._reaper.is_alive() and self._pending_stop == tuple(map(id, workers)))):
+                    self._pending_stop = tuple(map(id, workers))
+                    self._reaper = threading.Thread(target=self._finish_pending_stop, args=(workers, user),
+                                                    daemon=True, name="monitor-cleanup")
+                    self._reaper.start()
+                raise
+            finally:
+                self._pausing = False
             if self._image_lock.acquire(blocking=False):
                 try:
                     self._image_detector = self._image_config = None
@@ -376,6 +439,7 @@ class MonitorService:
                     self._release_idle_memory()
 
     def stop(self) -> None:
+        self._closing.set()
         try:
             self.pause()
         finally:
@@ -385,7 +449,14 @@ class MonitorService:
         runtime = self._create_runtime(row)
         with self._lock:
             self._runtimes[runtime.camera_id] = runtime
-        self._start_runtime(runtime)
+        try:
+            self._start_runtime(runtime)
+        except BaseException:
+            runtime.stop.set()
+            if not runtime.is_running():
+                with self._lock:
+                    self._runtimes.pop(runtime.camera_id, None)
+            raise
 
     def reload_cameras(self, *, force: bool = False) -> None:
         with self._lifecycle_lock:
@@ -467,6 +538,12 @@ class MonitorService:
             "running": False,
             "threshold_mode": "replay" if replay else "simulation" if source_type == "demo" else "configured",
         }
+        if source_type == "live" and not replay and recorder.resume_live(machine):
+            snapshot = machine.snapshot()
+            runtime.latest.update(state="fault", state_label="监测不可用", fault_kind="restart",
+                                  fault_detail="监测曾中断，等待连续健康画面确认",
+                                  level=snapshot["level"], elapsed_seconds=snapshot["elapsed_seconds"],
+                                  event_id=recorder.event_id, alert_active=snapshot["alert_active"])
         return runtime
 
     def _start_runtime(self, runtime: CameraRuntime) -> None:
@@ -478,11 +555,36 @@ class MonitorService:
             daemon=True,
         )
         runtime.started_at = self.clock()
+        runtime.heartbeat = runtime.started_at
         runtime.thread.start()
+        if not runtime.replay and source_kind(runtime.row.get("source")) == "live":
+            runtime.watchdog = threading.Thread(target=self._watch_live, args=(runtime,),
+                                                name=f"health-{runtime.camera_id}", daemon=True)
+            runtime.watchdog.start()
+
+    def _watch_live(self, runtime: CameraRuntime) -> None:
+        # Independent of HTTP polling, camera.read(), and reconnect backoff.
+        while not runtime.stop.wait(0.5):
+            try:
+                self._check_live(runtime, self.clock())
+            except Exception:
+                logging.getLogger(__name__).exception("监测中断检查失败")
+
+    @staticmethod
+    def _check_live(runtime: CameraRuntime, now: float) -> None:
+        recorder = runtime.recorder
+        if runtime.stop.is_set() or recorder is None or runtime.machine is None:
+            return
+        if now - runtime.heartbeat >= 10 and recorder.outage_since is None:
+            recorder.begin_outage(runtime.heartbeat)
+        if recorder.outage_since is not None:
+            recorder.check_outage(now, runtime.machine.thresholds.notice_seconds)
 
     def _stop_runtime(self, runtime: CameraRuntime) -> None:
         runtime.stop.set()
-        if runtime.thread is not None:
+        if runtime.watchdog is not None and runtime.watchdog.is_alive():
+            runtime.watchdog.join(timeout=2.0)
+        if runtime.is_running():
             runtime.thread.join(timeout=5.0)
         # Never release an OpenCV capture on the caller while read() is in flight.
 
@@ -639,6 +741,15 @@ class MonitorService:
                 float((packet.meta or {}).get("position_seconds" if source.kind == "file" else "virtual_t") or 0.0)
                 if replay_clock else 0.0
             )
+            if live:
+                now = self.clock()
+                if now - runtime.heartbeat >= 10:
+                    # A blocked read or inference may return a stale packet. The worker
+                    # alone mutates the state machine. Discard this packet and re-confirm.
+                    runtime.heartbeat = now
+                    self._on_fault(runtime, "stalled", "画面处理超时，正在重新确认现场")
+                    continue
+                runtime.heartbeat = now
             tick = observation.to_tick(risk_ts)
             try:
                 result = runtime.machine.update(tick)  # type: ignore[union-attr]
@@ -795,7 +906,7 @@ class MonitorService:
             runtime.temporal.reset()
         if runtime.machine is not None:
             try:
-                clock = self.clock()
+                clock = runtime.heartbeat = self.clock()
                 if runtime.replay and source_kind(runtime.row.get("source")) == "video":
                     clock = float((runtime.latest.get("source_meta") or {}).get("position_seconds", 0))
                 elif not runtime.replay and source_kind(runtime.row.get("source")) == "demo":
@@ -1015,7 +1126,18 @@ class MonitorService:
                     "detector": detector.status() if detector else {},
                 }
             )
-        monitor_state = "stopping" if self._pausing else "stopped" if self._stopped else "running"
+            recorder = runtime.recorder
+            outage_since = recorder.outage_since if recorder else None
+            if outage_since is not None and not runtime.replay:
+                view = cameras[-1]
+                view.update(state="fault", state_label="监测不可用", flame=None, person=None, pot=None,
+                            boxes=[], frame_flame=None, frame_person=None,
+                            flame_confidence=None, person_confidence=None, pot_confidence=None,
+                            outage_since=outage_since,
+                            outage_seconds=max(0, int(self.clock() - outage_since)),
+                            outage_alert=recorder.outage_warned,
+                            fault_detail=view.get("fault_detail") or "等待视频源恢复")
+        monitor_state = "stopping" if self._stopping() else "stopped" if self._stopped else "running"
         replay = next((r for r in runtimes if r.replay), None)
         replay_state = "stopped"
         if replay:

@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import json
 import os
 import secrets
@@ -93,9 +94,13 @@ def _ensure_synthetic_camera(storage: Storage, *, speed: float = 1.0, name: str 
 def _build(args: argparse.Namespace) -> tuple[Path, Storage, AuthService, Notifier, MonitorService]:
     base, outputs = _paths(args.root)
     storage = Storage(outputs / "stove_guard.db")
-    auth = AuthService(storage)
-    notifier = Notifier(storage, sound=not getattr(args, "no_sound", False))
-    service = MonitorService(storage, notifier, outputs, sound=not getattr(args, "no_sound", False))
+    with ExitStack() as rollback:
+        rollback.callback(storage.close)
+        auth = AuthService(storage)
+        notifier = Notifier(storage, sound=not getattr(args, "no_sound", False))
+        rollback.callback(notifier.close)
+        service = MonitorService(storage, notifier, outputs, sound=not getattr(args, "no_sound", False))
+        rollback.pop_all()
     return base, storage, auth, notifier, service
 
 
@@ -139,17 +144,25 @@ def cmd_create_user(args: argparse.Namespace) -> int:
 
 
 def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
+    with ExitStack() as cleanup:
+        return _serve_console(args, demo, cleanup)
+
+
+def _serve_console(args: argparse.Namespace, demo: bool, cleanup: ExitStack) -> int:
     base, storage, auth, notifier, service = _build(args)
+    cleanup.callback(storage.close)
+    cleanup.callback(notifier.flush, 5)
+    cleanup.callback(service.stop)
     username, password = auth.ensure_default_admin()
     _ensure_default_target(storage)
     if demo:
         _ensure_synthetic_camera(storage, speed=float(getattr(args, "speed", 1.0)))
     app = create_app(storage=storage, service=service, notifier=notifier, auth=auth, root=base)
-    server = run_server(app, args.host, args.port)
     autostart = getattr(args, "autostart", False)
-    storage.close_orphan_events(reason="console_started" if autostart else "console_started_standby")
-    if autostart:
-        service.start()
+    server = run_server(app, args.host, args.port,
+                        before_start=lambda: service.prepare_console(autostart))
+    cleanup.callback(server.server_close)
+    cleanup.callback(server.shutdown)
     url = f"http://{args.host}:{args.port}/"
     print("灶台守护控制台已启动")
     print(f"  数据库  : {base / 'outputs' / 'stove_guard.db'}")
@@ -159,7 +172,9 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
     if demo:
         print(f"  仿真源已登记。仿真压缩计时 {SIMULATION_LIMITS.label()}，实时摄像头 {service.thresholds().label()}。")
     if (demo and not args.no_open) or (not demo and getattr(args, "open", False)):
-        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+        opener = threading.Timer(1.2, lambda: webbrowser.open(url))
+        cleanup.callback(opener.cancel)
+        opener.start()
     print("  按 Ctrl+C 退出")
     stop = threading.Event()
 
@@ -184,10 +199,6 @@ def _run_console(args: argparse.Namespace, *, demo: bool) -> int:
         pass
     finally:
         print("\n正在停止…")
-        server.shutdown()
-        server.server_close()
-        service.stop()
-        storage.close()
     return 0
 
 
@@ -456,7 +467,14 @@ def main(argv: list[str] | None = None) -> int:
     if getattr(args, "func", None) is cmd_create_user and not args.password:
         args.password = secrets.token_urlsafe(9)
         print(f"未指定密码，已生成：{args.password}")
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except OSError as exc:
+        import errno
+        if hasattr(args, "port") and (exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048):
+            print(f"启动失败：端口 {args.port} 已被占用，请检查已有服务或更换端口。", file=sys.stderr)
+            return 1
+        raise
 
 
 if __name__ == "__main__":
