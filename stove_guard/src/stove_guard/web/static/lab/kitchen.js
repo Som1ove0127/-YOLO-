@@ -250,7 +250,10 @@ export async function kitchen({reduced, failed}) {
   renderer.shadowMap.autoUpdate=false;
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(35,1,.025,24);
   scene.background=new T.Color(0xdadace);
-  const controls=new T.OrbitControls(camera,canvas);
+  // OrbitControls receives integer-pixel input, often less than one change per
+  // display frame. Keep its exact destination separate from the rendered eye.
+  const orbit=camera.clone();
+  const controls=new T.OrbitControls(orbit,canvas);
   controls.enablePan=false;
   controls.minPolarAngle=.09;
   controls.maxPolarAngle=1.49;
@@ -306,32 +309,36 @@ export async function kitchen({reduced, failed}) {
   let dirty=true,view='free',transition=null,frame=0,lastDraw=-Infinity,flameTime=0;
   let pan=0, travel=0, prior=null, pos={person:true,heat:2,pot:true};
   let personMotion=null,panMotion=null;
-  const isNarrow=()=>root.clientWidth/root.clientHeight<1.27;
+  let width=root.clientWidth,height=root.clientHeight,following=false;
+  const isNarrow=()=>width/height<1.27;
   function viewpoint(which, animate=true) {
     view=which;
     const [eye,center]=poses[view];
     const nextTarget=v(...center),nextCamera=v(...eye);
+    following=false;
     if (isNarrow()) nextCamera.sub(nextTarget).multiplyScalar(view==='wide'?1.24:1.17).add(nextTarget);
     if (animate && !reduced()) {
       transition={time:performance.now(),start:camera.position.clone(),from:controls.target.clone(),nextTarget,nextCamera};
     } else {
-      transition=null;camera.position.copy(nextCamera);controls.target.copy(nextTarget);controls.update();
+      transition=null;orbit.position.copy(nextCamera);controls.target.copy(nextTarget);controls.update();
     }
     root.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
     requestDraw();
   }
   function zoom(amount) {
     transition=null;
-    camera.position.sub(controls.target).multiplyScalar(amount).add(controls.target);
+    orbit.position.sub(controls.target).multiplyScalar(amount).add(controls.target);
     controls.update();requestDraw();
   }
   function resize() {
-    const width=root.clientWidth,height=root.clientHeight;
+    width=root.clientWidth;height=root.clientHeight;
     if (!width || !height) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.6,1700/width));
     renderer.setSize(width,height,false);
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
+    orbit.aspect=camera.aspect;
+    orbit.updateProjectionMatrix();
     requestDraw();
   }
   let wasNarrow=isNarrow();
@@ -340,8 +347,13 @@ export async function kitchen({reduced, failed}) {
     if (wasNarrow!==isNarrow()) {wasNarrow=isNarrow();viewpoint(view,false);}
   });
   resizeObserver.observe(root);
-  controls.addEventListener('start',()=>{transition=null;});
-  controls.addEventListener('change',requestDraw);
+  let gesture=false;
+  controls.addEventListener('start',()=>{transition=null;gesture=true;});
+  controls.addEventListener('end',()=>{gesture=false;});
+  controls.addEventListener('change',()=>{
+    if (gesture) following=true;
+    requestDraw();
+  });
   canvas.addEventListener('keydown',e=>{
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-','Home'].includes(e.key)) return;
     e.preventDefault();transition=null;
@@ -349,7 +361,7 @@ export async function kitchen({reduced, failed}) {
     if (['+','=','-'].includes(e.key)) return zoom(e.key==='-'?1.14:.87);
     const a=controls.getAzimuthalAngle()+({ArrowLeft:-.12,ArrowRight:.12}[e.key]||0);
     const b=controls.getPolarAngle()+({ArrowUp:-.1,ArrowDown:.1}[e.key]||0);
-    camera.position.setFromSphericalCoords(controls.getDistance(),b,a).add(controls.target);
+    orbit.position.setFromSphericalCoords(controls.getDistance(),b,a).add(controls.target);
     controls.update();
   });
   root.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>viewpoint(el.dataset.view));
@@ -359,21 +371,32 @@ export async function kitchen({reduced, failed}) {
   byId('tags').onchange=requestDraw;
   const paths=byId('lines').querySelectorAll('path'),dots=byId('lines').querySelectorAll('circle');
   const tags=[byId('pan'),byId('burner')];
+  const tagSizes=new Map();
+  const measureTags=new ResizeObserver(entries=>{
+    for (const entry of entries) {
+      const box=entry.borderBoxSize[0];
+      if (box.inlineSize && box.blockSize) tagSizes.set(entry.target,box);
+    }
+    requestDraw();
+  });
+  tags.forEach(tag=>measureTags.observe(tag,{box:'border-box'}));
   const burnerLabel=v(0,0,0);
   function label(i,point,show) {
     const tag=tags[i],line=paths[i];
     point.project(camera);
-    const w=root.clientWidth,h=root.clientHeight, x=(point.x+1)*w/2, y=(1-point.y)*h/2;
-    tag.hidden=!show || !byId('tags').checked || point.z>1 || x<4 || x>w-4 || y<4 || y>h-4;
-    dots[i].style.display=tag.hidden?'none':'';
+    const w=width,h=height, x=(point.x+1)*w/2, y=(1-point.y)*h/2;
+    const hide=!show || !byId('tags').checked || point.z>1 || x<4 || x>w-4 || y<4 || y>h-4;
+    if (tag.hidden!==hide) tag.hidden=hide;
+    dots[i].style.display=hide?'none':'';
+    if (hide) {line.setAttribute('d','');return;}
     dots[i].setAttribute('r',w<480?3:4);
-    if (tag.hidden) {line.setAttribute('d','');return;}
     dots[i].setAttribute('cx',x);dots[i].setAttribute('cy',y);
-    const side=i===0?1:-1, tw=tag.offsetWidth;
+    const size=tagSizes.get(tag);
+    const side=i===0?1:-1, tw=size?.inlineSize ?? tag.offsetWidth;
     const left=clamp(x+side*w*.12-(i?tw:0),8,w-tw-8);
     const top=clamp(y+side*-h*.155-18,58,h-87);
     tag.style.transform='translate('+Math.round(left)+'px,'+Math.round(top)+'px)';
-    const anchor=left+(i?tw:0),middle=top+tag.offsetHeight/2;
+    const anchor=left+(i?tw:0),middle=top+(size?.blockSize ?? tag.offsetHeight)/2;
     line.setAttribute('d','M'+x+' '+y+' l.1 .1 M'+x+' '+y+' L'+(anchor-side*16)+' '+middle+' H'+anchor);
   }
   function requestDraw() {
@@ -384,26 +407,36 @@ export async function kitchen({reduced, failed}) {
     frame=0;
     if (document.hidden || renderer.getContext().isContextLost()) return;
     const move=pos.playing && !reduced();
-    if (!dirty && !transition && !personMotion && !panMotion && now-lastDraw<32) {
+    if (!dirty && !following && !transition && !personMotion && !panMotion && now-lastDraw<32) {
       frame=requestAnimationFrame(draw);return;
     }
-    const updateTags=dirty || !!transition || !!panMotion;
+    const dt=clamp(now-lastDraw,1,32);
+    const updateTags=dirty || following || !!transition || !!panMotion;
     dirty=false;lastDraw=now;
     if (transition) {
       const a=ease(clamp((now-transition.time)/450,0,1));
-      camera.position.lerpVectors(transition.start,transition.nextCamera,a);
+      orbit.position.lerpVectors(transition.start,transition.nextCamera,a);
       controls.target.lerpVectors(transition.from,transition.nextTarget,a);
       controls.update();
       if (a>=1) transition=null;
     }
     // Apply the same room boundary to gestures, keyboard and preset changes.
     // Allow clearance below the 3 m wall tops and inside the left window sill.
-    const eyeX=clamp(camera.position.x,-1.78,1.91);
-    const eyeY=Math.min(camera.position.y,2.93);
-    if (eyeX!==camera.position.x || eyeY!==camera.position.y) {
-      camera.position.set(eyeX,eyeY,camera.position.z);
+    const eye=orbit.position;
+    const eyeX=clamp(eye.x,-1.78,1.91);
+    const eyeY=Math.min(eye.y,2.93);
+    if (eyeX!==eye.x || eyeY!==eye.y) {
+      eye.set(eyeX,eyeY,eye.z);
       controls.update();
     }
+    // A short time-based filter bridges sparse pointer events without adding
+    // momentum past the requested pose. Stop at sub-pixel precision.
+    if (following && !reduced()) {
+      camera.position.lerp(eye,1-Math.exp(-dt/32));
+      following=camera.position.distanceTo(eye)>controls.getDistance()*.00009;
+    } else following=false;
+    if (!following) camera.position.copy(eye);
+    camera.lookAt(controls.target);
     let gait=0,heading=-.5;
     if(personMotion) {
       const t=clamp(((personMotion.hold ?? now)-personMotion.time)/personMotion.duration,0,1);
@@ -414,15 +447,15 @@ export async function kitchen({reduced, failed}) {
       heading=T.MathUtils.lerp(-.5,(leaving?Math.PI:0)-aisleAngle(travel),turn);
       gait=turn;
       if (t===1) personMotion=null;
-      renderer.shadowMap.needsUpdate=true;
+      if (!personMotion || personMotion.hold==null) renderer.shadowMap.needsUpdate=true;
     }
     if(panMotion) {
       const t=clamp(((panMotion.hold ?? now)-panMotion.time)/panMotion.duration,0,1);
       pan=T.MathUtils.lerp(panMotion.start,pos.pot?0:1,ease(t));
       if (t===1) panMotion=null;
-      renderer.shadowMap.needsUpdate=true;
+      if (!panMotion || panMotion.hold==null) renderer.shadowMap.needsUpdate=true;
     }
-    if (personMotion || renderer.shadowMap.needsUpdate)
+    if (renderer.shadowMap.needsUpdate)
       cook(travel,heading,travel*Math.PI*7,gait);
     dial.rotation.y=[0,.72,1.49,2.25][pos.heat];
     pot.position.set(-.11+pan*.39,.985+Math.sin(pan*Math.PI)*.14,-.248);
@@ -435,19 +468,19 @@ export async function kitchen({reduced, failed}) {
       label(0,pot.position.clone().add(v(.075,.098,.108)),pos.pot);
       // Position the marker just outside the flame, leaving the jets visible
       // even when the operator rotates the scene or uses a narrow display.
-      const angle=controls.getAzimuthalAngle()-.98;
+      const angle=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z)-.98;
       burnerLabel.set(-.11+.114*Math.sin(angle),.943,-.248+.114*Math.cos(angle));
       label(1,burnerLabel,!!pos.heat);
     }
     const moving = [personMotion, panMotion].some(motion=>motion && motion.hold==null);
-    if ((move && pos.heat || transition || moving) && !frame) frame=requestAnimationFrame(draw);
+    if ((move && pos.heat || transition || moving || following) && !frame) frame=requestAnimationFrame(draw);
   }
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed('三维画面已中断，请刷新页面恢复');});
   document.addEventListener('visibilitychange',()=>{if (!document.hidden) requestDraw();});
   window.addEventListener('pageshow',requestDraw);
   window.addEventListener('pagehide',e=>{
     if (e.persisted) return;
-    resizeObserver.disconnect();controls.dispose();
+    resizeObserver.disconnect();measureTags.disconnect();controls.dispose();
     cancelAnimationFrame(frame);
     scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     environment.dispose();renderer.dispose();
@@ -459,7 +492,10 @@ export async function kitchen({reduced, failed}) {
     // An explicit manual change while paused can still animate into its new pose.
     for (const motion of [personMotion,panMotion]) {
       if (!motion) continue;
-      if (pos.playing && !next.playing) motion.hold=time;
+      if (pos.playing && !next.playing) {
+        motion.hold=time;
+        renderer.shadowMap.needsUpdate=true;
+      }
       if (next.playing && motion.hold!=null) {
         motion.time+=time-motion.hold;
         delete motion.hold;
