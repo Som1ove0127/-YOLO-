@@ -20,7 +20,7 @@ def run():
     from PySide6.QtCore import QEvent
     from PySide6.QtWidgets import QApplication, QMessageBox
     from stove_guard.auth import AuthService
-    from stove_guard.profiles import FLAME
+    from stove_guard.profiles import FLAME, installed_fusions, FUSION_NAMES
     from stove_guard.storage import Storage
 
     app = QApplication([sys.argv[0]])
@@ -62,7 +62,7 @@ def run():
         return result[0]
 
     def capture(name, widget=win):
-        until = time.monotonic() + 1.5
+        until = time.monotonic() + .65
         wait(lambda: time.monotonic() > until, "paint")
         if widget is win:
             print(name, js("document.readyState + ' ' + document.body.innerText.slice(0,35)"))
@@ -102,12 +102,30 @@ def run():
         login("admin")
         assert win.command == "start"
         capture("console")
+        assert win.health_button.isEnabled()
+        from stove_guard.web.pages import PAGES
+        for path in [p.path for p in PAGES.values()] + ["/account"]:
+            js(f"window.probe=0;fetch('{path}').then(r=>window.probe=r.status)")
+            wait(lambda: js("window.probe") == 200, path)
+        print("PASS authenticated GET", len(PAGES)+1, "pages")
+        health = ui["StatusDialog"](win)
+        health.show()
+        wait(lambda: "更新" in health.timestamp.text(), "asynchronous resource sample")
+        assert "全局配置" in health.details.text()
+        capture("status-panel", health)
+        health.accept()
+        assert not health.timer.isActive()
+        win.resize(760,570)
+        capture("compact")
+        assert win.health_button.isVisible() and win.readout.width() > 100
+        win.resize(1130,740)
         win.web.setUrl(ui["QUrl"](owner.url + "models"))
         wait(lambda: js("!!document.querySelector('[data-host-resources]')"), "models")
-        wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r18_flame_s_42", "R18S primary")
+        wait(lambda: js("document.querySelector('[data-mv-run]')?.value") == "r18_flame_s_42", "R18S historical curve")
         assert js("document.body.innerText.includes('火焰定位复测')")
         assert js("document.body.innerText.includes('专项复核')")
         assert js("document.documentElement.scrollWidth <= window.innerWidth")
+        assert js("document.body.innerText.includes('57.70%')")
         capture("flame-evidence")
         js("var groups=document.querySelector('[data-focus-groups]');groups.open=true;groups.scrollIntoView()")
         assert js("groups.querySelectorAll('tbody tr').length") == 6
@@ -160,14 +178,30 @@ def run():
         assert js("document.querySelector('[data-mv-run]').value") == "pot_r15"
         js("var splitSelect=document.querySelector('[data-mv-split]');splitSelect.value='old_val';splitSelect.dispatchEvent(new Event('change'))")
         assert js("document.querySelector('[data-mv-kpis] strong').textContent") == "未测"
+        target = target.parent if target.name == "desktop" else target
+        primary = "未配置"
         if (target / "models/runs/r13v21_flame_balance/blend50.pt").is_file():
+            available = installed_fusions(target)
             primary = "R18S" if (target / "models/runs/r18_flame_s_42/weights/best.pt").is_file() else "R13"
-            assert js(f"document.body.innerText.includes('火焰 {primary} · 0.45')")
+            if available:
+                primary = FUSION_NAMES[available[0]]
+                assert js("document.querySelectorAll('.inference-preset').length===3")
+            assert js(f"document.body.innerText.includes('火焰 {primary}')")
+            if {"em_tta", "quad_p"} <= set(available):
+                original = owner.service.settings
+                for choice in ("em_tta", "r19-u2-recover", "quad_p"):
+                    expected = FLAME.get(choice, "@" + choice)
+                    js(f"""document.querySelector('.inference-preset input[value="{choice}"]').form.requestSubmit()""")
+                    wait(lambda: owner.service.settings["weights_path"] == expected and js(
+                        f"""!!document.querySelector('.inference-preset[data-selected="true"]')
+                         && !document.querySelector('.inference-preset input[value="{choice}"]')"""),
+                         f"quick select {choice}")
+                    assert all(owner.service.settings[k] == v for k, v in original.items() if k != "weights_path")
             assert js("document.body.innerText.includes('锅具 R15 · 0.35')")
             js("Array.from(document.querySelectorAll('summary')).find(n=>n.innerText.includes('降低阈值')).click()")
             assert js("document.body.innerText.includes('23.4%–59.3%')")
         assert js("document.documentElement.scrollWidth <= innerWidth")
-        if js("!!document.querySelector('[name=weights_path] option[value=r19-u2-stove]')"):
+        if js("!!document.querySelector('select[name=weights_path] option[value=r19-u2-stove]')"):
             for choice in ("r19-u2-stove", "r19-u2-recover", "r19-u2-dim", "auto"):
                 js(f"""(() => {{
                     const input = document.querySelector('select[name=weights_path]');
@@ -175,7 +209,7 @@ def run():
                     input.value = '{choice}';
                     input.form.requestSubmit();
                 }})()""")
-                desired = choice.upper() if choice != "auto" else "R18S"
+                desired = choice.upper() if choice != "auto" else primary
                 expected = "" if choice == "auto" else FLAME[choice]
                 wait(lambda: owner.service.settings["weights_path"] == expected and js(
                     "document.readyState === 'complete' && !document.documentElement.dataset.previousModelPage && "
@@ -237,13 +271,27 @@ def run():
             with patch.object(win.tray, "showMessage") as message:
                 event = owner.storage.open_event(camera_id="1", source_kind="live",
                                                  started_at=datetime.now(timezone.utc).isoformat())
-                win.check_alerts()
-                win.check_alerts()
+                win.poll()
+                wait(lambda: message.called, "background alert")
+                win.poll()
+                wait(lambda: win.alert_job is None, "no duplicate")
                 assert message.call_count == 1
                 win.tray.messageClicked.emit()
                 wait(lambda: win.web.url().path() == f"/events/{event}" and win.signed_in, "notification detail")
                 assert win.isVisible()
-        print("PASS login/logout, roles, remember/forget, settings, tray available =", win.tray.isVisible(),
+        win.showMinimized()
+        wait(lambda: win.isMinimized() or not win.isVisible(), "minimize")
+        win.restore()
+        wait(lambda: win.isVisible() and not win.isMinimized(), "restore")
+        wait(lambda: win.signed_in and win.switch.isEnabled() and
+             js("!!document.getElementById('record-info')") if win.tray.isVisible() else win.signed_in,
+             "page ready before recovery")
+        win.renderer_exited()
+        wait(lambda: win.signed_in and win.web.url().path()=="/" and not win.retry.isVisible(), "renderer recovery")
+        had_tray = win.tray.isVisible()
+        win.quit_client()
+        assert not win.isVisible() and not win.timer.isActive() and not win.tray.isVisible()
+        print("PASS login/logout, roles, remember/forget, settings, tray available =", had_tray,
               "monitor start/stop, output =", out)
     finally:
         win.timer.stop()
@@ -253,6 +301,7 @@ def run():
         win.deleteLater()
         app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         owner.close()
+        assert not ui["existing_console"](port)
 
 
 if __name__ == "__main__":

@@ -26,15 +26,15 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "preview_fps": 5.0,
     "weights_path": "",
     "cookware_weights_path": "",
-    "coco_model": "人体模型路径",
-    "device": "推理设备（cpu 或 0）",
+    "coco_model": "models/pretrained/yolo11n.pt",
+    "device": "cpu",
     "imgsz": 640,
     "low_light": False,
     "stove_zoom": False,
     "flame_heuristic": True,
-    "rule_version": "规则版本",
-    "model_version": "模型版本",
-    "zone_version": "区域版本",
+    "rule_version": "rules-v1",
+    "model_version": "auto",
+    "zone_version": "zones-v1",
 }
 
 SETTING_LABELS = {

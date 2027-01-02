@@ -122,7 +122,7 @@ def render(root: Path) -> str:
     ))
     control = f'''<section class="mv-shell" id="training-analysis" aria-labelledby="mv-title">
       <div class="mv-heading"><div><span class="mv-eyebrow">MODEL LAB · OFFLINE EVIDENCE</span>
-      <h2 id="mv-title">训练分析台</h2><p>下方为单模型开发留出结果。切换图表不会改变检测配置。</p></div>
+      <h2 id="mv-title">训练分析台</h2><p>历史单模型实验 · 初始曲线为 R18S，当前全局配置见页首。切换图表不会改变检测配置。</p></div>
       <span class="mv-local"><i></i>本地记录 · 离线可用</span></div>
       <div class="mv-stat-grid">{summary}</div>
       <p class="mv-provenance"><strong>R18S + R13 暖色复查 · 组合复测</strong>　输入 640 / 960，阈值 0.45。

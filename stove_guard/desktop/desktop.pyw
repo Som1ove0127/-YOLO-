@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import logging
 import http.client
 import os
 from pathlib import Path
@@ -26,11 +28,12 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon,
-                               QPushButton)
+                               QPushButton, QProgressBar, QSizePolicy)
 from PySide6.QtWebEngineCore import QWebEngineUrlRequestInterceptor, QWebEngineProfile, QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 HOST = "127.0.0.1"
+from client_status import StatusDialog, NOTES, loading_progress
 from client_ui import NAME, Preferences, SettingsDialog, Startup, close_question, monitor_summary, new_alerts
 
 
@@ -101,6 +104,9 @@ def initialize_user(auth):
 class Console:
     server = service = storage = None
 
+    def __init__(self):
+        self.jobs = ThreadPoolExecutor(max_workers=2, thread_name_prefix="desktop")
+
     def open(self, root, port, splash=None):
         self.url = f"http://{HOST}:{port}/"
         if existing_console(port):
@@ -118,7 +124,10 @@ class Console:
             _ensure_default_target(self.storage)
             _ensure_synthetic_camera(self.storage, speed=1)
         if splash:
-            splash.step(3, "正在启动本机服务")
+            config = self.service.detector_profile({})
+            required = (config.weights, *config.flame_helpers, config.coco_model, config.cookware_weights)
+            present = sum(bool(file and Path(file).is_file()) for file in required)
+            splash.step(3, f"本地权重文件 {present}/{len(required)} · 开始检测时加载")
         site = create_app(storage=self.storage, service=self.service, auth=auth, notifier=notifier, root=root)
         self.server = run_server(site, HOST, port, before_start=self.service.prepare_console)
         return True
@@ -126,6 +135,7 @@ class Console:
     def close(self):
         from contextlib import ExitStack
 
+        self.jobs.shutdown(wait=True, cancel_futures=True)
         with ExitStack() as cleanup:
             if self.storage:
                 cleanup.callback(self.storage.close)
@@ -162,12 +172,24 @@ class Window(QMainWindow):
         self.command = None
         self.signed_in = False
         self.setWindowTitle(NAME)
-        self.setMinimumSize(780, 560)
+        self.setMinimumSize(640, 440)
+        self.alert_job = None
+        self.retry_count = 0
+        self.page_generation = 0
+        self.recovery = QTimer(self)
+        self.recovery.setSingleShot(True)
+        self.recovery.timeout.connect(self.home)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1440, int(screen.width()*.92)), min(940, int(screen.height()*.9)))
         geometry = self.prefs.store.value("geometry")
         if geometry:
             self.restoreGeometry(geometry)
+        if not self.isMaximized():
+            available = self.screen().availableGeometry()
+            self.resize(self.size().boundedTo(available.size()))
+            rect = self.frameGeometry()
+            if not available.contains(rect.center()):
+                self.move(available.center() - self.rect().center())
         # A named profile preserves local display choices and the optional username only.
         # Session cookies live in memory. Never persist credentials across launches.
         profile = QWebEngineProfile(f"StoveGuard-{port}", self)
@@ -187,7 +209,33 @@ class Window(QMainWindow):
         self.statusBar().setSizeGripEnabled(False)
         self.readout = QLabel()
         self.readout.setStyleSheet("padding: 4px 10px;")
+        self.readout.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.statusBar().addWidget(self.readout, 1)
+        self.progress = QProgressBar()
+        self.progress.setFixedSize(92, 12)
+        self.progress.setAccessibleName("检测能力加载进度")
+        self.progress.setTextVisible(False)
+        self.progress.hide()
+        self.statusBar().addPermanentWidget(self.progress)
+        self.retry = QPushButton("重新连接")
+        self.retry.clicked.connect(self.home)
+        self.retry.hide()
+        self.statusBar().addPermanentWidget(self.retry)
+        self.health_button = QPushButton("运行状态")
+        self.health_button.setEnabled(False)
+        self.health_button.clicked.connect(self.show_status)
+        self.health_button.setToolTip("查看当前模型、处理帧数与整机负载")
+        self.statusBar().addPermanentWidget(self.health_button)
+        self.statusBar().setStyleSheet("""
+            QStatusBar {background:#f5f8f5;border-top:1px solid #d5e1d8}
+            QStatusBar::item {border:0}
+            QLabel {color:#254436}
+            QPushButton {color:#204938;border:1px solid transparent;border-radius:5px;padding:4px 8px}
+            QPushButton:hover,QPushButton:focus {background:#e2eee6;border-color:#669983}
+            QPushButton:disabled {color:#64736b}
+            QProgressBar {background:#dde6e0;border:0;border-radius:4px}
+            QProgressBar::chunk {background:#397653;border-radius:4px}
+        """)
         for title, slot in [("客户端设置", self.settings_dialog), ("关于灶安", self.about)]:
             button = QPushButton(title)
             button.setFlat(True)
@@ -195,7 +243,7 @@ class Window(QMainWindow):
             self.statusBar().addPermanentWidget(button)
         self.web.settings().setAttribute(self.web.settings().WebAttribute.FullScreenSupportEnabled, True)
         self.web.page().fullScreenRequested.connect(self.fullscreen)
-        self.web.page().renderProcessTerminated.connect(lambda *_: self.statusBar().showMessage("画面进程已退出，按 F5 重载"))
+        self.web.page().renderProcessTerminated.connect(self.renderer_exited)
         self.tray = QSystemTrayIcon(QApplication.windowIcon(), self)
         self.tray.setToolTip(NAME)
         self.menu = QMenu(self)
@@ -220,9 +268,9 @@ class Window(QMainWindow):
         if self.tray.isSystemTrayAvailable():
             self.tray.show()
         self.timer = QTimer(self)
-        self.timer.timeout.connect(self.check_alerts)
+        self.timer.timeout.connect(self.poll)
         self.timer.start(1500)
-        self.check_alerts()
+        self.poll()
         self.home()
 
     def fullscreen(self, request):
@@ -239,22 +287,61 @@ class Window(QMainWindow):
     def home(self):
         self.web.setUrl(QUrl(self.console.url))
 
+    def renderer_exited(self, *args):
+        if not self.timer.isActive():
+            return
+        if self.isFullScreen():
+            self.statusBar().show()
+            self.showMaximized() if getattr(self, "was_maximized", False) else self.showNormal()
+        self.loading()
+        self.retry.show()
+        # Never replay a POST or resubmit a user action after renderer loss.
+        if self.retry_count:
+            self.statusBar().showMessage("页面进程再次退出，请点击重新连接", 8000)
+            return
+        self.retry_count = 1
+        self.statusBar().showMessage("页面进程中断，正在恢复总览…", 4500)
+        self.recovery.start(750)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "readout"):
+            QTimer.singleShot(0, self, self.fit_status)
+
+    def fit_status(self):
+        self.readout.setText(self.readout.fontMetrics().elidedText(
+            self.readout.toolTip(), Qt.TextElideMode.ElideRight, max(60, self.readout.width()-22)))
+
+    def show_status(self):
+        if self.signed_in:
+            dialog = StatusDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
+
     def loading(self):
+        self.recovery.stop()
+        self.page_generation += 1
+        self.health_button.setEnabled(False)
         self.admin = self.signed_in = False
         self.switch.setEnabled(False)
 
     def loaded(self, ok):
         # An HTTP 401 after a bad password still has a usable login form.
+        self.retry.setVisible(not ok)
+        if ok:
+            self.retry_count = 0
         if not ok and self.web.url().path() != "/login":
             self.statusBar().showMessage("页面未加载完成，请检查本机服务，按 F5 重试", 7000)
+        generation = self.page_generation
         self.web.page().runJavaScript("""
             document.body?.dataset.authenticated === 'true'
                 ? (document.body.dataset.admin === 'true' ? 'admin' : 'user') : 'guest'
-        """, self.session_state)
+        """, lambda role: self.session_state(role) if generation == self.page_generation else None)
 
     def session_state(self, role):
         self.admin = role == "admin"
         self.signed_in = role in ("admin", "user")
+        self.health_button.setEnabled(self.signed_in)
         self.switch.setEnabled(True)
         self.update_status()
 
@@ -270,7 +357,7 @@ class Window(QMainWindow):
         self.restore()
         mode = "客户端管理本机服务" if self.console.server else "连接已有服务，退出客户端不会停止该服务"
         QMessageBox.about(self, "关于灶安", f"<b>{NAME}　{__version__}</b><p>基于YOLO的灶台离人干烧预警系统的设计与实现</p>"
-                          f"<p>{mode}<br>{self.console.url}</p>系统提示离人用火风险，不能确认锅内是否已干烧。")
+                          f"<p>{mode}<br>{self.console.url}</p><b>本版更新</b><p>{NOTES.replace(chr(10), '<br>')}</p>系统提示离人用火风险，不能确认锅内是否已干烧。")
 
     def monitor_action(self):
         self.restore()
@@ -318,6 +405,7 @@ class Window(QMainWindow):
     def update_status(self):
         self.command = None
         label = "打开监测开关"
+        show_progress = False
         if not self.console.service:
             title, detail = "连接已有服务", "由独立服务管理监测"
         else:
@@ -328,6 +416,15 @@ class Window(QMainWindow):
                 self.command = "start" if monitor["state"] == "stopped" else "stop"
                 label = "开始监测…" if self.command == "start" else "停止监测…"
             if self.signed_in:
+                image = self.console.service.images.activity()
+                ready, total = loading_progress(status, image)
+                if total:
+                    self.progress.setRange(0, total)
+                    self.progress.setValue(ready)
+                    self.progress.setToolTip(f"检测能力 {ready}/{total} · 每路包含火焰、人体和锅具")
+                    show_progress = True
+                if image["busy"]:
+                    detail = f"图片检测中 · {detail}"
                 for key, group in (("monitor_settings", "正式监测"), ("replay_settings", "分析")):
                     if key == "replay_settings" and monitor["mode"] != "replay":
                         continue
@@ -340,25 +437,48 @@ class Window(QMainWindow):
                     detail += f"   ·   仿真压缩计时 {limits} 秒"
             else:
                 detail = "请登录查看详情"
+        self.progress.setVisible(show_progress)
         self.switch.setText(label)
         self.tray_state.setText(title)
         self.tray.setToolTip(f"{NAME} · {title}")
         message = f"{title}    ·    {detail}"
         self.readout.setToolTip(message)
-        self.readout.setText(self.readout.fontMetrics().elidedText(
-            message, Qt.TextElideMode.ElideRight, max(340, self.width() - 240)))
+        self.fit_status()
 
-    def check_alerts(self):
+    def poll(self):
         self.update_status()
-        if not self.console.storage:
+        if self.console.storage and self.alert_job is None:
+            self.alert_job = self.console.jobs.submit(self.read_alerts, self.console.storage)
+            QTimer.singleShot(60, self, self.consume_alerts)
+
+    def consume_alerts(self):
+        if not self.timer.isActive() or self.alert_job is None:
             return
-        rows = self.console.storage.query(
+        if not self.alert_job.done():
+            QTimer.singleShot(100, self, self.consume_alerts)
+            return
+        job, self.alert_job = self.alert_job, None
+        try:
+            rows, faults = job.result()
+        except Exception:
+            logging.exception("无法读取桌面提醒")
+            self.statusBar().showMessage("提醒状态读取失败，稍后自动重试", 3000)
+            return
+        self.check_alerts(rows, faults)
+
+    @staticmethod
+    def read_alerts(storage):
+        rows = storage.query(
             "SELECT id,source_kind,current_level,repeat_count,quiet_until,exempt_until FROM events "
             "WHERE source_kind='live' AND ended_at IS NULL")
+        faults = storage.query(
+            "SELECT camera_id,outage_since,event_id FROM live_checkpoints WHERE warned=1 AND outage_since IS NOT NULL")
+        return rows, faults
+
+    def check_alerts(self, rows, interrupted):
         self.notified, pending = new_alerts(rows, self.notified)
-        faults = {(r["camera_id"], r["outage_since"]): r["event_id"] for r in self.console.storage.query(
-            "SELECT camera_id,outage_since,event_id FROM live_checkpoints WHERE warned=1 AND outage_since IS NOT NULL"
-        ) if not r["event_id"] or r["event_id"] in self.notified}
+        faults = {(r["camera_id"], r["outage_since"]): r["event_id"] for r in interrupted
+                  if not r["event_id"] or r["event_id"] in self.notified}
         fresh = faults.keys() - self.outages
         self.outages = set(faults)
         if self.isActiveWindow() or not self.prefs.notify() or not self.tray.isVisible():
@@ -429,6 +549,8 @@ class Window(QMainWindow):
             self.prefs.store.setValue("geometry", self.saveGeometry())
         self.prefs.store.sync()
         self.timer.stop()
+        self.recovery.stop()
+        self.web.stop()
         self.tray.hide()
         event.accept()
         QApplication.quit()
@@ -505,6 +627,9 @@ def main():
         ipc.close()
         if window:
             window.timer.stop()
+            window.recovery.stop()
+            window.tray.hide()
+            window.web.stop()
             window.web.deleteLater()
             app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         console.close()

@@ -1,6 +1,7 @@
 """Camera acquisition, reconnection, frame processing and health reporting."""
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Callable
 
@@ -9,6 +10,7 @@ from .runtime import CameraRuntime, DEMO_FPS, _now_iso
 from .state_machine import RiskResult, RiskState, Tick
 from .source_kind import source_kind
 from .temporal import Observation, TemporalFilter, overlay
+from .event_reporting import decision_note
 
 
 class CameraWorker:
@@ -180,6 +182,7 @@ class CameraWorker:
                     self._on_fault(runtime, "stalled", "画面处理超时，正在重新确认现场")
                     continue
                 runtime.heartbeat = now
+            limits = runtime.machine.thresholds
             tick = observation.to_tick(risk_ts)
             try:
                 result = runtime.machine.update(tick)  # type: ignore[union-attr]
@@ -200,8 +203,17 @@ class CameraWorker:
                 break
             effects = runtime.recorder.apply(result, observation, jpeg, now=ts,
                                              clock_rate=source.speed if simulation else 1.0) if runtime.recorder else {}
+            decision = ""
+            if (result.state is RiskState.RISK_ALERT and observation.valid and not result.clearance_pending
+                    and result.level.value != "none"):
+                decision = decision_note(result, observation, limits)
+                if not observation.simulated and effects.get("action") in {"opened", "escalated"}:
+                    try:
+                        self.storage.add_event_action(effects["event_id"], action="decision", detail=decision)
+                    except Exception:
+                        # The alert was committed. A lost note should not stop the camera.
+                        logging.exception("无法保存事件 %s 的分级依据", effects["event_id"])
             if simulation and effects.get("action") in {"opened", "escalated"}:
-                limits = runtime.machine.thresholds
                 self.storage.add_event_action(effects["event_id"], action="simulation_position",
                     detail=f"仿真压缩计时 {limits.label()} · {source.speed:g} 倍速 · "
                            f"{result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
@@ -210,6 +222,7 @@ class CameraWorker:
                     detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · "
                            f"离人 {effects.get('elapsed_seconds', result.elapsed_seconds):.1f} 秒")
             latest = self._latest_state(runtime, result, observation, effects)
+            latest["decision"] = decision
             latest["source_meta"] = dict(packet.meta or {})
             summary = runtime.replay_summary
             if runtime.replay:
@@ -350,7 +363,7 @@ class CameraWorker:
             **runtime.latest,
             "state": RiskState.FAULT.value,
             "state_label": "监测不可用",
-            "flame": None, "person": None, "pot": None, "boxes": [],
+            "flame": None, "person": None, "pot": None, "boxes": [], "decision": "",
             "frame_flame": None, "frame_person": None, "clearance_pending": False,
             "flame_confidence": None, "person_confidence": None, "pot_confidence": None,
             "reason": detail,

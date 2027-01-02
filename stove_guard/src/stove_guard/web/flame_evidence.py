@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -521,9 +522,6 @@ def render(root: Path) -> str:
         return H.card("火焰定位复测", note)
 
     title, top = max(rows, key=lambda item: item[1]["map50_95"])
-    gap = .5 - top["map50_95"]
-    progress = "本开发集已达标" if gap <= 0 else (
-        "差距不足 0.01 个百分点" if gap < .0001 else f"距离目标还差 {gap * 100:.2f} 个百分点")
     lines = []
     for label, data in rows:
         point = data["operating_point"]
@@ -532,7 +530,7 @@ def render(root: Path) -> str:
                       f'{point["false_positive_images"]} / {point["negative_images"]}', data["sha256"][:10]])
     table = H.table(["训练版本", "mAP50", "mAP75", "mAP50–95", "误检框", "漏检框", "负图误检", "权重摘要"], lines)
     body = (
-        f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>　{progress}。主表列出单次推理，图片多尺度复查单独列出。</p>'
+        f'<p><strong>{title} · {top["map50_95"]:.2%}</strong>。主表列出单次推理，图片多尺度复查单独列出。</p>'
         + table + note + _views(root, accepted) + _focus(root, accepted) + _blue_pair(root, accepted)
         + _edge_review(root, accepted) + _kitchen_review(root, accepted)
         + _curves(root, accepted) + _views(root, accepted, ring=True) + _views(root, accepted, external=True) + _supplement(root, accepted) +
@@ -542,4 +540,24 @@ def render(root: Path) -> str:
         '<p>负图误检表示至少检出一个火焰框的无火图片数。权重摘要取 SHA-256 前 10 位。'
         '原 50 张验证图与 R18 训练图片重叠，未计入本表。本组结果只用于开发选型，不能代表家庭现场表现。</p>'
         '</details>')
-    return H.card("火焰定位复测", body, subtitle="754 张开发图 · mAP50–95 目标 50% · 不改变当前检测配置")
+    return H.card("火焰定位复测", body, subtitle="历史开发集 · 754 张开发图 · 不改变当前检测配置")
+
+
+def frozen_holdout(root: Path) -> str:
+    """Only display the archived report with its matching protocol and weights."""
+    path = root / "docs/evidence/flame_trials/eipm_frozen/holdout_results.json"
+    try:
+        raw = path.read_bytes().replace(b"\r\n", b"\n")
+    except OSError:
+        return ""
+    if hashlib.sha256(raw).hexdigest() != "01196a9a269a04a8dee1a6c739852ca88fd682ba89178e22b2fd2442d8a42c6d":
+        return ""
+    report = json.loads(raw)
+    test = report["test"]
+    row = test["results"][report["protocol"]["primary"]]
+    values = [f"{row[k]:.2%}" for k in ("map50", "map50_95", "precision", "recall")]
+    return H.card("E + M · 冻结测试集",
+        H.table(["方案", "mAP50", "mAP50–95", "精确率", "召回率"], [["双模型 · 6 次推理", *values]])
+        + f'<p class="muted">精确率与召回率取报告阈值 {row["threshold"]:.4f}，命中 {row["tp"]} 框、误检 {row["fp"]} 框、漏检 {row["fn"]} 框。'
+        '仅对应冻结版本的 E + M，与下方开发集的权重和数据不同，不可直接排名或作为当前现场表现。</p>',
+        subtitle=f'历史测试记录 · {test["images"]} 张图 · {test["targets"]} 个火焰框')

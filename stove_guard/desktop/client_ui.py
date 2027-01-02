@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
                                QFrame, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QVBoxLayout)
 
 from stove_guard import __version__
+from client_status import capabilities
 from stove_guard.storage import source_kind
 
 NAME = "灶安 StoveGuard"
@@ -98,11 +99,9 @@ def monitor_summary(status):
     ready, missing = 0, set()
     for camera in real:
         d = camera.get("detector") or {}
-        names = {str(n).lower() for n in d.get("class_names", [])}
         if d.get("error") or d.get("cookware_error"):
             return title, "模型异常 · 请检查模型配置"
-        flags = {"火焰": "flame" in names, "人体": "person" in names or d.get("person_backend_loaded"),
-                 "锅具": d.get("cookware_backend_loaded")}
+        flags = capabilities(d)
         ready += sum(bool(v) for v in flags.values())
         if camera.get("frames"):
             missing.update(key for key, valid in flags.items() if not valid)
@@ -152,6 +151,7 @@ class Startup(QFrame):
         brand = QLabel(NAME)
         brand.setObjectName("brand")
         row.addWidget(brand, 1)
+        row.addWidget(QLabel(f"v{__version__}"))
         layout.addLayout(row)
         layout.addSpacing(22)
         self.detail = QLabel()

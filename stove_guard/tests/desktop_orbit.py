@@ -105,7 +105,7 @@ def main(target, root):
                          worst=round(intervals[-1], 1)), flush=True)
         pump(.6)
         assert js("c.width===rest[0] && c.height===rest[1] && !gl.isContextLost()")
-        if mode != "playing":
+        if mode not in ("playing", "GPU playback + orbit"):
             js("times=[];recording=true")
             pump(.25)
             assert js("recording=false;times.length===0"), "still drawing after settling"
@@ -143,6 +143,44 @@ def main(target, root):
         """), flush=True)
         wait(lambda: js("hooked"), "render probe")
         assert js("hooked") is True, js("hooked")
+        if os.environ.get("SG_BENCH_VIDEO"):
+            # Only a local file explicitly passed by the operator. No production database.
+            from stove_guard.state_machine import Thresholds
+            clip = Path(os.environ["SG_BENCH_VIDEO"]).resolve(strict=True)
+            zones = json.loads(os.environ.get("SG_BENCH_ZONES", "{}"))
+            key = owner.storage.add_camera(name="本地回放", source="fileonce:"+str(clip), **zones)
+            owner.storage.update_camera(key, enabled=False)
+            owner.service.select_models({"device":"0", "weights_path":"@em_tta"})
+            owner.service.start_replay(key, compressed=True, thresholds=Thresholds(2,5,8))
+            runtime = owner.service._runtimes[str(key)]
+            wait(lambda: runtime.frames >= 3, "YOLO playback")
+            before = runtime.frames
+            js("$lab('voice').checked=false;$lab('play').click()")
+            drag("GPU playback + orbit")
+            assert runtime.frames > before and runtime.latest["state"] != "fault", runtime.error
+            print("Concurrent frames", runtime.frames-before)
+            for route in ("images","models","events","monitor","defense","simulation","defense"):
+                win.web.setUrl(ui["QUrl"](owner.url+route))
+                wait(lambda: js(f"location.pathname==='/{route}' && document.readyState==='complete'"), route)
+                pump(.2)
+            wait(lambda: runtime.latest.get("playback_ended"), "playback end")
+            events = owner.storage.list_events(source_kind="video")
+            print("Analyzed",runtime.frames,"frames, events",len(events))
+            assert events and runtime.replay_summary["valid_frames"] > 0
+            ident = events[0]["id"]
+            actions = owner.storage.event_actions(ident)
+            notes = [a["detail"] for a in actions if a["action"]=="decision"]
+            assert notes and "阈值" in notes[0]
+            print("Evidence", notes)
+            win.web.setUrl(ui["QUrl"](owner.url+f"events/{ident}"))
+            wait(lambda: js("!!document.querySelector('.decision-note')"), "historical evidence")
+            pump(.6)
+            if len(sys.argv)>2:
+                assert win.grab().save(sys.argv[2])
+            owner.service.stop_replay()
+            assert not runtime.is_running()
+            print("PASS GPU, orbit, navigation, playback, evidence and stop")
+            return
         drag("slow", True)
         js("$lab('home').click()")
         pump(.75)

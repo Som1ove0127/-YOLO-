@@ -130,6 +130,7 @@ class Launcher {
             string maintenance = Path.Combine(localData, "Maintenance.exe");
             File.Copy(Application.ExecutablePath, maintenance, true);
             using (var key = Registry.CurrentUser.CreateSubKey(Registration)) {
+                key.SetValue("DisplayVersion", typeof(Launcher).Assembly.GetName().Version.ToString(3));
                 key.SetValue("DisplayName", "灶安 StoveGuard");
                 key.SetValue("DisplayIcon", startup);
                 key.SetValue("InstallLocation", target);

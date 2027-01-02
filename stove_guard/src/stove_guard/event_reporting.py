@@ -42,3 +42,24 @@ def event_outcome(event):
     if reason in {"restart", "console_started", "console_started_standby"}:
         return "服务重启"
     return "已结束"
+
+
+def decision_note(result, observation, limits) -> str:
+    """Freeze the effective threshold and observed signals at this level change."""
+    level = result.level.value
+    target = getattr(limits, level + "_seconds")
+    prefix = f"{result.level_label} · 已观测离人 {result.elapsed_seconds:.1f} 秒，达到 {target:g} 秒阈值"
+    if observation.simulated:
+        return prefix + "。仿真脚本设定有火、无人。"
+    if observation.flame_source in {"heuristic", "color", "coco"}:
+        flame = "火焰为颜色辅助信号"
+    elif observation.frame_flame and observation.flame_confidence > 0:
+        flame = f"火焰置信度 {observation.flame_confidence:.1%}"
+    else:
+        flame = "火焰依据时间窗口判断，本帧无可用置信度"
+    pot = ("锅具待确认" if observation.pot_pending else "锅具状态未知" if observation.pot is None
+           else "未检出锅具" if not observation.pot else "检出锅具")
+    if observation.pot and observation.pot_confidence > 0:
+        pot += f" {observation.pot_confidence:.1%}"
+    return (prefix + "。连续判定灶台有火、作业区未检出人员。"
+            + flame + "，" + pot + "。")

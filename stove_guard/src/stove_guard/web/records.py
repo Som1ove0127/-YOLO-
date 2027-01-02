@@ -216,13 +216,16 @@ def register_records(router, site, render):
         if event is None:
             raise HTTPError(404, "记录不存在")
         action_labels = {
-            "ack": "已确认", "exempt": "限时豁免", "exemption_expired": "豁免到期",
+            "decision": "判定依据", "ack": "已确认", "exempt": "限时豁免", "exemption_expired": "豁免到期",
             "monitor_stop": "停止监测", "fault": "监测故障", "replay_position": "回放节点",
             "video_ended": "回放结束", "simulation_position": "仿真节点",
             "outage_alert": "中断核查提醒", "stream_restored": "监测恢复", "restart": "服务重启", "snapshot_failed": "截图未保存",
         }
         action_items = []
+        evidence = ""
         for row in site.storage.event_actions(int(event_id)):
+            if row.get("action") == "decision":
+                evidence = H.esc(row.get("detail"))
             label = action_labels.get(row.get("action"), row.get("action") or "处置")
             detail = f'<p class="muted">{H.esc(row.get("detail"))}</p>' if row.get("detail") else ""
             action_items.append(
@@ -257,6 +260,7 @@ def register_records(router, site, render):
         path = snapshot_path(site.service.snapshot_root, event.get("snapshot_path") or "")
         if path and path.is_file():
             snapshot = f'<img id="event-snapshot" class="snapshot" alt="触发时的{snapshot_title}" src="/api/snapshot/{int(event_id)}">'
+            snapshot += '<p class="muted">截图取自首次触发时刻。后续升级的置信度可能不同，分级依据见处置时间线。</p>'
             enlarge = '<button type="button" class="btn btn-small" data-enlarge="event-snapshot">放大查看</button>'
         elif event.get("camera_id") == "simulation-3d":
             snapshot = '<p class="muted">三维场景由浏览器实时绘制。仿真只保存状态和预警节点，具体时刻见处置时间线。</p>'
@@ -286,6 +290,12 @@ def register_records(router, site, render):
         ) + "</dl>"
         if event.get("camera_id") == "simulation-3d":
             info += '<p class="muted">此处日期时间为仿真结果保存时刻，离人时长按场景时间计算。</p>'
+        if event.get("source_kind") == "demo":
+            evidence = "本次离人时长来自仿真脚本，未运行检测模型。"
+        elif not evidence:
+            evidence = "该记录未保存分级判定依据，无法还原当时的阈值和置信度。"
+        info = (f'<section class="decision-note"><strong>最近一次分级依据</strong><p>{evidence}</p>'
+                '<small>锅具仅作辅助，画面无法确认锅内液位或温度。</small></section>' + info)
         versions = " · ".join(f"{title} {H.esc(event.get(key) or '—')}" for title, key in
                               [("规则", "rule_version"), ("模型", "model_version"), ("区域", "zone_version")])
         info += f'<details class="record-version"><summary>规则、模型与区域版本</summary><p>{versions}</p></details>'

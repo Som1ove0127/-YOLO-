@@ -122,3 +122,79 @@ def test_desktop_displays_both_tasks_and_keeps_live_fault_visible(desktop):
     assert summary(status)[0] == "视频源异常 · 分析结束"
     monitor.update(state="stopped")
     assert summary(status)[0] == "分析结束"
+
+
+def test_progress_tracks_capabilities_before_first_frame(desktop):
+    progress = desktop["loading_progress"]
+    idle = {"busy": False, "detector": {}}
+    demo = dict(source="synthetic:scenario", running=True)
+    camera = dict(source="0", running=True, detector={"class_names": ["flame"]})
+    status = {"cameras": [demo, camera]}
+    assert progress(status, idle) == (1, 3)
+    assert progress(status, dict(busy=True, detector={"class_names": ["person"]})) == (2, 6)
+    camera["state"] = "fault"
+    assert progress(status, idle) == (0, 0)
+    camera.update(state="monitoring", frames=1)
+    assert progress(status, idle) == (0, 0)
+    assert progress(status, dict(busy=True, detector={"error":"missing"})) == (0, 0)
+
+
+def test_new_install_default_profile(tmp_path):
+    from stove_guard.settings import SETTING_DEFAULTS
+    from stove_guard.model_runtime import detector_config
+    config = detector_config(SETTING_DEFAULTS, {}, None, project_root=tmp_path)
+    assert config.device == "cpu"
+    assert Path(config.coco_model) == tmp_path / "models/pretrained/yolo11n.pt"
+    assert not config.weights
+    assert SETTING_DEFAULTS["rule_version"] == "rules-v1"
+
+
+def test_legacy_labels_do_not_override_real_settings():
+    from unittest.mock import Mock
+    from stove_guard.service import MonitorService
+    service = Mock()
+    saved = {"device": "0", "model_version": "现场模型", "coco_model": "人体模型路径",
+             "rule_version": "规则版本", "zone_version": "区域版本"}
+    service.storage.get_settings.return_value = saved
+    config = MonitorService.load_settings(service)
+    assert config["device"] == "0" and config["model_version"] == "现场模型"
+    assert config["coco_model"] == "models/pretrained/yolo11n.pt"
+    assert config["zone_version"] == "zones-v1" and config["rule_version"] == "rules-v1"
+    assert saved["zone_version"] == "区域版本"
+
+
+def test_image_inference_retry_after_backend_failure(tmp_path):
+    from unittest.mock import Mock
+    import numpy as np
+    from stove_guard.detector import FrameDetection
+    from stove_guard.model_runtime import ImageAnalyzer, detector_config
+    from stove_guard.settings import SETTING_DEFAULTS
+    broken, good = Mock(), Mock()
+    broken.detect.side_effect = RuntimeError("backend unavailable")
+    good.detect.return_value = FrameDetection(ts=1, source="custom")
+    good.status.return_value = dict(mode="custom", class_names=["flame"], error="", cookware_error="",
+                                    person_backend_loaded=True, cookware_backend_loaded=False)
+    factory = Mock(side_effect=[broken, good])
+    config = detector_config(SETTING_DEFAULTS, {}, None, project_root=tmp_path)
+    analyzer = ImageAnalyzer(factory, lambda row: config, lambda: 1)
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    with pytest.raises(RuntimeError, match="backend unavailable"):
+        analyzer.detect_image(image)
+    assert analyzer.activity() == {"busy": False, "detector": {}}
+    assert analyzer.detect_image(image)["jpeg"]
+    assert factory.call_count == 2
+
+
+def test_event_explanation_separates_sources():
+    from dataclasses import replace
+    from stove_guard.event_reporting import decision_note
+    from stove_guard.state_machine import RiskResult, RiskState, WarningLevel, Thresholds
+    from stove_guard.temporal import Observation
+    result = RiskResult(RiskState.RISK_ALERT, 8.2, WarningLevel.NOTICE)
+    limits = Thresholds(8, 16, 24)
+    obs = Observation(1, True, True, False, flame_confidence=.65, frame_flame=True, flame_source="custom")
+    note = decision_note(result, obs, limits)
+    assert "8 秒阈值" in note and "65.0%" in note and "锅具状态未知" in note
+    assert "颜色辅助" in decision_note(result, replace(obs, flame_source="coco"), limits)
+    assert "时间窗口" in decision_note(result, replace(obs, frame_flame=False), limits)
+    assert "仿真脚本" in decision_note(result, replace(obs, simulated=True), limits)

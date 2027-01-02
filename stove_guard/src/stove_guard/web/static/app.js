@@ -869,7 +869,9 @@
     text(card.querySelector("[data-demo-note]"),meta.note || "按仿真脚本运行");
     text(card.querySelector("[data-demo-time]"),Number.isFinite(meta.virtual_t) ? "脚本进度 " + meta.virtual_t.toFixed(1) + " / " + Number(meta.timeline_end || 0).toFixed(1) + " 秒" : "等待场景");
     updateZoneOverlay(frame);
-    var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
+    var reason = card.querySelector("[data-reason]"); reason.className = state === "fault" ? "fault-line" : "reason"; text(reason,
+      healthy && !ended && camera.decision && !camera.clearance_pending ? camera.decision :
+      camera.fault_detail || camera.error || camera.reason || "等待监测服务启动");
     if (camera.outage_seconds != null) {
       text(reason, "监测中断 " + camera.outage_seconds + " 秒 · 已观测离人 " +
         Math.floor(camera.elapsed_seconds || 0) + " 秒 · " + (camera.fault_detail || "等待恢复"));

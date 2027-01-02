@@ -49,6 +49,18 @@ FUSION_LABELS = {"quad_p": "首选 · E + I + P + M · 等权四模型 · 16 次
 FUSION_THRESHOLDS = {"quad_p": .30, "em_tta": 0.4224224224224224}
 
 
+# Presets only select the fire detector. Camera/video overrides stay in force.
+PRESETS = {
+    "quad_p": ("高精度", "E + I + P + M", "四模型多尺度复查，适合单图与离线复核"),
+    "em_tta": ("均衡", "E + M", "双模型三视角融合，适合视频分析"),
+    U2_RECOVER: ("高性能", "E 单模型", "单次主检，优先减少逐帧耗时"),
+}
+
+
+def preset_key(config) -> str:
+    return config.flame_profile or model_key(config.weights, FLAME)
+
+
 def installed_fusions(root: Path) -> list[str]:
     return [key for key, paths in FUSIONS.items() if all((root / name).is_file() for name in paths)]
 

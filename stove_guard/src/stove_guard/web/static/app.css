@@ -262,6 +262,16 @@ body[data-theme="dark"] .pill-warn { border-color:rgba(240,194,101,.26); }
 body[data-theme="dark"] .pill-danger { border-color:rgba(255,138,149,.26); }
 body[data-theme="dark"] .pill-fault { border-color:rgba(195,164,245,.26); }
 
+/* 火焰推理模式 */
+.inference-presets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;margin:18px 0 10px}
+.inference-preset {display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:16px;border-radius:14px;border:1px solid var(--line)}
+.inference-preset[data-selected=true] {border-color:var(--accent);background:var(--accent-bg)}
+.inference-preset h3,.inference-preset p {margin:0}
+.inference-preset p {flex:1;color:var(--ink-2);font-size:14px}
+.inference-preset strong {font-variant-numeric:tabular-nums;color:var(--accent)}
+.decision-note {padding:12px 14px;background:var(--accent-bg);border-inline-start:3px solid var(--accent);border-radius:8px;line-height:1.7;overflow-wrap:anywhere}
+.decision-note p {margin:4px 0}
+
 /* ---------- 按钮 ---------- */
 .btn {
   display:inline-flex; align-items:center; justify-content:center; gap:7px;

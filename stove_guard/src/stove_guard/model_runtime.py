@@ -88,6 +88,11 @@ class ImageAnalyzer:
         self._image_detector: Detector | None = None
         self._image_config: DetectorConfig | None = None
 
+    def activity(self) -> dict:
+        """A read-only snapshot for the desktop. Never wait on an inference."""
+        detector = self._image_detector
+        return {"busy": self.lock.locked(), "detector": detector.status() if detector else {}}
+
     def detect_image(self, frame: np.ndarray, *, trial: bool = False, review: bool = False,
                      joint: bool = False, triple: bool = False,
                      burner: bool = False, equal_k: bool = False, quad: bool = False,
@@ -126,12 +131,19 @@ class ImageAnalyzer:
             if config.flame_profile and any(not Path(p).is_file() for p in (config.weights, *config.flame_helpers)):
                 raise RuntimeError("融合权重不完整，请在模型与数据中重新选择")
             if self._image_detector is None or self._image_config != config:
+                self.clear()
                 self._image_detector = self._factory(config)
                 self._image_config = config
             started = time.perf_counter()
-            result = self._image_detector.detect(frame, self.clock())
+            try:
+                result = self._image_detector.detect(frame, self.clock())
+            except Exception:
+                self.clear()
+                raise
             elapsed = (time.perf_counter() - started) * 1000
             status = self._image_detector.status()
+            if status.get("error") or status.get("cookware_error") or result.error.startswith("inference_failed"):
+                self.clear()  # Re-open on the next request after a failed load/inference.
             if config.flame_profile and (status["mode"] != "custom" or "flame" not in status["class_names"]
                                          or result.error.startswith("inference_failed")):
                 raise RuntimeError("融合检测失败，请检查所选模型文件与推理设备")

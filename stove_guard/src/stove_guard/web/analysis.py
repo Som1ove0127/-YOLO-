@@ -14,7 +14,7 @@ from ..storage import StorageError
 from . import html as H
 from .pages import register_page
 from .http import Request, Response
-from .model_panel import resources
+from ..telemetry import resources
 from .models_page import models_body
 
 

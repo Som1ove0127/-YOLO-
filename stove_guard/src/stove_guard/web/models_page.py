@@ -8,7 +8,7 @@ from pathlib import Path
 from ..profiles import FUSIONS, FUSION_LABELS, FUSION_NAMES, installed_fusions, FLAME, POT, model_key
 from ..storage import source_kind
 from . import html as H
-from .flame_evidence import render as render_flame_evidence
+from .flame_evidence import frozen_holdout, render as render_flame_evidence
 from .http import Request
 from .model_panel import panel
 from .training_view import render as render_training_view
@@ -166,7 +166,8 @@ def models_body(req: Request, site, code_root: Path) -> str:
         names = {str(name).casefold() for name in detector.get("class_names", [])}
         mode = str(detector.get("mode") or "unknown")
         flame_state = ("加载异常" if detector.get("error") else "等待加载" if not detector.get("loaded") else
-                       "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式")
+                       "火焰权重已加载" if mode == "custom" and names.intersection({"flame","gas-stove-flame","flame-under-pot"}) else
+                       "等待加载" if mode in {"none", "unknown", "unloaded", "custom"} else "颜色先验兜底" if mode == "heuristic" else "COCO 模式")
         if detector.get("weights"):
             name = FUSION_NAMES.get(detector.get("flame_profile"), model_key(detector["weights"], FLAME).upper())
             flame_state = name + " · " + flame_state
@@ -223,6 +224,7 @@ def models_body(req: Request, site, code_root: Path) -> str:
 <p class="hint">{choices}</p>
 <p class="hint">自动模式按首选、次选顺序使用完整组合，均缺失时沿用旧版单模型或暖色复查配置。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
 {panel(req, code_root, config, settings.get("low_light"))}
+{frozen_holdout(code_root)}
 {render_flame_evidence(code_root)}
 {training_html}<script src="{H.asset('training.js')}" defer></script>
 <section class="grid grid-2">

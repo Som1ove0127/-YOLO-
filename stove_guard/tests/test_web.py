@@ -853,7 +853,9 @@ def test_model_selection_and_diagnostics(site):
     sample = client.get("/api/resources").json()
     assert set(sample) <= {"gpu", "cpu", "ram", "used", "total"}
     assert all(isinstance(value, (int, float)) and value >= 0 for value in sample.values())
-    assert "全局检测配置" in client.get("/models").text
+    page = client.get("/models").text
+    assert "全局检测配置" in page
+    assert all(label in page for label in ("高精度", "均衡", "高性能", "冻结测试集"))
     assert "固定阈值与平均精度" in client.get("/models").text
     assert client.post("/models/select", form={}).status == 403
     form = dict(csrf=client.csrf, weights_path="../x.pt", cookware_weights_path="keep", confidence="0.50")
@@ -1767,3 +1769,41 @@ def test_admin_pages_and_persisted_voting_config(site):
     assert service.load_settings()["min_vote_samples"] == 4
     assert runtime.machine.thresholds.notice_seconds == 8
     assert service.thresholds().notice_seconds == 60
+
+
+def test_rapid_monitor_sessions_release_workers(site):
+    import time
+    service = site["service"]
+    for _ in range(10):
+        service.start()
+        worker = service._runtimes["1"]
+        until = time.monotonic() + 5
+        while not worker.frames and time.monotonic() < until:
+            time.sleep(.01)
+        assert worker.frames > 0
+        service.pause_monitor()
+        assert not worker.is_running() and worker.source is None and not service._runtimes
+
+
+def test_decision_history_and_legacy_records(site):
+    client, db = site["client"], site["storage"]
+    client.login("admin", "Admin12345")
+    event = db.open_event(camera_id="1", started_at=utc_now(), source_kind="video")
+    path = f"/events/{event}"
+    assert "未保存分级判定依据" in client.get(path).text
+    db.add_event_action(event, action="decision", detail="轻提示 8 秒")
+    db.add_event_action(event, action="decision", detail="警示 16 秒 <条件>")
+    text = client.get(path).text
+    assert "轻提示 8 秒" in text and "警示 16 秒 &lt;条件&gt;" in text
+    assert "<条件>" not in text and "未保存分级判定依据" not in text
+
+
+def test_report_requires_original_artifact(tmp_path):
+    from stove_guard.web.flame_evidence import frozen_holdout
+    root = Path(__file__).resolve().parents[1]
+    assert "57.70%" in frozen_holdout(root)
+    assert not frozen_holdout(tmp_path)
+    rel = Path("docs/evidence/flame_trials/eipm_frozen/holdout_results.json")
+    (tmp_path / rel).parent.mkdir(parents=True)
+    (tmp_path / rel).write_bytes((root / rel).read_bytes().replace(b"0.577", b"0.677"))
+    assert not frozen_holdout(tmp_path)

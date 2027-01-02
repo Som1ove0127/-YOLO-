@@ -1,6 +1,6 @@
 # 灶安 StoveGuard · 开发与运行
 
-[返回项目首页](../README.md) · [安装与运行](docs/安装与运行.md) · [测试报告](docs/测试报告.md) · [桌面端说明](docs/desktop_app_plan.md)
+[返回项目首页](../README.md) · [安装与运行](docs/安装与运行.md) · [版本与发布](docs/版本与发布.md) · [测试报告](docs/测试报告.md) · [桌面端说明](docs/desktop_app_plan.md)
 
 从仓库根目录进入 `stove_guard` 后执行以下命令。首次使用时按[首页的步骤](../README.md)创建虚拟环境并安装项目。只查看仿真和预警流程可直接使用首页的轻量安装方式。
 
@@ -20,13 +20,21 @@ $python = ".\.venv\Scripts\python.exe"
 
 | 用途 | 路径 | 说明 |
 | --- | --- | --- |
+| 四模型 E / 高性能单模型 | `models/runs/flame_focus_0101/recover/weights/best.pt` | 补标版 |
+| 四模型 I | `models/runs/flame_medium_0101/medium/weights/best.pt` | 中型网络 |
+| 四模型 P | `models/runs/flame_overlap_stage2/overlap/weights/best.pt` | 定位优化 |
+| 四模型 M | `models/runs/flame_oriented_next/oriented/weights/best.pt` | 旋转增强 |
+| 双模型 E | `models/runs/eipm_20270102_144908_144728/extension/to80/E/weights/best.pt` | 冻结版 |
+| 双模型 M | `models/runs/eipm_20270102_144908_144728/M/weights/best.pt` | 冻结版 |
 | 火焰 R18S | `models/runs/r18_flame_s_42/weights/best.pt` | YOLO11s，种子 42，默认置信度 0.45 |
 | 火焰 R13 | `models/runs/r13v21_flame_balance/blend50.pt` | 暖色明火复查与旧版回退 |
 | 锅具 R15 | `models/runs/r15_review_cookware/weights/best.pt` | 默认置信度 0.35 |
 | 人体 | `models/pretrained/yolo11n.pt` | COCO 人体类别 |
 | 蓝火辅助 V9 | `models/runs/flame_v9_composite/weights/best.pt` | 可选，用于已标定灶台的局部复查 |
 
-[权重选择规则](src/stove_guard/profiles.py) 优先使用 [R18S 主检与 R13 暖色复查](docs/R18S输入尺寸与暖色复查.md)，组合不完整时依次尝试 R13、V7、早期基线。锅具依次尝试 R15、V2。启动后在 **系统管理 → 模型与数据** 核对实际加载的权重。没有相应权重时，不能复现报告中的模型效果。
+[自动发现顺序](src/stove_guard/profiles.py)为四模型、双模型、R18S 配合 R13、R13、V7、早期基线。锅具依次尝试 R15、V2。自动发现只检查文件是否存在。启动后在 **系统管理 → 模型与数据** 查看实际加载状态。新建库默认使用 CPU，既有配置保留。使用 CUDA 时先验证推理环境，再将推理设备设为 `0`。
+
+[火焰融合模型接入](docs/火焰融合模型接入.md)列出各组合固定阈值和单视频覆盖规则。切换全局方案前先停止监测和分析。四模型与双模型的 E、M 文件及评测集均不同。
 
 ```powershell
 & $python -m stove_guard serve --open --port 8080
@@ -52,6 +60,6 @@ $python = ".\.venv\Scripts\python.exe"
 
 ## 实验与复核
 
-按先后顺序查阅[数据复核与微调](docs/第15批独立复核与微调.md)、[合成数据对照](docs/第16批蓝火合成对照实验.md)、[训练集与验证集](docs/第16批训练集与验证集复测.md)、[现用模型与视频回放](docs/第17批模型切换与视频验收.md)。各轮的训练数据和测试条件有差异，早期文档中的默认配置与测试数量仅对应当时版本。
+按先后顺序查阅[数据复核与微调](docs/第15批独立复核与微调.md)、[合成数据对照](docs/第16批蓝火合成对照实验.md)、[训练集与验证集](docs/第16批训练集与验证集复测.md)、[历史模型与视频回放](docs/第17批模型切换与视频验收.md)。各轮的训练数据和测试条件有差异，早期文档中的默认配置与测试数量仅对应当时版本。
 
 [自动化测试](docs/测试报告.md)可在不下载训练集的情况下执行。重跑训练和真实视频验收需要匹配的数据、权重和本地素材。数据库、截图、日志、导入录像均留在本地工作目录。

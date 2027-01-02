@@ -1,51 +1,9 @@
 """Local experiment records and on-demand host telemetry."""
 
 import json
-import subprocess
-import threading
-import time
 
-from ..profiles import FUSION_NAMES, FUSION_LABELS, installed_fusions, FLAME, POT, HD_REPLAY_MODELS, U2_DIM, U2_RECOVER, U2_STOVE, model_key
+from ..profiles import PRESETS, preset_key, FUSION_NAMES, FUSION_LABELS, installed_fusions, FLAME, POT, HD_REPLAY_MODELS, U2_DIM, U2_RECOVER, U2_STOVE, model_key
 from . import html as H
-
-_lock = threading.Lock()
-_sample = {}
-_expires = 0
-
-
-def resources():
-    global _sample, _expires
-    with _lock:
-        if time.monotonic() < _expires:
-            return _sample
-        result = {}
-        try:
-            import psutil
-
-            result["cpu"] = psutil.cpu_percent(interval=0.12)
-            result["ram"] = psutil.virtual_memory().percent
-        except (ImportError, OSError):
-            pass
-        try:
-            command = [
-                "nvidia-smi",
-                "--query-gpu=utilization.gpu,memory.used,memory.total",
-                "--format=csv,noheader,nounits",
-                "-i",
-                "0",
-            ]
-            raw = subprocess.check_output(
-                command,
-                timeout=2,
-                stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            gpu, used, total = map(int, raw.strip().split(b","))
-            result.update(gpu=gpu, used=used, total=total)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            pass
-        _sample, _expires = result, time.monotonic() + 4
-        return result
 
 
 def _comparison_chart(rows):
@@ -358,6 +316,28 @@ def _round16(root):
     )
 
 
+def _presets(req, root, config):
+    installed = set(installed_fusions(root))
+    parts = []
+    for key, (mode, name, help_text) in PRESETS.items():
+        ready = key in installed if key in FUSION_NAMES else (root / FLAME[key]).is_file()
+        selected = key == preset_key(config)
+        action = H.pill("当前配置" if ready else "缺少权重", "ok" if ready else "muted")
+        if ready and not selected:
+            action = ("<span>可用</span>" if not req.is_admin else
+                      f'<form method="post" action="/models/select">'
+                      f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
+                      f'<input type="hidden" name="weights_path" value="{key}">'
+                      + "".join(f'<input type="hidden" name="{field}" value="keep">'
+                                for field in ("cookware_weights_path", "confidence", "lighting", "stove_zoom"))
+                      + f'<button class="btn btn-small" type="submit">切换到{mode}</button></form>')
+        parts.append(f'<section class="inference-preset" data-selected="{str(selected and ready).lower()}">'
+                     f'<h3>{mode}</h3><strong>{name}</strong><p>{help_text}</p>{action}</section>')
+    return ('<div class="inference-presets">' + "".join(parts) + '</div>'
+            '<p class="hint">模式名表示计算取向。不同场景的精度需分别验证。快捷切换仅指定全局火焰权重，'
+            '保留原有阈值设置和设备、视频单独配置。单模型允许局部复查。下方可恢复自动发现。</p>')
+
+
 def panel(req, root, config, requested=False):
     selection = ""
     if req.is_admin:
@@ -447,7 +427,7 @@ def panel(req, root, config, requested=False):
     return (
         H.card(
             "全局检测配置",
-            overview
+            overview + _presets(req, root, config)
             + f'<details class="model-notes"><summary>灶台局部复查 · {zoom_state}　暗光增强 · {state}</summary>{summary}</details>'
             + selection
             + f'<p class="hint">{instruction}设备单独指定的火焰权重优先。下方为固定实验记录，切换配置不会重新评测。</p>',

@@ -79,7 +79,7 @@ def monitor_status(runtimes: list[CameraRuntime], configured: dict[str, Any], *,
         outage_since = recorder.outage_since if recorder else None
         if outage_since is not None and not runtime.replay:
             view = cameras[-1]
-            view.update(state="fault", state_label="监测不可用", flame=None, person=None, pot=None,
+            view.update(state="fault", state_label="监测不可用", decision="", flame=None, person=None, pot=None,
                         boxes=[], frame_flame=None, frame_person=None,
                         flame_confidence=None, person_confidence=None, pot_confidence=None,
                         outage_since=outage_since,

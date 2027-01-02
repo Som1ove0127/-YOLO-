@@ -85,6 +85,10 @@ class MonitorService:
         stored = self.storage.get_settings()
         merged = dict(SETTING_DEFAULTS)
         merged.update(stored)
+        # Ignore only exact field captions persisted by older configuration forms.
+        for key in ("device", "coco_model", "rule_version", "model_version", "zone_version"):
+            if stored.get(key) == SETTING_LABELS[key]:
+                merged[key] = SETTING_DEFAULTS[key]
         return merged
 
     @property
