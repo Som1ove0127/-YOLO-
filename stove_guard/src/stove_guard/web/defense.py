@@ -9,6 +9,7 @@ from urllib.parse import quote, unquote
 from uuid import uuid4
 
 from . import html as H
+from .pages import register_page
 from .http import HTTPError, Request, Response
 from .defense_media import library_markup, register_media_routes, video_path, parse_polygon
 from ..state_machine import Thresholds
@@ -282,7 +283,7 @@ def register_defense(router, site, render, camera_card) -> None:
             return Response.redirect("/defense?err=" + quote(str(exc)))
         return Response.redirect("/defense?flash=" + quote("已跳转，计时与本段汇总从零开始"))
 
-    router.add("GET", "/defense", page)
+    register_page(router, "defense", page)
     router.add("POST", "/api/videos/import", import_video, admin=True)
     router.add("POST", "/defense/start", start, admin=True)
     router.add("POST", "/defense/stop", stop, admin=True)

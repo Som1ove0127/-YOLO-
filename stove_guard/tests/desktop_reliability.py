@@ -62,7 +62,7 @@ def main(target):
         source = Mock()
         source.open.side_effect = OSError("offline")
         owner.service.clock = lambda: time.time() + 65
-        with patch.object(service, "source_from_spec", return_value=source):
+        with patch.object(owner.service, "source_factory", return_value=source):
             owner.service.start()
             wait(lambda: js("document.querySelector('#alert-title')?.textContent.includes('监测中断')"), "alert")
             wait(lambda: js("document.querySelector('[data-reason]')?.textContent.includes('180 秒')"), "clock")

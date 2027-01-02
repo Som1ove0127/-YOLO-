@@ -7,6 +7,8 @@ from html import escape as _escape
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from .pages import PAGES
+
 _STATIC = Path(__file__).resolve().parent / "static"
 
 
@@ -17,20 +19,6 @@ def asset(name: str) -> str:
         return f"/static/{name}?v={int(stamp.st_mtime):x}{stamp.st_size:x}"
     except OSError:  # pragma: no cover - packaging without the file
         return f"/static/{name}"
-
-NAV = (
-    ("/", "监控总览", "overview"),
-    ("/monitor", "监测开关", "monitor"),
-    ("/images", "图片检测", "images"),
-    ("/defense", "视频分析", "defense"),
-    ("/simulation", "三维仿真", "simulation"),
-    ("/events", "预警记录", "events"),
-    ("/stats", "统计分析", "stats"),
-    ("/cameras", "设备管理", "cameras"),
-    ("/settings", "阈值与通知", "settings"),
-    ("/models", "模型与数据", "models"),
-    ("/users", "用户管理", "users"),
-)
 
 STATE_TONES = {
     "init": "muted",
@@ -183,15 +171,15 @@ def page(
     extra_head: str = "",
 ) -> str:
     nav, management = [], []
-    for href, label, key in NAV:
-        if key in {"users", "settings", "cameras"} and not (user and user.get("role") == "admin"):
+    for key, page_info in PAGES.items():
+        href, label = page_info.path, page_info.label
+        if page_info.admin and not (user and user.get("role") == "admin"):
             continue
         current = ' aria-current="page"' if key == active else ""
         cls = "nav-item active" if current else "nav-item"
-        links = management if key in {"cameras", "settings", "models", "users"} else nav
+        links = management if page_info.management else nav
         links.append(f'<a class="{cls}" href="{esc(href)}"{current}>{esc(label)}</a>')
-    management.append('<a class="nav-item" href="/help">使用说明</a>')
-    selected = " active" if active in {"cameras", "settings", "models", "users", "help"} else ""
+    selected = " active" if active in PAGES and PAGES[active].management else ""
     menu = f'<details class="manage"><summary class="nav-item{selected}">系统管理</summary><div class="menu-panel">{"".join(management)}</div></details>'
     user_block = ""
     if user:

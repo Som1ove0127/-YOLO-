@@ -6,6 +6,7 @@ from threading import Lock
 
 from ..simulation import SCRIPT, archive, schedule
 from . import html as H
+from .pages import register_page
 from .http import HTTPError, Response
 
 
@@ -126,7 +127,7 @@ def register_simulation(router, site, render):
         except ValueError as exc:
             raise HTTPError(400, str(exc)) from exc
 
-    router.add("GET", "/simulation", page)
+    register_page(router, "simulation", page)
     router.add("GET", r"/api/simulation/voice/(?P<level>notice|warning|emergency)", voice)
     router.add("POST", "/api/simulation/plan", plan)
     router.add("POST", "/api/simulation/save", save, admin=True)

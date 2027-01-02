@@ -13,6 +13,7 @@ from ..storage import EVENT_SOURCES, LEVELS, StorageError
 from ..evaluator import snapshot_path
 from . import charts
 from . import html as H
+from .pages import register_page
 from .http import HTTPError, Request, Response
 
 
@@ -475,11 +476,11 @@ def register_records(router, site, render):
         ]
         return _csv_response(header, data, "stove_guard_stats.csv")
 
-    router.add("GET", "/events", events_page)
+    register_page(router, "events", events_page)
     router.add("GET", r"/events/(?P<event_id>\d+)", event_detail)
     router.add("POST", r"/events/(?P<event_id>\d+)/ack", event_ack)
     router.add("POST", r"/events/(?P<event_id>\d+)/exempt", event_exempt)
-    router.add("GET", "/stats", stats_page)
+    register_page(router, "stats", stats_page)
     router.add("GET", r"/api/snapshot/(?P<event_id>\d+)", api_snapshot)
     router.add("POST", "/api/ack", api_ack)
     router.add("GET", "/api/export/events.csv", export_events)
