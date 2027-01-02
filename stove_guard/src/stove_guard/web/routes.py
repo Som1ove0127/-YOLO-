@@ -281,13 +281,18 @@ def build_router(site: Site) -> Router:
                 if (has_burner or has_overlap) and (PROJECT_ROOT / IMAGE_ORIENTED).is_file():
                     if has_burner:
                         choices.append(("quad", "E + I + K + M · 等权四模型复查"))
-                    if has_overlap:
-                        choices.append(("quad_p", "E + I + P + M · 定位优化四模型复查"))
                     hint = "每个模型推理 4 次，复查阈值为 0.30。四模型共推理 16 次，耗时较长，仅影响本次图片。"
                 elif has_burner or (PROJECT_ROOT / IMAGE_WARM).is_file():
                     hint = "火焰复查阈值为 0.30。单、双、三模型分别推理 4、8、12 次。三模型耗时最长，仅影响本次图片。"
         if (PROJECT_ROOT / IMAGE_TRIAL).is_file():
             choices.append(("v11", "V11 · 图片实验"))
+        available = installed_fusions(PROJECT_ROOT)
+        if available:
+            choices[1:1] = [(k, FUSION_LABELS[k]) for k in available]
+            active = site.service._detector_config({}, project_root=PROJECT_ROOT).flame_profile
+            if active:
+                choices[0] = ("current", "当前监测配置 · " + FUSION_NAMES[active])
+            hint = "四模型阈值 0.30，双模型 WBF 阈值约 0.4224。切换仅影响本次图片，不改变监测配置。"
         if len(choices) > 1:
             trial = H.field("本次火焰模型", "image_model", "current", kind="select", options=choices, hint=hint)
         body = f'''
@@ -360,7 +365,8 @@ def build_router(site: Site) -> Router:
             modes = {"current": {}, "v11": {"trial": True}, "review": {"review": True},
                      "joint": {"joint": True}, "triple": {"triple": True},
                      "burner": {"burner": True}, "equal_k": {"equal_k": True},
-                     "quad": {"quad": True}, "overlap": {"overlap": True}, "quad_p": {"quad_p": True}}
+                     "quad": {"quad": True}, "overlap": {"overlap": True}, "quad_p": {"quad_p": True},
+                     "em_tta": {"em_tta": True}}
             if choice not in modes:
                 return Response.json({"error": "图片模型选项无效"}, 400)
             result = site.service.detect_image(frame, **modes[choice])
@@ -531,7 +537,7 @@ def build_router(site: Site) -> Router:
     # ---------------------------------------------------------- models / data
     from .model_panel import resources
     from .models_page import models_body
-    from ..profiles import FLAME, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
+    from ..profiles import FUSIONS, FUSION_LABELS, FUSION_NAMES, installed_fusions, FLAME, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER
 
     def select_models(req: Request) -> Response:
         try:
@@ -542,6 +548,10 @@ def build_router(site: Site) -> Router:
                     continue
                 if choice == "auto":
                     changes[key] = ""
+                elif key == "weights_path" and choice in FUSIONS:
+                    if choice not in installed_fusions(PROJECT_ROOT):
+                        raise ValueError("所选融合方案的权重文件不完整")
+                    changes[key] = "@" + choice
                 elif choice in catalog and (PROJECT_ROOT / catalog[choice]).is_file():
                     changes[key] = catalog[choice]
                 else:
@@ -584,6 +594,8 @@ def build_router(site: Site) -> Router:
         label = "未启动" if not running and state == "init" else STATE_LABELS.get(state, state)
         detector = camera.get("detector") or {}
         mode = _mode_label(str(detector.get("mode") or camera.get("mode") or "none")) if running else "尚未推理"
+        if running and detector.get("mode") == "custom" and detector.get("flame_profile") in FUSION_NAMES:
+            mode = FUSION_NAMES[detector["flame_profile"]] + " · " + mode
         is_simulated = _synthetic_source(camera)
         kind = "demo" if is_simulated else source_kind(camera.get("source"))
         archived = overview and kind == "video" and not running and state != "fault" and event is None
@@ -1719,7 +1731,7 @@ _SETTING_LABELS = {
     "warning_seconds": "警示时长（秒）",
     "emergency_seconds": "紧急时长（秒）",
     "recovery_healthy_seconds": "故障恢复确认时长（秒）",
-    "flame_confidence": "火焰置信度阈值",
+    "flame_confidence": "单模型火焰置信度（融合方案使用各自阈值）",
     "person_confidence": "人体置信度阈值",
     "cookware_confidence": "锅具置信度阈值",
     "sound_volume": "语音与备用蜂鸣音量（0-100）",
@@ -1728,7 +1740,7 @@ _SETTING_LABELS = {
     "retention_days": "截图与健康日志保留（天）",
     "inference_fps": "推理帧率",
     "preview_fps": "预览帧率",
-    "weights_path": "自定义权重路径",
+    "weights_path": "火焰权重（留空自动，融合方案请在模型与数据中选择）",
     "cookware_weights_path": "锅具模型路径（留空自动发现本机训练权重）",
     "coco_model": "人体模型路径",
     "device": "推理设备（cpu 或 0）",

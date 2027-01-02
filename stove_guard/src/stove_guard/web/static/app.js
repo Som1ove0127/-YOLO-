@@ -841,8 +841,11 @@
       scores.hidden = !healthy || camera.simulated || !Array.isArray(camera.boxes);
       if (!scores.hidden) text(scores,frameScores(camera.boxes));
     }
-    var mode = (camera.detector || {}).mode || camera.mode || "none";
-    text(card.querySelector("[data-mode]"),ended ? "回放已结束，以下为本次检测说明" : card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:replay ? "YOLO 检测 · "+(detectorStatus.device==="0" ? "GPU" : detectorStatus.device || "本机") : "YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
+    var mode = detectorStatus.mode || camera.mode || "none";
+    var fusion = {quad_p:"E + I + P + M", em_tta:"E + M"}[detectorStatus.flame_profile];
+    if (detectorStatus.warm_weights) fusion = "R18S + R13";
+    var device = detectorStatus.device === "0" ? "GPU" : detectorStatus.device || "本机";
+    text(card.querySelector("[data-mode]"),ended ? "回放已结束，以下为本次检测说明" : card.dataset.simulated === "true" ? "Blender 三维场景 · 脚本驱动" : camera.running ? ({ custom:fusion ? fusion+" · "+device : replay ? "YOLO 检测 · "+device : "YOLO 火焰 + COCO 人体 · 开发模型",coco:"COCO 人体 + 暖色先验 · 不是蓝火模型",heuristic:"纯颜色先验 · 模型未就绪" }[mode] || "未加载") : "尚未推理");
     card.querySelector(".demo-label").hidden = !camera.simulated;
     var meta = camera.source_meta || {};
     text(card.querySelector("[data-demo-note]"),meta.note || "按仿真脚本运行");

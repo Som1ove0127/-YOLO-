@@ -64,31 +64,38 @@ def augmented_outputs(images, infer, postprocess, *, multiscale, extended=False)
     return result
 
 
-def consensus(raw, *views, agreement=True):
+def consensus(raw, *views, agreement=True, minimum=0.0):
     """Fuse all detector views. At most one vote per view contributes to any cluster."""
     if not views:
         raise ValueError("Requires at least one auxiliary view")
     boxes = np.vstack((raw, *views))
     tags = np.concatenate([np.full(len(v), i) for i, v in enumerate([raw, *views])])
-    overlap = matrix(boxes, boxes)
+    # Compute only the seed rows needed for deployment. Keep low-scoring
+    # support boxes: removing them before clustering would change coordinates.
+    overlap = None if minimum else matrix(boxes, boxes)
     active = np.ones(len(boxes), dtype=bool)
     merged = []
     for i in np.argsort(-boxes[:, 4]):
         if not active[i]:
             continue
+        # All remaining votes are <= the seed and agreement never increases
+        # the mean. The margin protects the boundary against float32 rounding.
+        if boxes[i, 4] < minimum - 1e-5:
+            break
+        row = matrix(boxes[i:i+1], boxes)[0] if overlap is None else overlap[i]
         indices = [i]
         for j in range(len(views) + 1):
             if j == tags[i]:
                 continue
-            mask = active & (tags == j) & (overlap[i] >= .5)
+            mask = active & (tags == j) & (row >= .5)
             if mask.any():
-                indices.append(np.argmax(mask * overlap[i]))
+                indices.append(np.argmax(mask * row))
         active[indices] = False
         match = boxes[indices]
         avg = np.average(match, weights=match[:, 4], axis=0)
         avg[4] = match[:, 4].sum() / (1 + len(views))
         if agreement:
-            avg[4] *= overlap[i, indices].mean()
+            avg[4] *= row[indices].mean()
         merged.append(avg)
     return np.array(sorted(merged, key=lambda x: -x[4])[:300], dtype=np.float32).reshape(-1, 5)
 
@@ -121,7 +128,7 @@ def secondary_model(path, device):
 
 
 def image_predictor(helpers=(), *, equal=False):
-    """Lazy import. This path is reserved for single-image, single-class PyTorch models."""
+    """Lazy import. Process one frame at a time with single-class PyTorch models."""
     if len(helpers) not in ((2, 3) if equal else (0, 1, 2)):
         raise ValueError("Unsupported image ensemble")
     import torch
@@ -153,7 +160,8 @@ def image_predictor(helpers=(), *, equal=False):
             for model in self._helpers:
                 views.extend(paired_views(img, model, decode))
             merge = consensus if equal else (consensus, weighted_consensus, triple_consensus)[len(self._helpers)]
-            merged = merge(array(decode(preds)), *(array(v) for v in views))
+            options = {"minimum": self.args.conf} if merge is consensus else {}
+            merged = merge(array(decode(preds)), *(array(v) for v in views), **options)
             merged = merged[merged[:, 4] >= self.args.conf]
             rows = torch.as_tensor(merged, device=img.device)
             rows = torch.cat((rows, torch.zeros_like(rows[:, :1])), 1)

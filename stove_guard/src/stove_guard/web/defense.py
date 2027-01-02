@@ -13,6 +13,7 @@ from .http import HTTPError, Request, Response
 from .defense_media import library_markup, register_media_routes, video_path, parse_polygon
 from ..state_machine import Thresholds
 from ..service import SIMULATION_LIMITS
+from ..profiles import REPLAY_NAMES
 
 
 def probe_video(path: Path) -> dict:
@@ -90,6 +91,8 @@ def register_defense(router, site, render, camera_card) -> None:
         status = site.service.status()
         rows = [row for row in site.storage.list_cameras()
                 if str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic"))]
+        for row in rows:
+            row["replay_flame"] = site.storage.get_setting(f"replay_flame_{row['id']}", "global")
         monitor = status["monitor"]
         active_id = monitor.get("camera_id")
         settings = site.service.settings
@@ -144,7 +147,7 @@ def register_defense(router, site, render, camera_card) -> None:
             title = str(row["name"])
             steps = '<span>轻提示<strong>2 秒</strong></span><span>警示<strong>5 秒</strong></span><span>紧急<strong>8 秒</strong></span>'
             start = quick_start(req, featured_id, f"开始分析（{duration:g} 秒）")
-            note = "已标定灶台区和作业区"
+            note = "已标定灶台区和作业区 · 火焰模型 " + REPLAY_NAMES.get(row["replay_flame"], "配置异常")
             description = "识别火焰、锅具和人体。灶台有火、作业区无人时开始计时，持续离人将逐级预警。"
             kind = f"本地视频 · {duration:g} 秒"
         else:

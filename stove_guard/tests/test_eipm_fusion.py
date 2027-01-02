@@ -32,3 +32,26 @@ def test_false_positive_on_background_lowers_ap():
     fp = hit.copy()
     fp[0, 4] = .9
     assert evaluate([hit, fp], truth)["map50_95"] == pytest.approx(.5)
+
+
+def test_live_em_mirror_and_scales():
+    from types import SimpleNamespace
+    from stove_guard.flame_wbf import predict_em
+    torch = pytest.importorskip("torch")
+    calls = []
+
+    class Fake:
+        def predict(self, frames, **kwargs):
+            calls.append((kwargs["imgsz"], len(frames)))
+            assert not kwargs["rect"] and not kwargs["half"] and kwargs["conf"] == .001
+            for frame in frames:
+                flipped = frame[0, 0, 0] == 0
+                box = [.6, .25, .9, .75] if flipped else [.1, .25, .4, .75]
+                yield SimpleNamespace(boxes=SimpleNamespace(xyxyn=torch.tensor([box]), conf=torch.tensor([.7])))
+
+    image = np.zeros((100, 200, 3), np.uint8)
+    image[:, 0] = 255
+    result = predict_em(image, (Fake(), Fake()), "cpu", .42)
+    assert calls == [(640, 2), (800, 1)] * 2
+    assert len(result) == 1 and result[0][1] == pytest.approx(.7)
+    assert result[0][2] == pytest.approx((20, 25, 80, 75))

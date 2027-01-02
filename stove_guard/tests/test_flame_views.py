@@ -169,3 +169,17 @@ def test_burner_additions_are_confined_to_the_training_grid():
         normalized("upstream_valid__kitchen_safety_001.jpg", [1, 2, 55, 66])
     with pytest.raises(ValueError):
         normalized("u2__ex_kitchen_safety_001.jpg", [1, 2, 55, 641])
+
+
+def test_live_consensus_matches_full_clustering_above_threshold():
+    rng = np.random.default_rng(9)
+    views = []
+    for _ in range(16):
+        boxes = np.array([[1, 2, 20, 21], [50, 50, 65, 70], [0, 50, 9, 60]])
+        scores = rng.uniform(0, 1, (3, 1))
+        scores[-1, 0] *= .2
+        views.append(np.column_stack((boxes + rng.random(boxes.shape), scores)).astype(np.float32))
+    full = consensus(*views)
+    live = consensus(*views, minimum=.3)
+    assert len(full) > len(live) > 0
+    np.testing.assert_array_equal(full[full[:, 4] >= .3], live[live[:, 4] >= .3])

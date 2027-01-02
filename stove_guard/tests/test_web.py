@@ -957,6 +957,8 @@ def test_dark_flame_option_and_input_size(site):
     assert "flash=" in client.post("/models/select", form={**form,"lighting":"auto"}).headers["location"]
     service = site["service"]
     assert service.load_settings()["low_light"] is True
+    # Exercise the single-model options even on installations with full ensembles.
+    service.select_models({"weights_path": FLAME["v7"]})
     assert not service._detector_config({}).stove_zoom
     assert "err=" in client.post("/models/select", form={**form, "stove_zoom":"bad"}).headers["location"]
     assert "flash=" in client.post("/models/select", form={**form, "stove_zoom":"on"}).headers["location"]
@@ -1074,18 +1076,18 @@ def test_image_trial_is_per_request(site, monkeypatch):
     client.login("viewer","Viewer12345")
     called = []
     def fake(frame, *, trial=False, review=False, joint=False, triple=False, burner=False, equal_k=False, quad=False,
-             overlap=False, quad_p=False):
-        called.append((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p))
+             overlap=False, quad_p=False, em_tta=False):
+        called.append((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p, em_tta))
         return {"jpeg": b"image", "flame_model": "V11" if trial else "V7"}
     monkeypatch.setattr(site["service"], "detect_image", fake)
     data = io.BytesIO()
     Image.new("RGB", (90, 90)).save(data, format="PNG")
     payload = dict(csrf=client.csrf, image_base64=base64.b64encode(data.getvalue()).decode())
     for choice, status in [("v11",200),("review",200),("joint",200),("triple",200),
-                           ("burner",200),("equal_k",200),("quad",200),("overlap",200),("quad_p",200),
+                           ("burner",200),("equal_k",200),("quad",200),("overlap",200),("quad_p",200),("em_tta",200),
                            ("current",200),("invalid",400)]:
         assert client.post("/api/detect-image",payload={**payload,"image_model":choice}).status == status
-    assert called == [tuple(i == j for j in range(9)) for i in range(10)]
+    assert called == [tuple(i == j for j in range(10)) for i in range(11)]
     assert site["storage"].count_events() == 0
 
 
@@ -1510,3 +1512,90 @@ def test_triple_review_missing_third_checkpoint(site, monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="一次只能"):
         service.detect_image(frame, quad_p=True, overlap=True)
     assert before == service.settings and site["storage"].count_events() == 0
+
+
+
+def test_fusion_order_selection_and_model_trace(site, tmp_path, monkeypatch):
+    from stove_guard.profiles import FLAME, FUSIONS, FUSION_THRESHOLDS
+    service, client = site["service"], site["client"]
+    monkeypatch.setattr(web_routes, "PROJECT_ROOT", tmp_path)
+    client.login("admin", "Admin12345")
+    service.update_settings({"stove_zoom": True, "low_light": True})
+
+    def config(**row):
+        return service._detector_config(row, project_root=tmp_path)
+
+    for key in ("em_tta", "quad_p"):
+        for name in FUSIONS[key]:
+            path = tmp_path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        chosen = config(width=1920)
+        assert chosen.flame_profile == key and chosen.flame_conf == FUSION_THRESHOLDS[key]
+        assert chosen.flame_imgsz == 640 and not chosen.use_flame_heuristic and not chosen.stove_zoom
+        assert chosen.flame_views == chosen.flame_equal == (key == "quad_p")
+        assert (chosen.weights, *chosen.flame_helpers) == tuple(str(tmp_path / n) for n in FUSIONS[key])
+        assert chosen.copy().flame_profile == key
+    assert config(weights=FLAME["v7"]).low_light and config(weights=FLAME["v7"]).stove_zoom
+    assert not config(weights=FLAME["r19-u2-recover"]).flame_profile
+    page = client.get("/models").text
+    assert "首选 · E + I + P + M" in page and "次选 · E + M" in page
+    assert "当前监测配置 · E + I + P + M" in client.get("/images").text
+    form = dict(csrf=client.csrf, weights_path="em_tta", cookware_weights_path="keep", confidence="keep")
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    assert config().flame_profile == "em_tta"
+    assert service.load_settings()["weights_path"] == "@em_tta"
+    for source in ("file:example.mp4", "0"):
+        runtime = service._create_runtime(dict(id=9, name="camera", source=source))
+        assert "flame-em_tta+" in runtime.recorder.policy.model_version
+    (tmp_path / FUSIONS["em_tta"][1]).unlink()
+    assert "权重缺失，无法运行" in client.get("/models").text
+    assert "err=" in client.post("/models/select", form=form).headers["location"]
+    assert config().flame_profile == "em_tta"
+    form["weights_path"] = "auto"
+    assert "flash=" in client.post("/models/select", form=form).headers["location"]
+    assert config().flame_profile == "quad_p"
+    (tmp_path / FUSIONS["quad_p"][2]).unlink()
+    assert not config().flame_profile
+
+
+def test_fusion_rejects_unknown_settings(site):
+    service = site["service"]
+    with pytest.raises(ValueError, match="未知"):
+        service.update_settings({"weights_path": "@other"})
+    assert not service.settings["weights_path"]
+
+
+def test_video_override_is_scoped_and_survives_seeking(site, monkeypatch):
+    from stove_guard.web import defense_media
+    from stove_guard import service as api
+    client, db, service = site["client"], site["storage"], site["service"]
+    client.login("admin", "Admin12345")
+    cid = db.add_camera(name="clip", source="fileonce:clip.mp4")
+    db.update_camera(cid, enabled=False)
+    other = db.add_camera(name="other", source="fileonce:other.mp4")
+    db.update_camera(other, enabled=False)
+    monkeypatch.setattr(api, "replay_models", lambda root: ["global", "em_tta"])
+    monkeypatch.setattr(defense_media, "replay_models", api.replay_models)
+    monkeypatch.setattr(service, "_start_runtime", lambda runtime: None)
+    service.select_models({"weights_path": "@quad_p"})
+    form = dict(csrf=client.csrf, name="clip", zone_stove=json.dumps(STOVE_ZONE),
+                zone_work=json.dumps(WORK_ZONE), replay_flame="em_tta")
+    save = f"/defense/videos/{cid}/save"
+    assert "err=" in client.post(save, form={**form, "replay_flame": "arbitrary.pt"}).headers["location"]
+    assert "flash=" in client.post(save, form=form).headers["location"]
+    assert "火焰模型 · E + M" in client.get("/defense").text
+    service.start_replay(cid, compressed=True)
+    assert service._runtimes[str(cid)].detector.config.flame_profile == "em_tta"
+    assert service._detector_config({}).flame_profile == "quad_p"
+    service.seek_replay(cid, 2, "admin")
+    assert service._runtimes[str(cid)].detector.config.flame_profile == "em_tta"
+    service.start_replay(other, compressed=True)
+    assert service._runtimes[str(other)].detector.config.flame_profile == "quad_p"
+    service.stop_replay()
+    monkeypatch.setattr(api, "replay_models", lambda root: ["global"])
+    with pytest.raises(ValueError, match="重新选择"):
+        service.start_replay(cid, compressed=True)
+    assert "flash=" in client.post(save, form={**form, "replay_flame": "global"}).headers["location"]
+    service.start_replay(cid, compressed=True)
+    assert service._runtimes[str(cid)].detector.config.flame_profile == "quad_p"

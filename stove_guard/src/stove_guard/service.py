@@ -23,6 +23,7 @@ from .detector import DetectorConfig, StoveDetector, Zone, zones_from_camera
 from .evaluator import EpisodePolicy, EpisodeRecorder
 from .health import HealthConfig
 from .notifier import AlertPayload, Notifier
+from .profiles import FUSIONS, FUSION_LABELS, FUSION_THRESHOLDS, installed_fusions, replay_models
 from .profiles import FLAME, HD_REPLAY_MODELS, IMAGE_BURNER, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_WARM, IMAGE_SECONDARY, IMAGE_TRIAL, POT, U2_RECOVER, default_cookware, default_flame, model_key, r18s_input_size
 from .sources import FrameSource, LatestFrame, source_from_spec
 from .state_machine import RiskResult, RiskState, RiskStateMachine, Thresholds, Tick, WarningLevel
@@ -236,6 +237,12 @@ class MonitorService:
             row = self.storage.get_camera(camera_id)
             if not row or not str(row.get("source", "")).startswith(("file:", "fileonce:", "synthetic")):
                 raise ValueError("请选择登记的本地视频或明确标注的仿真源")
+            if source_kind(row["source"]) == "video":
+                choice = self.storage.get_setting(f"replay_flame_{row['id']}", "global")
+                if choice not in replay_models(Path(__file__).resolve().parents[2]):
+                    raise ValueError("本视频指定的模型不可用，请在视频库重新选择火焰模型")
+                if choice != "global":
+                    row["weights"] = "@" + choice if choice in FUSIONS else FLAME[choice]
             if not math.isfinite(start_seconds) or start_seconds < 0:
                 raise ValueError("跳转时间无效")
             if self._pausing:
@@ -415,7 +422,7 @@ class MonitorService:
             rule += f"-replay-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
         elif source_type == "demo":
             rule += f"-demo-{limits.notice_seconds:g}-{limits.warning_seconds:g}-{limits.emergency_seconds:g}"
-        flame_version = model_key(detector.config.weights, FLAME)
+        flame_version = detector.config.flame_profile or model_key(detector.config.weights, FLAME)
         if detector.config.warm_weights:
             flame_version += f"-{detector.config.flame_imgsz}+warm-r13"
         elif flame_version.startswith("r19-u2-"):
@@ -824,7 +831,15 @@ class MonitorService:
             model_path = Path(value).expanduser()
             return str(model_path if model_path.is_absolute() else project_root / model_path)
 
-        weights = resolved_model_path(row.get("weights") or s.get("weights_path"))
+        requested = str(row.get("weights") or s.get("weights_path") or "").strip()
+        profile = ""
+        if not requested:
+            profile = next(iter(installed_fusions(project_root)), "")
+        elif requested.startswith("@") and requested[1:] in FUSIONS:
+            profile = requested[1:]
+        members = FUSIONS.get(profile, ())
+        threshold = FUSION_THRESHOLDS.get(profile, float(s["flame_confidence"]))
+        weights = resolved_model_path(members[0] if members else requested)
         if not weights:
             weights = str(default_flame(project_root) or "")
         cookware_weights = resolved_model_path(s.get("cookware_weights_path"))
@@ -833,7 +848,7 @@ class MonitorService:
         blue = project_root / "models/runs/flame_v9_composite/weights/best.pt"
         hd_replay = (self._replay_camera_id is not None and str(row.get("id")) == self._replay_camera_id
                      and source_kind(row.get("source")) == "video" and int(row.get("width") or 0) >= 960)
-        key = model_key(weights, FLAME)
+        key = profile or model_key(weights, FLAME)
         r18s = key == "r18s"
         helper = project_root / FLAME["r13"]
         size = int(s["imgsz"])
@@ -843,22 +858,26 @@ class MonitorService:
         if hd_replay and key in HD_REPLAY_MODELS and size == 640:
             flame_size = 960
         return DetectorConfig(
-            flame_imgsz=flame_size,
+            flame_profile=profile,
+            flame_views=profile == "quad_p",
+            flame_equal=profile == "quad_p",
+            flame_helpers=tuple(resolved_model_path(p) for p in members[1:]),
+            flame_imgsz=640 if profile else flame_size,
             warm_weights=str(helper) if r18s and helper.is_file() else None,
             cookware_imgsz=max(960, int(s["imgsz"])) if hd_replay else None,
             blue_weights=str(blue) if blue.is_file() and key in {"r13", "v7"} else None,
             weights=weights or None,
             coco_model=resolved_model_path(s["coco_model"]),
-            conf=min(float(s["flame_confidence"]), float(s["person_confidence"])),
-            flame_conf=float(s["flame_confidence"]),
+            conf=min(threshold, float(s["person_confidence"])),
+            flame_conf=threshold,
             person_conf=float(s["person_confidence"]),
             cookware_conf=float(s["cookware_confidence"]),
             cookware_weights=cookware_weights or None,
             imgsz=int(s["imgsz"]),
             device=str(s["device"]),
-            stove_zoom=bool(s["stove_zoom"]),
+            stove_zoom=not profile and bool(s["stove_zoom"]),
             low_light=bool(s["low_light"]) and key == "v7" and size == 640,
-            use_flame_heuristic=bool(s["flame_heuristic"]),
+            use_flame_heuristic=not profile and bool(s["flame_heuristic"]),
         )
 
     def _temporal_config(self) -> TemporalConfig:
@@ -871,14 +890,14 @@ class MonitorService:
     def detect_image(self, frame: np.ndarray, *, trial: bool = False, review: bool = False,
                      joint: bool = False, triple: bool = False,
                      burner: bool = False, equal_k: bool = False, quad: bool = False,
-                     overlap: bool = False, quad_p: bool = False) -> dict[str, Any]:
+                     overlap: bool = False, quad_p: bool = False, em_tta: bool = False) -> dict[str, Any]:
         """Stateless whole-image inference, isolated from camera/event state."""
         import cv2
 
         if not self._image_lock.acquire(blocking=False):
             raise RuntimeError("图片检测正在进行，请稍后重试")
         try:
-            if sum((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p)) > 1:
+            if sum((trial, review, joint, triple, burner, equal_k, quad, overlap, quad_p, em_tta)) > 1:
                 raise ValueError("一次只能选择一种图片检测方案")
             review = review or joint or triple or burner or equal_k or quad or overlap or quad_p
             root = Path(__file__).resolve().parents[2]
@@ -895,12 +914,16 @@ class MonitorService:
                     helpers.append(str(root / path))
             if trial and not (Path(__file__).resolve().parents[2] / IMAGE_TRIAL).is_file():
                 raise RuntimeError("本机未安装 V11 图片实验权重，请切回当前配置")
-            if review:
+            if quad_p or em_tta:
+                config = self._detector_config({"weights": "@quad_p" if quad_p else "@em_tta"})
+            elif review:
                 config = self._detector_config({"weights": primary}).copy(
                     flame_views=True, flame_imgsz=640, flame_conf=.30, use_flame_heuristic=False,
-                    stove_zoom=False, flame_helpers=tuple(helpers), flame_equal=equal_k or quad or quad_p)
+                    stove_zoom=False, flame_helpers=tuple(helpers), flame_equal=equal_k or quad)
             else:
                 config = self._detector_config({"weights": IMAGE_TRIAL} if trial else {"width": frame.shape[1]})
+            if config.flame_profile and any(not Path(p).is_file() for p in (config.weights, *config.flame_helpers)):
+                raise RuntimeError("融合权重不完整，请在模型与数据中重新选择")
             if self._image_detector is None or self._image_config != config:
                 self._image_detector = StoveDetector(config)
                 self._image_config = config
@@ -908,8 +931,13 @@ class MonitorService:
             result = self._image_detector.detect(frame, self.clock())
             elapsed = (time.perf_counter() - started) * 1000
             status = self._image_detector.status()
-            if review and (status["mode"] != "custom" or "flame" not in status["class_names"]
-                           or result.error.startswith("inference_failed")):
+            if config.flame_profile and (status["mode"] != "custom" or "flame" not in status["class_names"]
+                                         or result.error.startswith("inference_failed")):
+                raise RuntimeError("融合检测失败，请检查所选模型文件与推理设备")
+            if review and not config.flame_profile and (
+                status["mode"] != "custom" or "flame" not in status["class_names"]
+                or result.error.startswith("inference_failed")
+            ):
                 raise RuntimeError("火焰多尺度复查失败，请检查模型与运行环境")
             if trial and (status["mode"] != "custom" or "flame" not in status["class_names"]):
                 raise RuntimeError("V11 加载失败，未使用其他模型代替")
@@ -923,8 +951,8 @@ class MonitorService:
                 raise ValueError("检测结果图像编码失败")
             names = {str(name).casefold() for name in status["class_names"]}
             flame_model = model_key(config.weights, FLAME).upper()
-            if quad_p:
-                flame_model = "E + I + P + M · 等权四模型复查 · 16 次推理 · 阈值 0.30"
+            if config.flame_profile:
+                flame_model = f"{FUSION_LABELS[config.flame_profile]} · 阈值 {config.flame_conf:.4f}"
             elif overlap:
                 flame_model = "P 组 · 多尺度复查 · 4 次推理 · 阈值 0.30"
             elif quad:
@@ -1133,6 +1161,8 @@ def validate_settings(changes: dict[str, Any]) -> dict[str, Any]:
     for key in ("weights_path", "cookware_weights_path", "coco_model", "device", "rule_version", "model_version", "zone_version"):
         if key in changes:
             out[key] = str(changes[key]).strip()
+    if out.get("weights_path", "").startswith("@") and out["weights_path"][1:] not in FUSIONS:
+        raise ValueError("未知的火焰融合方案")
     if "replay_voice" in changes:
         if str(changes["replay_voice"]).lower() not in {"0", "1", "true", "false"}:
             raise ValueError("录像与仿真语音设置无效")

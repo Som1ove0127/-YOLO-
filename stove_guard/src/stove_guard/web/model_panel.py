@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 
-from ..profiles import FLAME, POT, HD_REPLAY_MODELS, U2_DIM, U2_RECOVER, U2_STOVE, model_key
+from ..profiles import FUSION_NAMES, FUSION_LABELS, installed_fusions, FLAME, POT, HD_REPLAY_MODELS, U2_DIM, U2_RECOVER, U2_STOVE, model_key
 from . import html as H
 
 _lock = threading.Lock()
@@ -299,8 +299,8 @@ def _round14(root):
         H.table(["模型", "验证 mAP50", "留出 mAP50", "留出 mAP50–95", "新集检出", "新集精确率", "新集召回率", "旧集召回率", "旧集误框"], rows)
         + '<p class="hint">火焰新集 34 张、旧集 17 张，锅具新集 31 张、旧集 1,232 张。'
           '各模型使用相同的第 13 批开发留出图，未使用第 15 批封存集。mAP 跨置信度计算。精确率与召回率按单图 640、IoU ≥ 0.5、火焰阈值 0.45、锅具阈值 0.35 统计。样本已用于开发，不能推断家庭厨房误报率。</p>'
-          '<p>自动发现优先选择 R18S 配合 R13 暖色复查，组合不完整时依次尝试 R13、V7、基线。锅具优先 R15，回退至 V2。'
-          '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换权重不会重置阈值。</p>'
+          '<p>两套融合权重均不完整时，自动发现依次尝试 R18S 配合 R13 暖色复查、R13、V7、基线。锅具优先 R15，回退至 V2。'
+          '要恢复默认权重，请将火焰和锅具都设为「自动发现」。切换不会改写单模型阈值。</p>'
         + _round17(root) + _round16(root),
     )
 
@@ -382,6 +382,8 @@ def panel(req, root, config, requested=False):
             opts = [("keep", "保持当前"), ("auto", "自动发现")] + [
                 (k, candidates.get((label, k), k.upper())) for k, path in catalog.items() if (root / path).is_file()
             ]
+            if key == "weights_path":
+                opts[2:2] = [(k, FUSION_LABELS[k]) for k in installed_fusions(root)]
             controls.append(H.field(label, key, "keep", kind="select", options=opts))
         controls.append(
             H.field(
@@ -423,7 +425,8 @@ def panel(req, root, config, requested=False):
             )
         )
         selection = f'<form class="row" method="post" action="/models/select"><input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">{"".join(controls)}<button class="btn btn-primary">应用配置</button></form>'
-    summary = f"<p>火焰 {model_key(config.weights, FLAME).upper()} · {config.flame_conf:.2f}　锅具 {model_key(config.cookware_weights, POT).upper()} · {config.cookware_conf:.2f}</p>"
+    flame = FUSION_NAMES.get(config.flame_profile, model_key(config.weights, FLAME).upper())
+    summary = f"<p>火焰 {flame} · {config.flame_conf:.4f}　锅具 {model_key(config.cookware_weights, POT).upper()} · {config.cookware_conf:.2f}</p>"
     zoom_state = "开启" if config.stove_zoom else "关闭"
     blue = (
         "主模型弱信号由 V9 核对位置和蓝色特征，其余漏检尝试局部放大。"
@@ -431,11 +434,13 @@ def panel(req, root, config, requested=False):
         else "仅局部放大，V9 辅助未配置。"
     )
     overview = summary + '<p class="hint">已标定灶台的监测和视频分析中，锅具在区内连续 3 帧位置吻合才显示。单图直接检测。锅具状态不控制离人计时。</p>'
-    if model_key(config.weights, FLAME) in HD_REPLAY_MODELS:
+    if config.flame_profile:
+        overview += '<p class="hint">融合方案使用固定视角与阈值，不叠加暗光增强、颜色辅助或局部放大。切换后对图片、视频和摄像头生效。</p>'
+    elif model_key(config.weights, FLAME) in HD_REPLAY_MODELS:
         overview += '<p class="hint">基础输入为 640 且视频宽度达到 960 像素时，火焰检测输入提高到 960。请结合难例分析中的漏检和误检数选择模型。</p>'
     if config.warm_weights:
         overview += '<p class="hint">R18S 未检出区域内火焰时，R13 复查暖色明火。基础输入为 640 时，宽度达到 960 的图像或设备使用 960 火焰输入。该复查与下方局部放大独立。</p>'
-    summary = f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
+    summary = f"<p>灶台局部复查 · {zoom_state}。仅用于标定了灶台的单模型监测和回放。{blue}复查需连续 3 帧位置吻合，主模型可确认同位置的连续候选。区域过大或过小会跳过，开启会增加耗时和显存占用。</p>"
     state = "开启" if config.low_light else "未生效" if requested else "关闭"
     summary += f"<p>暗光增强 · {state}。仅对 V7 且基础分辨率为 640 时生效。暗画面可能增加推理耗时。</p>"
     instruction = "停止监测和回放后可切换。" if req.is_admin else "当前为只读视图，配置由管理员调整。"

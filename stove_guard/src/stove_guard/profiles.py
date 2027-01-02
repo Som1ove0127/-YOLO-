@@ -37,6 +37,32 @@ POT = {
 }
 
 
+EIPM_RUN = "models/runs/eipm_20270102_144908_144728"
+# Order defines automatic selection. The historical and retrained E/M are distinct.
+FUSIONS = {
+    "quad_p": (FLAME[U2_RECOVER], IMAGE_SECONDARY, IMAGE_OVERLAP, IMAGE_ORIENTED),
+    "em_tta": (f"{EIPM_RUN}/extension/to80/E/weights/best.pt", f"{EIPM_RUN}/M/weights/best.pt"),
+}
+FUSION_NAMES = {"quad_p": "E + I + P + M", "em_tta": "E + M"}
+FUSION_LABELS = {"quad_p": "首选 · E + I + P + M · 等权四模型 · 16 次推理",
+                 "em_tta": "次选 · E + M · 三视角 WBF · 6 次推理"}
+FUSION_THRESHOLDS = {"quad_p": .30, "em_tta": 0.4224224224224224}
+
+
+def installed_fusions(root: Path) -> list[str]:
+    return [key for key, paths in FUSIONS.items() if all((root / name).is_file() for name in paths)]
+
+
+REPLAY_NAMES = {"global": "跟随全局配置", **FUSION_NAMES, "r18s": "R18S + R13 暖色复查"}
+
+
+def replay_models(root: Path) -> list[str]:
+    choices = ["global", *installed_fusions(root)]
+    if all((root / FLAME[k]).is_file() for k in ("r18s", "r13")):
+        choices.append("r18s")
+    return choices
+
+
 def default_flame(root: Path) -> Path | None:
     if all((root / FLAME[k]).is_file() for k in ("r18s", "r13")):
         return root / FLAME["r18s"]

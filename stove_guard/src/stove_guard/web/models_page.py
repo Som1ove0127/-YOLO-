@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..profiles import FLAME, POT, model_key
+from ..profiles import FUSIONS, FUSION_LABELS, FUSION_NAMES, installed_fusions, FLAME, POT, model_key
 from ..storage import source_kind
 from . import html as H
 from .flame_evidence import render as render_flame_evidence
@@ -94,6 +94,12 @@ def models_body(req: Request, site, code_root: Path) -> str:
         if weights_exists
         else "尚未发现可用的专用火焰权重。当前仿真或 COCO 路径不代表已训练灶火模型。"
     )
+    installed = installed_fusions(code_root)
+    if config.flame_profile:
+        flame_status = "".join(
+            f"<p>{'已安装' if (code_root / name).is_file() else '缺失'} · <code>{H.esc(name)}</code></p>"
+            for name in FUSIONS[config.flame_profile]
+        )
     coco_path = Path(config.coco_model) if config.coco_model else None
     person_status = (
         "本机已找到配置的 COCO 权重，可作为 person 类基线；仍需在本机灶台视角验证。"
@@ -162,7 +168,8 @@ def models_body(req: Request, site, code_root: Path) -> str:
         flame_state = ("加载异常" if detector.get("error") else "等待加载" if not detector.get("loaded") else
                        "火焰权重已加载" if mode == "custom" else "颜色先验兜底" if mode == "heuristic" else "COCO 模式")
         if detector.get("weights"):
-            flame_state = model_key(detector["weights"], FLAME).upper() + " · " + flame_state
+            name = FUSION_NAMES.get(detector.get("flame_profile"), model_key(detector["weights"], FLAME).upper())
+            flame_state = name + " · " + flame_state
         if detector.get("warm_calls") or detector.get("warm_error"):
             flame_state += f" · R13 暖色复查 {detector['warm_calls']} 次，补检 {detector['warm_hits']} 帧"
             if detector.get("warm_error"):
@@ -203,13 +210,21 @@ def models_body(req: Request, site, code_root: Path) -> str:
             name = "自定义 " + path.name
         return H.esc(name) + ("" if path.is_file() else "（文件缺失）")
 
+    active = FUSION_NAMES.get(config.flame_profile, configured_name(weights_path, FLAME))
+    if config.flame_profile and config.flame_profile not in installed:
+        active += "（权重缺失，无法运行）"
+    selection_mode = "手动指定" if settings.get("weights_path") else "自动发现"
+    device = "GPU 0" if config.device == "0" else H.esc(config.device.upper())
+    choices = "　".join(f"{label} · {'已安装' if k in installed else '缺少权重'}"
+                       for k, label in FUSION_LABELS.items())
     body = f"""
 <section class="hero"><div><h1>模型与数据</h1>
-<p class="muted"><strong>当前全局检测配置</strong>　火焰 {configured_name(weights_path, FLAME)}{" + R13 暖色复查" if config.warm_weights else ""}　·　锅具 {configured_name(Path(cookware_path) if config.cookware_weights else None, POT)}　·　人体 {configured_name(coco_path)}</p>
-<p class="hint">自动发现优先使用 R18S 与 R13 组合、锅具 R15，人体默认使用 COCO YOLO11n。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
+<p class="muted"><strong>当前全局检测配置</strong>　火焰 {active}{" + R13 暖色复查" if config.warm_weights else ""}　·　锅具 {configured_name(Path(cookware_path) if config.cookware_weights else None, POT)}　·　人体 {configured_name(coco_path)}　·　{selection_mode}　·　{device}</p>
+<p class="hint">{choices}</p>
+<p class="hint">自动模式按首选、次选顺序使用完整组合，均缺失时沿用旧版单模型或暖色复查配置。设备单独指定的权重优先。<a href="#backend-status">查看各设备加载状态</a></p></div></section>
+{panel(req, code_root, config, settings.get("low_light"))}
 {render_flame_evidence(code_root)}
 {training_html}<script src="{H.asset('training.js')}" defer></script>
-{panel(req, code_root, config, settings.get("low_light"))}
 <section class="grid grid-2">
   {H.card("厨房火焰数据集", dataset_detail, subtitle="gc_kitchen_annotation v6")}
   {H.card("专用火焰权重", flame_status, subtitle="部署状态")}

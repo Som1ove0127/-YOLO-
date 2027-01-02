@@ -209,6 +209,7 @@ class DetectorConfig:
     flame_views: bool = False
     flame_helpers: tuple[str, ...] = ()
     flame_equal: bool = False
+    flame_profile: str = ""
 
     def copy(self, **overrides: Any) -> "DetectorConfig":
         data = {
@@ -233,6 +234,7 @@ class DetectorConfig:
             "flame_views": self.flame_views,
             "flame_helpers": self.flame_helpers,
             "flame_equal": self.flame_equal,
+            "flame_profile": self.flame_profile,
             "use_flame_heuristic": self.use_flame_heuristic,
             "heuristic_saturation": self.heuristic_saturation,
             "heuristic_value": self.heuristic_value,
@@ -284,6 +286,8 @@ class _YoloBackend:
         self.flame_views = False
         self.flame_helpers = ()
         self.flame_equal = False
+        self.em_models = None
+        self._view_predictor = None
         names = self._model.names
         self._names = {int(k): str(v) for k, v in (names.items() if isinstance(names, dict) else enumerate(names))}
         # The R19 single-class exports use different names. Normalize at the
@@ -301,10 +305,16 @@ class _YoloBackend:
 
     def predict(self, frame: np.ndarray, conf: float) -> list[tuple[int, float, tuple[float, float, float, float]]]:
         self.last_size = flame_input_size(frame, self._imgsz, self.low_light)
+        if self.em_models is not None:
+            from .flame_wbf import predict_em
+            return predict_em(frame, self.em_models, self._device, conf)
         extra = {}
         if self.flame_views:
             from .flame_views import image_predictor
-            extra["predictor"] = image_predictor(self.flame_helpers, equal=self.flame_equal)
+            # Ultralytics recreates the predictor and reloads helpers on class changes.
+            if self._view_predictor is None:
+                self._view_predictor = image_predictor(self.flame_helpers, equal=self.flame_equal)
+            extra["predictor"] = self._view_predictor
         result = self._model.predict(
             source=frame,
             **extra,
@@ -388,11 +398,22 @@ class StoveDetector:
             weights = self.config.weights
             if weights:
                 try:
+                    if self.config.flame_profile and not all(
+                        Path(p).is_file() for p in (weights, *self.config.flame_helpers)
+                    ):
+                        raise FileNotFoundError("火焰融合权重不完整，请在模型与数据中重新选择")
                     opts = {"iou": .50} if self.config.warm_weights else {}
                     self._backend = _YoloBackend(weights, self.config.flame_imgsz or self.config.imgsz,
                                                  self.config.device, **opts)
                     self._backend.low_light = self.config.low_light
-                    if self.config.flame_views:
+                    if self.config.flame_profile == "em_tta":
+                        other, = self.config.flame_helpers
+                        second = _YoloBackend(other, 640, self.config.device)
+                        pair = (self._backend, second)
+                        if any(m.class_names != {0: "flame"} for m in pair):
+                            raise ValueError("E + M 需要两份单类火焰权重")
+                        self._backend.em_models = tuple(m._model for m in pair)
+                    elif self.config.flame_views:
                         self._backend.flame_views = True
                         self._backend.flame_helpers = self.config.flame_helpers
                         self._backend.flame_equal = self.config.flame_equal
@@ -441,6 +462,9 @@ class StoveDetector:
             "device": self.config.device,
             "error": self._load_error,
             "weights": self.config.weights,
+            "flame_profile": self.config.flame_profile,
+            "flame_threshold": self.config.flame_conf,
+            "warm_weights": bool(self.config.warm_weights),
             "coco_model": self.config.coco_model,
             "person_backend_loaded": self._person_backend is not None,
             "cookware_weights": self.config.cookware_weights,

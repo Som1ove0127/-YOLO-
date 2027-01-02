@@ -109,8 +109,8 @@ def payload():
             if record.is_file():
                 copy(record, evidence / "flame_trials/checks" / record.name)
     sys.path.insert(0, str(ROOT / "src"))
-    from stove_guard.profiles import FLAME, POT, IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_BURNER
-    for model in [*FLAME.values(), *POT.values(), IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_BURNER,
+    from stove_guard.profiles import FLAME, FUSIONS, POT, IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_BURNER
+    for model in [*FUSIONS["em_tta"], *FLAME.values(), *POT.values(), IMAGE_TRIAL, IMAGE_SECONDARY, IMAGE_WARM, IMAGE_ORIENTED, IMAGE_OVERLAP, IMAGE_BURNER,
                   "models/pretrained/yolo11n.pt", "models/runs/flame_v9_composite/weights/best.pt"]:
         if (ROOT / model).exists():
             copy(ROOT / model, APP / model)

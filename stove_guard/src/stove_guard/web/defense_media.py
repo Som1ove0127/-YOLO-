@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from urllib.parse import quote
 
+from ..profiles import REPLAY_NAMES, replay_models
 from . import html as H
 from .http import HTTPError, Response
 
@@ -82,6 +83,7 @@ def parse_polygon(value):
 
 
 def library_markup(rows, req, featured_id=None):
+    available = replay_models(Path(__file__).resolve().parents[3])
     cards = []
     for row in rows:
         if not str(row["source"]).startswith(("file:", "fileonce:")):
@@ -90,6 +92,10 @@ def library_markup(rows, req, featured_id=None):
         calibrated = bool(row.get("zone_stove") and row.get("zone_work"))
         token = f'<input type="hidden" name="csrf" value="{H.esc(req.csrf_token)}">'
         editor = ""
+        selected = row.get("replay_flame", "global")
+        model_label = REPLAY_NAMES.get(selected, "配置异常")
+        if selected not in available:
+            model_label += "（不可用）"
         if req.is_admin:
             zones = H.esc(
                 json.dumps(
@@ -99,9 +105,13 @@ def library_markup(rows, req, featured_id=None):
                     }
                 )
             )
-            editor = f'''<details><summary>标定区域与修改名称</summary>
+            choices = [(key, REPLAY_NAMES[key]) for key in available]
+            if selected not in available:
+                choices.append((selected, model_label))
+            editor = f'''<details><summary>标定区域与修改名称 · 火焰模型</summary>
 <form method="post" action="/defense/videos/{cid}/save" class="stack zone-editor" data-zones="{zones}">
 {token}{H.field("素材名称", "name", row["name"], required=True)}
+{H.field("本视频火焰模型", "replay_flame", selected, kind="select", options=choices, hint="仅用于此素材的回放，不改变图片、摄像头和其他视频。")}
 <p>在图上依次点选多边形顶点，先画灶台，再画作业区。人体按脚底位置判断，作业区应覆盖人员站立的地面。</p>
 <label>标定参考位置（秒）<input type="number" min="0" max="1800" step="1" value="0" data-zone-time></label>
 <button type="button" class="btn btn-secondary" data-zone-preview>更新参考帧</button>
@@ -112,10 +122,10 @@ def library_markup(rows, req, featured_id=None):
 <p data-zone-status role="status" aria-live="polite"></p><input type="hidden" name="zone_stove"><input type="hidden" name="zone_work">
 <label><input type="checkbox" name="featured" value="yes" {"checked" if cid == featured_id else ""}> 设为默认分析视频（快速分析使用 2 / 5 / 8 秒）</label>
 <input type="hidden" name="feature_edit" value="yes">
-<button class="btn btn-primary" type="submit">保存名称和两个区域</button></form></details>
+<button class="btn btn-primary" type="submit">保存视频配置</button></form></details>
 <form method="post" action="/defense/videos/{cid}/remove" class="stack">{token}<p class="hint">移出列表会保留视频文件和既有事件，重新导入可恢复登记。</p><button class="btn btn-secondary">移出素材列表</button></form>'''
         cards.append(
-            f'''<article class="card stack video-library-card"><img class="video-cover" src="/defense/videos/{cid}/cover" alt="{H.esc(row["name"])}首帧" loading="lazy"><h3>{H.esc(row["name"])}</h3><p>{"已标定两个区域" if calibrated else "待标定 · 先展开下方区域工具，才能开始离人判定"}</p><a class="btn btn-secondary" href="/defense?camera={cid}#replay-controls">选择此素材</a>{editor}</article>'''
+            f'''<article class="card stack video-library-card"><img class="video-cover" src="/defense/videos/{cid}/cover" alt="{H.esc(row["name"])}首帧" loading="lazy"><h3>{H.esc(row["name"])}</h3><p>火焰模型 · {H.esc(model_label)}</p><p>{"已标定两个区域" if calibrated else "待标定 · 先展开下方区域工具，才能开始离人判定"}</p><a class="btn btn-secondary" href="/defense?camera={cid}#replay-controls">选择此素材</a>{editor}</article>'''
         )
     return (
         '<section class="stack"><h2>本地视频库</h2><div class="video-library">'
@@ -175,8 +185,13 @@ def register_media_routes(router, site):
             name = req.param("name").strip()
             if not name or len(name) > 100:
                 raise ValueError("名称应为 1 至 100 字")
+            choice = req.param("replay_flame", default="keep")
+            if choice != "keep" and choice not in replay_models(Path(__file__).resolve().parents[3]):
+                raise ValueError("请选择本机已安装的火焰模型")
             if req.param("zone_stove") == req.param("zone_work") == "[]":
                 site.storage.update_camera(int(camera_id), name=name)
+                if choice != "keep":
+                    site.storage.set_setting(f"replay_flame_{row['id']}", choice)
                 return Response.redirect(
                     f"/defense?camera={camera_id}&flash="
                     + quote("名称已保存，原区域保持不变")
@@ -186,6 +201,8 @@ def register_media_routes(router, site):
             site.storage.update_camera(
                 int(camera_id), name=name, zone_stove=stove, zone_work=work
             )
+            if choice != "keep":
+                site.storage.set_setting(f"replay_flame_{row['id']}", choice)
             if req.param("feature_edit") == "yes":
                 if req.param("featured") == "yes":
                     site.storage.set_setting("defense_featured_id", int(camera_id))
@@ -194,7 +211,7 @@ def register_media_routes(router, site):
         except ValueError as exc:
             return Response.redirect("/defense?err=" + quote(str(exc)))
         return Response.redirect(
-            f"/defense?camera={camera_id}&flash=" + quote("名称和两个区域已保存")
+            f"/defense?camera={camera_id}&flash=" + quote("视频配置已保存")
         )
 
     def remove(req, camera_id):
@@ -209,6 +226,7 @@ def register_media_routes(router, site):
         if str(monitor.get("camera_id")) == camera_id:
             site.service.stop_replay(user=req.user["username"])
         site.storage.delete_camera(int(camera_id))
+        site.storage.execute("DELETE FROM settings WHERE key=?", (f"replay_flame_{row['id']}",))
         if site.storage.get_setting("defense_featured_id") == int(camera_id):
             site.storage.set_setting("defense_featured_id", None)
         return Response.redirect(
