@@ -26,8 +26,9 @@ def save_rows(path, rows):
     np.savez_compressed(path, boxes=np.concatenate(rows), offsets=np.cumsum([0] + list(map(len, rows))))
 
 
-def truth(image):
-    path = image.parent.parent / "labels" / (image.stem + ".txt")
+def truth(image, path=None):
+    if path is None:
+        path = image.parent.parent / "labels" / (image.stem + ".txt")
     lines = path.read_text(encoding="utf8").splitlines() if path.exists() else []
     boxes = []
     for line in filter(str.strip, lines):
