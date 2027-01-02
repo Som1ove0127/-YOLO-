@@ -75,6 +75,7 @@ def test_one_event_per_episode_with_escalation(env):
     assert cleared["action"] == "cleared"
     closed = storage.get_event(event_id)
     assert closed["ended_at"] is not None
+    assert closed["observed_seconds"] == 130 and cleared["elapsed_seconds"] == 130
     assert closed["end_reason"].startswith("cleared")
 
     second = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation())
@@ -164,3 +165,50 @@ def test_capture_source_is_frozen_at_trigger(env, source, simulated, expected):
     recorder.policy = EpisodePolicy(source_kind=source).with_snapshot_dir(root)
     opened = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation(simulated=simulated))
     assert db.get_event(opened["event_id"])["source_kind"] == expected
+
+
+def test_only_observed_time_survives_faults_and_stop(env):
+    db, recorder, _, _ = env
+    now = time.time() - 600
+    recorder.apply(RiskResult(state=RiskState.AWAY_TIMER), _observation(), now=now)
+    event_id = recorder.apply(_alert(WarningLevel.WARNING, 16, trigger=True), _observation(),
+                              now=now+2, clock_rate=8)["event_id"]
+    recorder.apply(RiskResult(state=RiskState.FAULT, fault_kind="offline"), _observation(valid=False),
+                   now=now+200)
+    assert db.get_event(event_id)["observed_seconds"] == 16
+    recorder.apply(_alert(WarningLevel.WARNING, 17.5), _observation(), now=now+400)
+    recorder.apply(_alert(WarningLevel.WARNING, 17.8), _observation(), now=now+401)
+    recorder.stop_observing("monitor_stopped", action="monitor_stop", detail="停止观察")
+    recorder.stop_observing("video_ended", action="video_ended", detail="不能重复结束")
+    event = db.get_event(event_id)
+    assert event["observed_seconds"] == 17.8 and event["camera_name"] == "厨房 1"
+    assert event["end_reason"] == "monitor_stopped"
+    assert [a["action"] for a in db.event_actions(event_id)] == ["fault", "monitor_stop"]
+    assert db.summarize_events()["totals"]["avg_duration_seconds"] == 17.8
+
+
+def test_snapshot_write_failure_preserves_notification(env):
+    db, recorder, payloads, root = env
+    (root / "snaps").write_text("file blocks directory")
+    result = recorder.apply(_alert(WarningLevel.NOTICE, 60, trigger=True), _observation(), b"frame")
+    assert len(payloads) == 1
+    assert db.event_actions(result["event_id"])[0]["action"] == "snapshot_failed"
+    assert db.get_event(result["event_id"])["observed_seconds"] == 60
+
+
+def test_ack_is_first_writer_wins_and_restart_keeps_last_measurement(env):
+    from concurrent.futures import ThreadPoolExecutor
+
+    db, recorder, _, _ = env
+    event_id = recorder.apply(_alert(WarningLevel.EMERGENCY, 245, trigger=True), _observation())["event_id"]
+    db.escalate_event(event_id, level="notice", confidence=0.35)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda i: db.ack_event(event_id, user=str(i), note=str(i),
+                                                      quiet_seconds=60*(i+1)), range(4)))
+    assert all(row == results[0] for row in results)
+    assert results[0]["peak_level"] == "emergency" and results[0]["peak_flame_confidence"] == 0.83
+    assert results[0]["acked_by"] == results[0]["ack_note"]
+    assert len([row for row in db.logs() if row["kind"] == "ack"]) == 1
+    assert recorder.recover() == 1 and recorder.recover() == 0
+    assert [a["action"] for a in db.event_actions(event_id)] == ["ack", "restart"]
+    assert db.get_event(event_id)["observed_seconds"] == 245

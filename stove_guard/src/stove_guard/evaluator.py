@@ -75,6 +75,9 @@ class EpisodeRecorder:
         self._last_notify = 0.0
         self._last_fault = ""
         self._lock = threading.Lock()
+        self._elapsed = 0.0
+        self._checkpoint = 0.0
+        self._episode_start = None
 
     # ------------------------------------------------------------------ lifecycle
     def recover(self) -> int:
@@ -99,12 +102,20 @@ class EpisodeRecorder:
 
         if result.state is not RiskState.FAULT:
             self._last_fault = ""
+        # Wall timestamps locate a session in history. The state machine alone
+        # decides how much unattended time counts, including pauses and faults.
+        if not result.clearance_pending and result.state in (RiskState.AWAY_TIMER, RiskState.RISK_ALERT):
+            if self._episode_start is None:
+                self._episode_start = now - result.elapsed_seconds / clock_rate
+            self._elapsed = max(self._elapsed, result.elapsed_seconds)
+        elif result.state == RiskState.MONITORING and self.event_id is None:
+            self._reset_clock()
         if result.clearance_pending:
             return effects
 
         if result.alert_triggered and self.event_id is None:
             snapshot = self._save_snapshot(frame_jpeg, now) if frame_jpeg else ""
-            started = now - result.elapsed_seconds / clock_rate
+            started = self._episode_start if self._episode_start is not None else now
             event_id = self.storage.open_event(
                 camera_id=self.camera_id,
                 started_at=_wall_iso(started),
@@ -113,15 +124,17 @@ class EpisodeRecorder:
                 zone_version=self.policy.zone_version,
                 snapshot_path=snapshot,
                 source_kind="demo" if observation.simulated else self.policy.source_kind,
-            )
-            self.storage.mark_event_triggered(
-                event_id,
+                camera_name=self.camera_name,
+                observed_seconds=self._elapsed,
                 triggered_at=_wall_iso(now),
                 level=level,
                 confidence=result.flame_confidence or 0.0,
             )
             self.event_id = event_id
+            self._checkpoint = self._elapsed
             self.current_level = level
+            if frame_jpeg and not snapshot and self.policy.snapshot_dir is not None:
+                self.storage.add_event_action(event_id, action="snapshot_failed", detail="截图写入失败，请检查存储目录和剩余空间")
             self._last_notify = now
             effects.update({"event_id": event_id, "action": "opened", "level": level})
             self._notify(result, now, repeat=0)
@@ -147,15 +160,17 @@ class EpisodeRecorder:
             return effects
 
         if result.alert_cleared:
-            self.storage.close_event(self.event_id, ended_at=_wall_iso(now), end_reason=f"cleared: {result.reason}")
-            effects.update({"event_id": self.event_id, "action": "cleared", "level": self.current_level})
-            self.event_id = None
-            self.current_level = "none"
+            effects.update({"event_id": self.event_id, "action": "cleared", "level": self.current_level,
+                            "elapsed_seconds": self._elapsed})
+            self._finish(now, f"cleared: {result.reason}")
             return effects
 
         if result.state is RiskState.RISK_ALERT and result.level is not WarningLevel.NONE:
-            event = self.storage.get_event(self.event_id)
             changed = level != self.current_level
+            if changed or self._elapsed - self._checkpoint >= 1.0:
+                self.storage.checkpoint_event(self.event_id, self._elapsed)
+                self._checkpoint = self._elapsed
+            event = self.storage.get_event(self.event_id)
             if changed:
                 self.storage.escalate_event(self.event_id, level=level, confidence=result.flame_confidence or 0.0)
                 self.current_level = level
@@ -186,6 +201,24 @@ class EpisodeRecorder:
                     return effects
         return effects
 
+    def _reset_clock(self) -> None:
+        self._episode_start = None
+        self._elapsed = self._checkpoint = 0.0
+
+    def _finish(self, now: float, reason: str, **action: str) -> None:
+        if self.event_id is not None:
+            self.storage.close_event(self.event_id, ended_at=_wall_iso(now), end_reason=reason,
+                                     observed_seconds=self._elapsed if self._episode_start is not None else None,
+                                     **action)
+        self.event_id = None
+        self.current_level = "none"
+        self._reset_clock()
+
+    def stop_observing(self, reason: str, *, action: str, detail: str, user: str = "") -> None:
+        """End an observation without claiming the actual risk has cleared."""
+        with self._lock:
+            self._finish(self.clock(), reason, action=action, detail=detail, user=user)
+
     def _notify(self, result: RiskResult, now: float, repeat: int) -> None:
         if self.on_alert is None or suppression_reason(self.storage.get_event(int(self.event_id or 0)), now):
             return
@@ -211,10 +244,10 @@ class EpisodeRecorder:
             return ""
         stamp = datetime.fromtimestamp(now)
         folder = base / f"{stamp:%Y}" / f"{stamp:%m}" / f"{stamp:%d}"
-        folder.mkdir(parents=True, exist_ok=True)
         name = f"{self.camera_id}_{int(now * 1000)}.jpg"
         path = folder / name
         try:
+            folder.mkdir(parents=True, exist_ok=True)
             path.write_bytes(jpeg)
         except OSError:
             return ""
@@ -228,8 +261,9 @@ class EpisodeRecorder:
 
     def acknowledge(self, event_id: int, user: str, note: str = "", quiet_minutes: float = 0.0) -> dict[str, Any] | None:
         with self._lock:
+            previous = self.storage.get_event(event_id)
             event = self.storage.ack_event(event_id, user=user, note=note, quiet_seconds=int(quiet_minutes * 60))
-            if event and event_id == self.event_id:
+            if event and event_id == self.event_id and previous and not previous.get("acked_at"):
                 self._last_notify = 0.0
             return event
 

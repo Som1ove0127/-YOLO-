@@ -423,11 +423,12 @@
             var status = form.parentElement.querySelector("[data-exempt-status]");
             text(status,"提醒已豁免 " + form.elements.minutes.value + " 分钟，风险继续计时。");
             await refresh();
-          } else ackFeedback(id,card ? card.dataset.level : "warning");
+          } else if (card) ackFeedback(id,card.dataset.level);
+          else announce(result.querySelector(".toast-ok").textContent);
           if (!card) {
-            ["record-info","record-timeline","record-response"].forEach(function (id) {
+            ["record-status","record-info","record-timeline","record-response","record-deliveries"].forEach(function (id) {
               var target = document.getElementById(id), fresh = result.getElementById(id);
-              if (target && fresh) target.replaceChildren(...fresh.childNodes);
+              if (target && fresh) target.replaceWith(fresh);
             });
             var updated = document.getElementById("record-response");
             if (updated) { updated.tabIndex = -1; updated.focus({preventScroll:true}); }
@@ -461,10 +462,15 @@
       var parsed = new DOMParser().parseFromString(await response.text(),"text/html");
       targets.forEach(function (target) {
         var fresh = parsed.getElementById(target.id); if (!fresh) throw Error("响应缺少页面内容，请刷新页面");
-        if (!push && target.contains(document.activeElement)) return;
+        if (!push && (target.contains(document.activeElement) ||
+            (target.id === "record-response" && editingResponse(target)))) return;
         markRows(target); markRows(fresh);
         var known = new Set(Array.from(target.querySelectorAll("[data-event-id]")).map(function (row) { return row.dataset.eventId; }));
         if (target.id === "recent-events") target.style.minHeight = target.getBoundingClientRect().height + "px";
+        if (target.id === "record-status") {
+          target.replaceWith(fresh);
+          return;
+        }
         target.replaceChildren.apply(target,Array.from(fresh.childNodes));
         target.querySelectorAll("[data-event-id]").forEach(function (row) { if (!known.has(row.dataset.eventId)) row.classList.add("row-arrived"); });
         target.classList.remove("partial-arrived"); requestAnimationFrame(function () { target.classList.add("partial-arrived"); });
@@ -917,6 +923,46 @@
       (data.monitor?.replay_state === "running" ? " · 视频分析中" : data.monitor?.replay_state === "paused" ? " · 视频已暂停" : "") + " · 故障 " + faults);
     document.title = urgent.length ? "【" + (LABEL[level] || "警示") + "】" + baseTitle : baseTitle;
   }
+  function editingResponse(response) {
+    var note = response.querySelector('[name="note"]');
+    return response.contains(document.activeElement) || (note && note.value) ||
+      response.querySelector('[data-submitting="true"]');
+  }
+  function syncRecordClocks(events) {
+    var active = new Map(events.map(function (event) { return [String(event.id),event]; }));
+    var ended = false;
+    document.querySelectorAll("[data-record-clock]").forEach(function (clock) {
+      var event = active.get(clock.dataset.recordClock);
+      if (!event) ended = true;
+      if (event && Number.isFinite(event.observed_seconds)) text(clock,event.observed_seconds.toFixed(1) + " 秒");
+    });
+    if (ended && !partialBusy && document.getElementById("events-results")) {
+      partial(window.location.href,["events-results"],false).catch(function () {});
+    }
+    var status = document.getElementById("record-status");
+    if (!status || !status.dataset.watchRecord || partialBusy) return;
+    var current = active.get(status.dataset.watchRecord);
+    var revision = current ? JSON.stringify([current.peak_level,current.acked_at,current.exempt_until,current.repeat_count]) : "ended";
+    if (status.dataset.revision === revision) return;
+    if (!status.dataset.revision && current && !current.acked_at && !current.exempt_until &&
+        status.querySelector("[data-record-clock]") && status.dataset.initialLevel === current.peak_level) {
+      status.dataset.revision = revision;
+      return;
+    }
+    var response = document.getElementById("record-response");
+    var editing = response && editingResponse(response);
+    var ids = ["record-status","record-info","record-timeline","record-deliveries"];
+    if (!editing) ids.push("record-response");
+    else if (!current) {
+      var exempt = response.querySelector(".exempt-form");
+      if (exempt) exempt.hidden = true;
+      text(response.querySelector("[data-exempt-status]"),"观察已结束，仍可提交处置说明。");
+    }
+    partial(window.location.href,ids,false).then(function () {
+      var updated = document.getElementById("record-status");
+      if (updated) updated.dataset.revision = revision;
+    }).catch(function () { /* Retry on the next successful state poll. */ });
+  }
   async function refresh() {
     if (stateRequest || document.hidden || disposed || body.dataset.authenticated !== "true") return;
     stateRequest = true;
@@ -940,6 +986,7 @@
       (data.recent_events || []).forEach(function (e) { if (e.acked_at) acknowledged[String(e.id)] = e.peak_level; });
       (data.cameras || []).forEach(function (c) { applyCamera(c,Date.parse(data.server_time)); });
       document.querySelectorAll("[data-camera-name]").forEach(function (el) { text(el,cameraNames.get(el.dataset.cameraName) || "已移除设备"); });
+      syncRecordClocks(data.active_events || []);
       updateBanner(data);
       reconcileEventToasts(data.active_events || []);
       (data.active_events || []).forEach(function (event) {

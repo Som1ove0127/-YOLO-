@@ -323,6 +323,8 @@ def test_replay_timer_uses_media_time_and_summary_counts_valid_observations(site
         assert runtime.latest["source_meta"]["timeline_end"] == 6
     assert runtime.latest["event_id"] is None
     assert len(summary["event_ids"]) == 1
+    event = site["storage"].get_event(summary["event_ids"][0])
+    assert event["observed_seconds"] == 6 and event["end_reason"] == "video_ended"
     assert summary["person_frames"] == 0
     assert summary["max_away_seconds"] == 6, "四次快速处理不能按处理耗时计时"
 
@@ -512,6 +514,7 @@ def test_events_pages_and_ack_api(site):
 
     detail = client.get(f"/events/{event_id}")
     assert detail.status == 200
+    assert f'data-watch-record="{event_id}"' in detail.text
     assert "rules-test" in detail.text
     assert "sim-test" in detail.text
 
@@ -1388,6 +1391,7 @@ def test_overview_simulation_uses_own_clock_and_one_record(site, monkeypatch):
     assert (datetime.fromisoformat(event["ended_at"]) - datetime.fromisoformat(event["started_at"])).total_seconds() <= 8
     assert db.count_events(source_kind="live") == 0
     actions = db.event_actions(event["id"])
+    assert event["observed_seconds"] > 24
     assert len(actions) == 3
     for action, level in zip(actions, ("轻提示", "警示", "紧急")):
         assert action["action"] == "simulation_position" and level in action["detail"]
@@ -1599,3 +1603,60 @@ def test_video_override_is_scoped_and_survives_seeking(site, monkeypatch):
     assert "flash=" in client.post(save, form={**form, "replay_flame": "global"}).headers["location"]
     service.start_replay(cid, compressed=True)
     assert service._runtimes[str(cid)].detector.config.flame_profile == "quad_p"
+
+
+def test_record_durations_labels_and_exports_are_consistent(site):
+    import csv
+    from datetime import timedelta
+
+    db, client = site["storage"], site["client"]
+    client.login("admin", "Admin12345")
+    now = utc_now().replace(microsecond=0)
+    event = db.open_event(camera_id="1", camera_name="原灶台", started_at=now-timedelta(seconds=120),
+                          source_kind="video", observed_seconds=12.5, snapshot_path="missing.jpg")
+    db.ack_event(event, user="viewer", note="=1+1")
+    db.close_event(event, ended_at=now, end_reason="video_ended")
+    legacy = db.open_event(camera_id="1", started_at=now-timedelta(seconds=10), source_kind="video")
+    db.close_event(legacy, ended_at=now, end_reason="monitor_stopped")
+    db.open_event(camera_id="1", started_at=now, source_kind="video", observed_seconds=90)
+    db.record_delivery(event_id=event, target_id=None, channel="local", level="notice",
+                       status="skipped", error="确认静默")
+    db.record_delivery(event_id=event, target_id=None, channel="local", level="notice",
+                       status="failed", error="设备忙")
+    db.execute("UPDATE cameras SET name=? WHERE id=1", ("改名后",))
+    detail = client.get(f"/events/{event}").text
+    assert "原灶台" in client.get("/events").text and "原灶台" in detail
+    assert "data-watch-record" not in detail
+    assert "12.5 秒" in detail and "视频离人计时" in detail and "未确认风险解除" in detail
+    assert "截图已清理或无法访问" in detail and 'id="event-snapshot"' not in detail
+    assert "旧记录 · 按起止时间估算" in client.get(f"/events/{legacy}").text
+
+    def export(path):
+        response = client.get("/api/export/"+path+".csv?source=video")
+        assert response.status == 200
+        return list(csv.DictReader(io.StringIO(response.body.decode("utf-8-sig"))))
+
+    rows = {int(row["编号"]): row for row in export("events")}
+    assert rows[event]["持续(秒)"] == "12.5" and rows[event]["摄像头名称"] == "原灶台"
+    assert rows[event]["状态"] == "视频结束" and rows[event]["处置说明"] == "'=1+1"
+    assert rows[legacy]["持续(秒)"] == "10.0"
+    assert sum(row["持续(秒)"] == "" for row in rows.values()) == 1
+    for bucket in ("day", "week", "month"):
+        page = client.get("/stats?days=7&source=video&bucket=" + bucket).text
+        assert "已结束 2 条，含估算 1 条" in page
+        assert "设备忙" in page and "确认静默" not in page
+    stats = export("stats")
+    assert sum(int(row["已计时条数"]) for row in stats) == 2
+    assert sum(int(row["含估算条数"]) for row in stats) == 1
+    assert all(row["平均持续(秒)"] for row in stats if int(row["已计时条数"]))
+
+
+def test_invalid_record_inputs_do_not_return_server_errors(site):
+    client = site["client"]
+    client.login("admin", "Admin12345")
+    for query in ("start=2026-01-02&end=2026-01-01", "start=no", "level=oops", "acked=oops"):
+        for path in ("/events?", "/api/export/events.csv?"):
+            assert client.get(path + query).status == 400
+    for event_id, expected in (("invalid", 400), (99999, 404), (2**64, 400)):
+        result = client.post("/api/ack", payload={"event_id": event_id}, headers={"X-Csrf": client.csrf})
+        assert result.status == expected

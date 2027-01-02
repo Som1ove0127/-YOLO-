@@ -312,12 +312,14 @@ class MonitorService:
             if runtime.is_running():
                 pending = True
                 continue
+            detail = ("停止回放，结束本段观察" if runtime.replay else "停止监测，重新启动后重新计时") + "，未证明现场风险解除"
+            if runtime.recorder:
+                runtime.recorder.stop_observing("monitor_stopped", action="monitor_stop", user=user, detail=detail)
+            # Also retire a persisted event if its recorder did not survive.
             for event in self.storage.query("SELECT id FROM events WHERE camera_id=? AND ended_at IS NULL",
                                             (runtime.camera_id,)):
-                detail = "停止回放，结束本段观察" if runtime.replay else "停止监测，重新启动后重新计时"
-                self.storage.add_event_action(event["id"], action="monitor_stop", user=user,
-                                              detail=detail + "，未证明现场风险解除")
-                self.storage.close_event(event["id"], ended_at=_now_iso(), end_reason="monitor_stopped")
+                self.storage.close_event(event["id"], ended_at=_now_iso(), end_reason="monitor_stopped",
+                                         action="monitor_stop", user=user, detail=detail)
             with self._lock:
                 self._runtimes.pop(runtime.camera_id, None)
         if pending:
@@ -664,7 +666,8 @@ class MonitorService:
                            f"{result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
             if runtime.replay and effects.get("event_id") and (effects.get("action") in {"opened", "cleared"} or result.level_up):
                 self.storage.add_event_action(effects["event_id"], action="replay_position",
-                    detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · 离人 {result.elapsed_seconds:.1f} 秒")
+                    detail=f"回放位置 {replay_position:.2f} 秒 · {result.level_label} · "
+                           f"离人 {effects.get('elapsed_seconds', result.elapsed_seconds):.1f} 秒")
             latest = self._latest_state(runtime, result, observation, effects)
             latest["source_meta"] = dict(packet.meta or {})
             summary = runtime.replay_summary
@@ -701,11 +704,9 @@ class MonitorService:
 
     def _finish_video(self, runtime: CameraRuntime, source: FrameSource) -> None:
         """EOF stops observation and never claims that a stove became safe."""
-        event_id = runtime.recorder.event_id if runtime.recorder else None
-        if event_id:
-            self.storage.add_event_action(event_id, action="video_ended", detail="视频播放结束，停止观察；不代表现场风险解除")
-            self.storage.close_event(event_id, ended_at=_now_iso(), end_reason="video_ended")
-            runtime.recorder.event_id = None
+        if runtime.recorder:
+            runtime.recorder.stop_observing("video_ended", action="video_ended",
+                                            detail="视频播放结束，停止观察；不代表现场风险解除")
         runtime.latest.update({"playback_ended": True, "running": False, "alert_active": False,
                                "event_id": None, "playback_paused": False, "clearance_pending": False,
                                "reason": "视频播放结束，停止检测；不代表风险解除，可重新开始",
@@ -758,7 +759,7 @@ class MonitorService:
                 "frame_width": observation.frame_width,
                 "frame_height": observation.frame_height,
                 "alert_active": result.alert_active,
-                "event_id": effects.get("event_id"),
+                "event_id": None if result.alert_cleared else effects.get("event_id"),
                 "mode": runtime.detector.mode if runtime.detector else "none",
                 "updated_at": _now_iso(),
                 "running": True,

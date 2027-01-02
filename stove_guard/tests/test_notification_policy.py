@@ -50,7 +50,8 @@ def test_v1_upgrade_preserves_data(tmp_path):
     try:
         assert db.get_event(1)["camera_id"] == "old"
         assert db.get_event(1)["exempt_until"] is None
-        assert db.query_one("PRAGMA user_version")["user_version"] == 3
+        assert db.query_one("PRAGMA user_version")["user_version"] == 4
+        assert db.get_event(1)["observed_seconds"] is None
         assert db.get_event(1)["source_kind"] == "unknown"
         assert db.count_events(source_kind="live") == 0
     finally:

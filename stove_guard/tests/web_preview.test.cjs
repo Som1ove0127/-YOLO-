@@ -368,3 +368,37 @@ test('simulation limits survive mixed sources, replay takeover and return to sta
   assert.equal(scope.cameraLimits(data,{camera_id:2,thresholds:data.simulation_thresholds},false).emergency_seconds,24);
   assert.equal(scope.cameraLimits(data,{camera_id:3,thresholds:data.configured_thresholds},false).emergency_seconds,180);
 });
+
+
+test('record clocks use observed time and keep a draft note across escalation and closure', async () => {
+  const code = source.slice(source.indexOf('  function editingResponse('), source.indexOf('  async function refresh()'));
+  const clock = {dataset:{recordClock:'23'}}, note = {value:'已到现场'}, exempt = {}, hint = {};
+  const status = {dataset:{watchRecord:'23', initialLevel:'notice'},querySelector:() => clock};
+  const response = {contains:() => false, querySelector:sel =>
+    ({'[name="note"]':note, '.exempt-form':exempt, '[data-exempt-status]':hint})[sel]};
+  const calls = [];
+  const context = {
+    document: {querySelectorAll:() => [clock], getElementById:id =>
+      ({'record-status':status,'record-response':response})[id]},
+    window: {location:{href:'/events/23'}}, partialBusy:false,
+    partial: async (url,ids) => calls.push({url,ids}),
+    text:(el,value) => { el.textContent = value; }
+  };
+  vm.createContext(context);
+  vm.runInContext(code, context);
+  const event = {id:23,peak_level:'notice',observed_seconds:12.5};
+  context.syncRecordClocks([event]);
+  assert.equal(clock.textContent,'12.5 秒');
+  assert.equal(calls.length,0);
+  context.syncRecordClocks([{...event,peak_level:'warning',observed_seconds:18}]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(clock.textContent,'18.0 秒');
+  context.syncRecordClocks([{...event,peak_level:'warning',observed_seconds:18}]);
+  assert.equal(calls.length,1);
+  context.syncRecordClocks([]);
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(c => c.ids.includes('record-status') && !c.ids.includes('record-response')));
+  assert.equal(exempt.hidden,true);
+  assert.match(hint.textContent,/观察已结束/);
+  assert.equal(note.value,'已到现场');
+});

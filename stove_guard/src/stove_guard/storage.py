@@ -14,7 +14,9 @@ from pathlib import Path
 import sqlite3
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
-SCHEMA_VERSION = 3
+from .event_reporting import duration_seconds
+
+SCHEMA_VERSION = 4
 EVENT_SOURCES = {"live": "实时摄像头", "video": "本地视频", "demo": "场景仿真", "unknown": "来源待核实"}
 HEALTH_GAP = 45
 HEALTH_FLUSH = 15
@@ -264,6 +266,11 @@ class Storage:
                     self._conn.execute("ALTER TABLE camera_health ADD COLUMN occurrences INTEGER NOT NULL DEFAULT 1")
                     self._conn.execute("CREATE INDEX idx_health_device ON camera_health(camera_id,COALESCE(last_seen,ts),id)")
                     self._conn.execute("CREATE INDEX idx_health_last ON camera_health(COALESCE(last_seen,ts))")
+                if version < 4:
+                    # NULL identifies pre-upgrade rows. Never invent source time or original device names.
+                    self._conn.execute("ALTER TABLE events ADD COLUMN observed_seconds REAL CHECK(observed_seconds>=0)")
+                    self._conn.execute("ALTER TABLE events ADD COLUMN camera_name TEXT")
+                    self._conn.execute("CREATE INDEX idx_open_events ON events(camera_id) WHERE ended_at IS NULL")
                 self._conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 self._conn.commit()
             except sqlite3.Error as exc:
@@ -502,12 +509,21 @@ class Storage:
         zone_version: str = "",
         snapshot_path: str | None = None,
         source_kind: str = "unknown",
+        camera_name: str | None = None,
+        observed_seconds: float | None = None,
+        triggered_at: str | None = None,
+        level: str = "notice",
+        confidence: float | None = None,
     ) -> int:
+        if level not in LEVELS:
+            raise StorageError("预警等级无效")
         with self.transaction() as conn:
             cursor = conn.execute(
                 "INSERT INTO events(camera_id, started_at, current_level, peak_level, rule_version,"
-                " model_version, zone_version, snapshot_path, source_kind) VALUES(?,?,?,?,?,?,?,?,?)",
-                (camera_id, stamp(started_at), "notice", "notice", rule_version, model_version, zone_version, snapshot_path, source_kind),
+                " model_version, zone_version, snapshot_path, source_kind, camera_name, observed_seconds,"
+                " triggered_at, peak_flame_confidence) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (camera_id, stamp(started_at), level, level, rule_version, model_version, zone_version,
+                 snapshot_path, source_kind, camera_name, observed_seconds, stamp(triggered_at), confidence),
             )
             return int(cursor.lastrowid)
 
@@ -519,27 +535,49 @@ class Storage:
         )
 
     def escalate_event(self, event_id: int, *, level: str, confidence: float | None = None) -> None:
+        if level not in LEVELS:
+            raise StorageError("预警等级无效")
         self.execute(
-            "UPDATE events SET current_level=?, peak_level=?, peak_flame_confidence=COALESCE(?, peak_flame_confidence)"
-            " WHERE id=?",
-            (level, level, confidence, event_id),
+            "UPDATE events SET current_level=?, peak_level=CASE WHEN peak_level='emergency' "
+            "OR (peak_level='warning' AND ?='notice') THEN peak_level ELSE ? END, "
+            "peak_flame_confidence=CASE WHEN peak_flame_confidence IS NULL OR peak_flame_confidence<? "
+            "THEN ? ELSE peak_flame_confidence END WHERE id=? AND ended_at IS NULL",
+            (level, level, level, confidence, confidence, event_id),
         )
 
     def bump_repeat(self, event_id: int) -> None:
         self.execute("UPDATE events SET repeat_count=repeat_count+1 WHERE id=?", (event_id,))
 
-    def close_event(self, event_id: int, *, ended_at: str, end_reason: str) -> None:
+    def checkpoint_event(self, event_id: int, elapsed: float) -> None:
         self.execute(
-            "UPDATE events SET ended_at=?, end_reason=? WHERE id=? AND ended_at IS NULL",
-            (stamp(ended_at), end_reason, event_id),
+            "UPDATE events SET observed_seconds=? WHERE id=? AND ended_at IS NULL "
+            "AND (observed_seconds IS NULL OR observed_seconds<?)", (elapsed, event_id, elapsed)
         )
 
+    def close_event(self, event_id: int, *, ended_at: str, end_reason: str,
+                    observed_seconds: float | None = None, action: str = "", user: str = "", detail: str = "") -> None:
+        """Record the final risk clock and the reason exactly once, in one transaction."""
+        with self.transaction() as conn:
+            updated = conn.execute(
+                "UPDATE events SET ended_at=?, end_reason=?, observed_seconds=COALESCE(?,observed_seconds) "
+                "WHERE id=? AND ended_at IS NULL", (stamp(ended_at), end_reason, observed_seconds, event_id)
+            )
+            if updated.rowcount and action:
+                conn.execute("INSERT INTO event_actions(event_id,ts,action,user_id,detail) VALUES(?,?,?,?,?)",
+                             (event_id, stamp(ended_at), action, user, detail))
+
     def close_orphan_events(self, reason: str = "restart") -> int:
-        cursor = self.execute(
-            "UPDATE events SET ended_at=?, end_reason=? WHERE ended_at IS NULL",
-            (iso(), reason),
-        )
-        return int(cursor.rowcount or 0)
+        now = iso()
+        with self.transaction() as conn:
+            conn.execute(
+                "INSERT INTO event_actions(event_id,ts,action,user_id,detail) "
+                "SELECT id,?,'restart','','监测中断，未确认风险解除' FROM events WHERE ended_at IS NULL",
+                (now,),
+            )
+            cursor = conn.execute(
+                "UPDATE events SET ended_at=?, end_reason=? WHERE ended_at IS NULL", (now, reason)
+            )
+            return cursor.rowcount
 
     def ack_event(
         self,
@@ -550,20 +588,24 @@ class Storage:
         quiet_seconds: float = 0,
     ) -> dict[str, Any] | None:
         """Record an acknowledgement; returns the updated event row."""
-        event = self.get_event(event_id)
-        if event is None:
-            raise StorageError(f"事件不存在：{event_id}")
         now = utc_now()
         quiet_until = iso(now + timedelta(seconds=quiet_seconds)) if quiet_seconds > 0 else None
         with self.transaction() as conn:
-            conn.execute(
-                "UPDATE events SET acked_at=?, acked_by=?, ack_note=?, quiet_until=? WHERE id=?",
+            updated = conn.execute(
+                "UPDATE events SET acked_at=?, acked_by=?, ack_note=?, quiet_until=? WHERE id=? AND acked_at IS NULL",
                 (iso(now), user, note, quiet_until, event_id),
             )
+            if not updated.rowcount:
+                existing = self.get_event(event_id)
+                if existing is None:
+                    raise StorageError(f"事件不存在：{event_id}")
+                return existing
             conn.execute(
                 "INSERT INTO event_actions(event_id, ts, action, user_id, detail) VALUES(?,?,?,?,?)",
                 (event_id, iso(now), "ack", user, note),
             )
+            conn.execute("INSERT INTO system_logs(ts, level, kind, detail) VALUES(?,?,?,?)",
+                         (iso(now), "info", "ack", f"用户 {user} 确认记录 {event_id}"))
         return self.get_event(event_id)
 
     def exempt_event(self, event_id: int, *, user: str, minutes: int = 30,
@@ -714,7 +756,8 @@ class Storage:
             )
             cursor += timedelta(days=1)
 
-        totals = {"events": 0, "notice": 0, "warning": 0, "emergency": 0, "acked": 0, "durations": []}
+        totals = {"events": 0, "notice": 0, "warning": 0, "emergency": 0, "acked": 0}
+        cameras = {}
         for event in events:
             started = parse_iso(event["started_at"])
             if started is None:
@@ -728,27 +771,34 @@ class Storage:
             )
             level = event["peak_level"] if event["peak_level"] in LEVELS else "notice"
             acked = 1 if event.get("acked_at") else 0
+            camera = cameras.setdefault(str(event["camera_id"]), {"name": "", "count": 0})
+            camera["count"] += 1
+            camera["name"] = event.get("camera_name") or camera["name"]
+            seconds = duration_seconds(event) if event.get("ended_at") else None
             for row in (bucket_row, totals):
+                if seconds is not None:
+                    row["duration_sum"] = row.get("duration_sum", 0) + seconds
+                    row["duration_count"] = row.get("duration_count", 0) + 1
+                    if event.get("observed_seconds") is None:
+                        row["estimated"] = row.get("estimated", 0) + 1
                 row["events"] += 1
                 row[level] += 1
                 row["acked"] += acked
-            ended = parse_iso(event["ended_at"])
-            if ended is not None:
-                totals["durations"].append(max(0.0, (ended - started).total_seconds()))
 
         ordered = [buckets[key] for key in sorted(buckets)]
         hours = max((finish - begin).total_seconds() / 3600.0, 1e-9)
-        durations: list[float] = totals.pop("durations")
-        totals["ack_rate"] = round(totals["acked"] / totals["events"], 4) if totals["events"] else None
-        totals["avg_duration_seconds"] = round(sum(durations) / len(durations), 1) if durations else None
         totals["events_per_hour"] = round(totals["events"] / hours, 3)
-        for row in ordered:
+        for row in [totals, *ordered]:
+            count = row.setdefault("duration_count", 0)
+            row.setdefault("estimated", 0)
+            row["avg_duration_seconds"] = round(row.pop("duration_sum") / count, 1) if count else None
             row["ack_rate"] = round(row["acked"] / row["events"], 4) if row["events"] else None
         return {
             "bucket": bucket,
             "start": iso(begin),
             "end": iso(finish),
             "buckets": ordered,
+            "cameras": cameras,
             "totals": totals,
         }
 
